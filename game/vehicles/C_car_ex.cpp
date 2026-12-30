@@ -3,6 +3,7 @@
 // walk of the model's frames for the flaps, the exhaust parts and the collisions, GameDone, the people on the back
 // and Update; the vectors' out-of-line templates last (annotated by name in C_car_ex.h).
 
+#define GAME_S_VECTOR_LENGTH_XZY
 #include "vehicles/C_car_ex.h"
 
 #include "actors/C_human.h"
@@ -10,6 +11,7 @@
 #include "mission/Mission.h"
 
 #include <math.h>
+#include "vc6_inlining.h"
 
 // FUNCTION: GAME 0x42e240
 C_car_ex::C_car_ex()
@@ -160,7 +162,8 @@ void cbEnumProp(I3D_frame *frm, C_car_ex *car)
             dc.coll->bbox.max = S_vector(bb.max.x * scale.x, bb.max.y * scale.y, bb.max.z * scale.z);
             bb.min *= scale;
             bb.max *= scale;
-            float r = bb.min.Magnitude2() > bb.max.Magnitude2() ? bb.min.Magnitude() : bb.max.Magnitude();
+            const float &r = bb.min.Magnitude2XZY() > bb.max.Magnitude2XZY() ?
+                bb.min.MagnitudeXZY() : bb.max.MagnitudeXZY();
             ((I3D_bsphere &)dc.coll->bsphere).pos = frm->GetPos();
             ((I3D_bsphere &)dc.coll->bsphere).radius = r;
             dc.coll->flags = 0;
@@ -268,6 +271,15 @@ void C_car_ex::DCDelPerson(C_human *human)
     }
 }
 
+// Keep the X offset separate so VC6 adds it directly to the flap position at 0x42fdc9.
+static inline void SlideFlap(S_vector &p, const S_vector &v)
+{
+    const float dx = v.x;
+    p.x += dx;
+    p.y += v.y;
+    p.z += v.z;
+}
+
 // A truck's tick (PS2 name): a truck about to blow up throws its passengers off (as does a tilt of more than 0.785
 // rad off the world's up), the damage the car takes is passed to them as a hit, and with high effects the flaps (the
 // frames "~C": a slide along the axis or a swing about it) and the hanging exhaust parts (the frames "~E") shake with
@@ -275,6 +287,7 @@ void C_car_ex::DCDelPerson(C_human *human)
 // FUNCTION: GAME 0x42f390
 void C_car_ex::Update(uint time)
 {
+    VC6_LIMIT_INLINING(6);
     // A truck that is about to blow up throws everyone off its back
     if (persons.size() && !dead && explosion_pending && !record_playing && !temporary &&
         explosion_time + time > (uint)explosion_delay)
@@ -312,7 +325,10 @@ void C_car_ex::Update(uint time)
             float spd = speed;
             S_vector v = velocity;
             if (spd < .1f)
-                v = frame->GetWorldDir();
+            {
+                S_vector dir = frame->GetWorldDir();
+                v = dir;
+            }
             float nx = -v.x;
             v.x = v.z;
             v.z = nx;
@@ -352,7 +368,7 @@ void C_car_ex::Update(uint time)
             float step = (ratio * .02f + .04f) * dt;
             for (int k = claps.size(); k--;)
             {
-                claps[k].phase += step;
+                claps[k].phase = claps[k].phase + step;
                 if (claps[k].phase > 6.283185f)
                     claps[k].phase -= 6.283185f;
                 switch (claps[k].rotate)
@@ -362,16 +378,17 @@ void C_car_ex::Update(uint time)
                     S_vector p = claps[k].pos;
                     float s = ((float)sin(claps[k].phase) * claps[k].amplitude) * (1.0f - ratio * .5f);
                     S_vector dl(claps[k].axis.x * s, claps[k].axis.y * s, claps[k].axis.z * s);
-                    p += dl;
+                    SlideFlap(p, dl);
                     claps[k].frm->SetPos(p);
                     claps[k].frm->Update();
                     break;
                 }
                 case true:
                 {
-                    S_quat base = claps[k].rot;
+                    S_quat base(claps[k].rot);
                     S_quat t;
-                    t.Make(claps[k].axis, ((float)sin(claps[k].phase) * claps[k].amplitude) * (1.0f - ratio * .5f));
+                    float angle = ((float)sin(claps[k].phase) * claps[k].amplitude) * (1.0f - ratio * .5f);
+                    t.Make(claps[k].axis, angle);
                     base *= t;
                     claps[k].frm->SetRot(base);
                     claps[k].frm->Update();
@@ -399,7 +416,7 @@ void C_car_ex::Update(uint time)
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x4307a0
-// $E41
+// $E42
 
 // SYNTHETIC: GAME 0x4307c0
-// $E40
+// $E41

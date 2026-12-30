@@ -3,6 +3,7 @@
 // controls and options, G_Inventory's functions (PS2 g_inventory.cpp), the garage (PS2 g_garage.cpp's
 // G_GarageClass, in G_LoadSaveClass here), the replay, the credits and the free ride's setup.
 
+#define GAME_S_VECTOR_ROW_LENGTH
 #include "ui/g_loadsave.h"
 #include "ui/g_indicators.h"
 #include "ui/g_m_func.h"
@@ -1281,8 +1282,8 @@ S_item_def *G_Inventory::GetWeaponInLeftHand()
     return gameItemTable;
 }
 
-// The kinds' code in the source order of the jump table's targets (the car's before the items'). The items' drop is
-// insert(end(), x) and its swap written out: only that insert is inlined in the original.
+// Save the hand first on each swap. Separate the empty-hand cases so VC6 shares the two transfer
+// paths for the car and the big weapon (0x607e25 and 0x607ead). Only the item drop inlines insert.
 // FUNCTION: GAME 0x607bc0
 bool G_Inventory::Select(uint index, uint kind, std::vector<S_GameItem> *dropped)
 {
@@ -1290,40 +1291,61 @@ bool G_Inventory::Select(uint index, uint kind, std::vector<S_GameItem> *dropped
     case INVENTORY_HAND:
         return true;
     case INVENTORY_POCKET:
-        if (right_hand.id && !Insert(&right_hand, true)) {
-            if (IsItem(right_hand) || IsBig(right_hand)) {
-                if (in_car && !car_item.id)
-                    car_item = right_hand;
-                else if (dropped)
-                    dropped->push_back(right_hand);
-            } else {
-                std::swap(right_hand, pockets[index]);
-                return true;
-            }
+        if (!right_hand.id || Insert(&right_hand, true)) {
+            right_hand = pockets[index];
+            pockets[index].id = 0;
+            _Sesyp();
+            return true;
         }
-        right_hand = pockets[index];
-        pockets[index].id = 0;
-        _Sesyp();
-        return true;
+        if (IsItem(right_hand) || IsBig(right_hand)) {
+            if (in_car && !car_item.id)
+                car_item = right_hand;
+            else if (dropped)
+                dropped->push_back(right_hand);
+            right_hand = pockets[index];
+            pockets[index].id = 0;
+            _Sesyp();
+            return true;
+        } else {
+            S_GameItem tmp;
+            tmp = right_hand;
+            right_hand = pockets[index];
+            pockets[index] = tmp;
+            return true;
+        }
     case INVENTORY_BIG_WEAPON:
-        if (right_hand.id) {
-            if (IsBig(right_hand) && (can_have_big_weapon || IsShort(right_hand))) {
-                std::swap(right_hand, big_weapon);
-                return true;
-            }
-            if (!Insert(&right_hand, true)) {
-                if (in_car && !car_item.id)
-                    car_item = right_hand;
-                else if (dropped)
-                    dropped->push_back(right_hand);
-            }
+        if (!right_hand.id) {
+            right_hand = big_weapon;
+            big_weapon.id = 0;
+            return true;
+        }
+        if (IsBig(right_hand) && (can_have_big_weapon || IsShort(right_hand))) {
+            S_GameItem tmp;
+            tmp = right_hand;
+            right_hand = big_weapon;
+            big_weapon = tmp;
+            return true;
+        }
+        if (!Insert(&right_hand, true)) {
+            if (in_car && !car_item.id)
+                car_item = right_hand;
+            else if (dropped)
+                dropped->push_back(right_hand);
         }
         right_hand = big_weapon;
         big_weapon.id = 0;
         return true;
     case INVENTORY_CAR:
-        if (right_hand.id && !Insert(&right_hand, true)) {
-            std::swap(right_hand, car_item);
+        if (!right_hand.id) {
+            right_hand = car_item;
+            car_item.id = 0;
+            return true;
+        }
+        if (!Insert(&right_hand, true)) {
+            S_GameItem tmp;
+            tmp = right_hand;
+            right_hand = car_item;
+            car_item = tmp;
             return true;
         }
         right_hand = car_item;
@@ -1334,10 +1356,16 @@ bool G_Inventory::Select(uint index, uint kind, std::vector<S_GameItem> *dropped
             if (IsWeapon(right_hand)) {
                 if (in_car && !car_item.id)
                     car_item = right_hand;
-                else if (dropped)
+                else if (dropped) {
                     dropped->insert(dropped->end(), right_hand);
+                    right_hand = items[index];
+                    items[index].id = 0;
+                    _Sesyp();
+                    return true;
+                }
             } else {
-                S_GameItem tmp = right_hand;
+                S_GameItem tmp;
+                tmp = right_hand;
                 right_hand = items[index];
                 items[index] = tmp;
                 return true;
@@ -1529,8 +1557,9 @@ bool G_Inventory::HaveSpaceFor(uint id, bool with_hand)
     if (id <= GAMEITEM_SPECIAL_ACTION || id >= numOfGameItems)
         return false;
     if (IsItem(id)) {
+        // Keep this exit separate from space below. A matching pocket also returns here (0x608beb).
         if (with_hand && !right_hand.id)
-            return true;
+            goto free_hand;
         if (IsBig(id))
             return false;
         return num_items < INVENTORY_ITEMS ? true : false;
@@ -1548,9 +1577,9 @@ bool G_Inventory::HaveSpaceFor(uint id, bool with_hand)
             return false;
         if (!right_hand.id)
             return true;
-        if (IsSmall(right_hand))
-            return true;
-        return false;
+        if (!IsSmall(right_hand))
+            return false;
+        goto space;
     }
     if (CanMerge(id)) {
         for (int i = 0; i < INVENTORY_POCKETS; i++)
@@ -1561,9 +1590,13 @@ bool G_Inventory::HaveSpaceFor(uint id, bool with_hand)
     }
     if (!pockets[INVENTORY_POCKETS - 1].id)
         return true;
-    if (with_hand && !right_hand.id)
+    if (with_hand && !right_hand.id) {
+space:
         return true;
+    }
     return false;
+free_hand:
+    return true;
 }
 
 // FUNCTION: GAME 0x608c40
@@ -1598,10 +1631,13 @@ bool G_Inventory::InsertFree(S_GameItem *item)
                 big_weapon = *item;
                 return true;
             }
+            // The big weapon's fail path shares the pocket-full return (donor attempt 0x608ce0).
+            goto fail_pockets;
+        }
+        if (pockets[INVENTORY_POCKETS - 1].id) {
+fail_pockets:
             return false;
         }
-        if (pockets[INVENTORY_POCKETS - 1].id)
-            return false;
         for (int i = 0; i < INVENTORY_POCKETS; i++)
             if (!pockets[i].id) {
                 pockets[i] = *item;
@@ -1618,6 +1654,16 @@ bool G_Inventory::InsertFree(S_GameItem *item)
     return true;
 }
 
+// 0x60909e loads the table pointer before scaling the index. Keep this read local to InsertNew.
+static inline uint GetHandFlags(uint id)
+{
+    if (id < numOfGameItems) {
+        const volatile S_item_def *table = gameItemTable;
+        return table[id].flags & ITEMF_NOT_IN_HAND;
+    }
+    return 0;
+}
+
 // A weapon of the same kind already there takes the new one's ammunition, the big weapon going into the hand for it
 // first; what finds no place goes into dropped, the hand's item where the new one takes the hand
 // FUNCTION: GAME 0x608e20
@@ -1631,7 +1677,7 @@ bool G_Inventory::InsertNew(S_GameItem *item, std::vector<S_GameItem> *dropped)
                     return true;
                 }
                 if (!InsertFree(&right_hand))
-                    dropped->push_back(right_hand);
+                    dropped->insert(dropped->end(), right_hand);
                 right_hand = *item;
                 return true;
             }
@@ -1652,7 +1698,7 @@ bool G_Inventory::InsertNew(S_GameItem *item, std::vector<S_GameItem> *dropped)
                         S_GameItem big = big_weapon;
                         big_weapon.id = 0;
                         if (!InsertFree(&right_hand))
-                            dropped->push_back(right_hand);
+                            dropped->insert(dropped->end(), right_hand);
                         right_hand = big;
                     } else
                         return DobijNaboje(&pockets[slot], item);
@@ -1665,7 +1711,7 @@ bool G_Inventory::InsertNew(S_GameItem *item, std::vector<S_GameItem> *dropped)
             }
             if (GetItemFlags(item, ITEMF_BIG)) {
                 if (!InsertFree(&right_hand))
-                    dropped->push_back(right_hand);
+                    dropped->insert(dropped->end(), right_hand);
                 right_hand = *item;
                 return true;
             }
@@ -1675,12 +1721,12 @@ bool G_Inventory::InsertNew(S_GameItem *item, std::vector<S_GameItem> *dropped)
             if (right_hand.id || !CanBeInHand(item)) {
                 if (InsertFree(item))
                     return true;
-                if (!GetItemFlags(item, ITEMF_NOT_IN_HAND)) {
-                    dropped->push_back(*item);
+                if (!GetHandFlags(item->id)) {
+                    dropped->insert(dropped->end(), *item);
                     return true;
                 }
                 if (!InsertFree(&right_hand))
-                    dropped->push_back(right_hand);
+                    dropped->insert(dropped->end(), right_hand);
             }
             right_hand = *item;
         }
@@ -2979,6 +3025,14 @@ void G_LoadSaveClass::ReleaseCars()
 {
 }
 
+// The first garage placement adds the squares of X and Z before Y at 0x60bc93.
+static inline S_vector GetGarageDirection(I3D_frame *frame)
+{
+    S_vector dir = frame->GetMatrix()(2);
+    dir.NormalizeZXY();
+    return dir;
+}
+
 // The garage's cars into the mission's garage (PS2 G_GarageClass::GameInit; the garage is in this class on PC), in a
 // mission that has its region, oblast_garaze_a: each car on the next of the parking places park00 to park24, its back
 // on the place, named g_car_<slot>. The car is the actor the mission kept of the car's model, else a new one; the
@@ -3023,7 +3077,7 @@ void G_LoadSaveClass::GarageGameInit()
             I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
             model_cache.Open(model, model_name, 0, NULL, NULL, NULL);
             model->LinkTo(act_mission->GetScene()->primary_sector, 0);
-            S_vector offset = park_frame->GetWorldDir() * model->GetHRBoundVolume().bbox.max.z;
+            S_vector offset = GetGarageDirection(park_frame) * model->GetHRBoundVolume().bbox.max.z;
             model->SetPos(park_frame->GetWorldPos() + offset);
             model->SetDir(park_frame->GetWorldDir(), 0.0f);
             char car_name[32];
@@ -3039,17 +3093,15 @@ void G_LoadSaveClass::GarageGameInit()
                 car->SetActualLevel(level);
                 car->GameInit();
                 car->CalmVehicle(40);
-                // The cast passes car itself, not a converted copy of it
-                act_mission->game->inactive_actors.push_back((C_actor *&)car);
+                std::vector<C_actor *> &inactive = act_mission->GetGame()->GetInactiveActors();
+                // Pass a reference to the original pointer on the stack.
+                inactive.insert(inactive.end(), (C_actor *&)car);
                 garage[i].actor = car;
                 mafiaIndicators.RadarAddCar(car, 0xffc0c0c0);
-                model->Release();
             }
             else
-            {
                 delete car;
-                model->Release();
-            }
+            model->Release();
         }
         else
         {
@@ -3096,7 +3148,8 @@ static inline void PleaseWait()
     igraph->Clear(0, 1.0f, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER);
     igraph->BeginScene();
     igraph->SetState(DXS_ALPHA, ALPHASTATE_BLEND);
-    mafiaIndicators.OutText(textDatabase.GetText(TEXT_PLEASE_WAIT),
+    const char *text = textDatabase.GetText(TEXT_PLEASE_WAIT);
+    mafiaIndicators.OutText(text,
         mafiaIndicators.GetScreenScale().x * 780.0f + levyOkraj.x, mafiaIndicators.GetScreenScale().y * 545.0f,
         mafiaIndicators.GetScreenScale().x * 0.0f, mafiaIndicators.GetScreenScale().y * 40.0f, (uint)-1, OUTTEXT_RIGHT,
         1, NULL);
@@ -3138,39 +3191,46 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
         box_max = MaxVector(area_a->GetWorldPos(), area_b->GetWorldPos());
     }
 
-    // The garage's cars: those without an actor, the usable ones and the mission's
+    // Keep stored cars, usable cars and mission cars. The single pass per slot lets both paths break early.
+    // VC6 then places the mission-car lookup at 0x60c9c6, outside the path for cars without an actor.
     for (int i = 0; i < MAX_GARAGE_CARS; i++)
     {
-        if (!garage[i].actor)
+        do
         {
-            if (garage[i].car)
+            if (!garage[i].actor)
             {
-                item.car = garage[i].car & ~CAR_LEVEL_MASK;
-                item.actor = garage[i].actor;
-                item.slot = i;
-                items.push_back(item);
-            }
-            continue;
-        }
-        bool mission_car = false;
-        if (cars)
-        {
-            C_car **it;
-            for (it = cars->begin(); it < cars->end(); it++)
-            {
-                if (*it == garage[i].actor)
+                if (garage[i].car)
+                {
+                    item.car = garage[i].car & ~CAR_LEVEL_MASK;
+                    item.actor = garage[i].actor;
+                    item.slot = i;
+                    items.insert(items.end(), item);
                     break;
+                }
             }
-            if (it < cars->end())
-                mission_car = true;
-        }
-        if (!mission_car && !garage[i].actor->IsCarUsable(1))
-            continue;
-        item.actor = garage[i].actor;
-        item.car = garage[i].car & ~CAR_LEVEL_MASK;
-        item.slot = i;
-        items.push_back(item);
-        RaceCarsEnable(mafiaCarDatabase.GetCar(item.car & CAR_INDEX_MASK)->race_cars);
+            else
+            {
+                bool mission_car = false;
+                if (cars)
+                {
+                    C_car **it;
+                    for (it = cars->begin(); it < cars->end(); it++)
+                    {
+                        if (*it == garage[i].actor)
+                            break;
+                    }
+                    if (it < cars->end())
+                        mission_car = true;
+                }
+                if (!mission_car && !garage[i].actor->IsCarUsable(1))
+                    break;
+                item.actor = garage[i].actor;
+                item.car = garage[i].car & ~CAR_LEVEL_MASK;
+                item.slot = i;
+                items.insert(items.end(), item);
+                RaceCarsEnable(mafiaCarDatabase.GetCar(item.car & CAR_INDEX_MASK)->race_cars);
+            }
+        } while (false);
     }
 
     // The mission's cars in the garage's box, of its actors and of the garage's cars
@@ -3353,21 +3413,21 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
                     owner->Intern_FromCar(garage[n].actor->GetFrame());
             }
         }
-        game = act_mission->GetGame();
-        for (C_actor **a = game->GetActiveActors().begin(); a < game->GetActiveActors().end(); a++)
+        std::vector<C_actor *> &active = act_mission->GetGame()->GetActiveActors();
+        for (C_actor **a = active.begin(); a < active.end(); a++)
         {
             if (*a == garage[n].actor)
             {
-                game->GetActiveActors().erase(a);
+                active.erase(a);
                 a--;
             }
         }
-        game = act_mission->GetGame();
-        for (C_actor **b = game->GetInactiveActors().begin(); b < game->GetInactiveActors().end(); b++)
+        std::vector<C_actor *> &inactive = act_mission->GetGame()->GetInactiveActors();
+        for (C_actor **b = inactive.begin(); b < inactive.end(); b++)
         {
             if (*b == garage[n].actor)
             {
-                game->GetInactiveActors().erase(b);
+                inactive.erase(b);
                 b--;
             }
         }

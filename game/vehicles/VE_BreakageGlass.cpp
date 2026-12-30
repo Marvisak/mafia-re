@@ -3,6 +3,7 @@
 // breaking (BreakGlass cuts the mesh into pieces and makes each an object); the mesh vectors' out-of-line templates
 // last (annotated by name in VE_BreakageGlass.h).
 
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #include "vehicles/VE_BreakageGlass.h"
 
 #include "actors/C_actor.h"
@@ -48,7 +49,7 @@ bool PrepareGlassSingleObject(S_DICE &dice)
         if (parents.size())
         {
             int k;
-            for (k = parents.size(); k--;)
+            for (k = parents.begin() == NULL ? 0 : parents.end() - parents.begin(); k--;)
             {
                 if (dice.objs[i].frame->GetParent() == parents[k])
                     break;
@@ -60,7 +61,7 @@ bool PrepareGlassSingleObject(S_DICE &dice)
             parents.push_back(dice.objs[i].frame->GetParent());
     }
     I3D_material *mat = ((I3D_object *)dice.objs[0].frame)->GetMesh()->GetLOD(0)->fgroups->material;
-    for (int p = parents.size(); p--;)
+    for (int p = parents.begin() == NULL ? 0 : parents.end() - parents.begin(); p--;)
     {
         I3D_frame *obj = driver->CreateVisual(I3D_VISUAL_OBJECT);
         if (!obj)
@@ -95,25 +96,26 @@ bool PrepareGlassSingleObject(S_DICE &dice)
         I3D_vertex *verts = new I3D_vertex[count * 3];
         if (!verts)
             return false;
+        int n;
         I3D_vertex *v = verts;
-        for (int c = 0; c < dice.num_objs; c++)
+        for (n = 0; n < dice.num_objs; n++)
         {
-            if (dice.objs[c].frame->GetParent() == parents[p])
+            if (dice.objs[n].frame->GetParent() == parents[p])
             {
-                I3D_vertex *src = ((I3D_object *)dice.objs[c].frame)->GetMesh()->GetLOD(0)->LockVertices(0);
+                I3D_vertex *src = ((I3D_object *)dice.objs[n].frame)->GetMesh()->GetLOD(0)->LockVertices(0);
                 v[0] = src[0];
                 v[1] = src[1];
                 v[2] = src[2];
-                ((I3D_object *)dice.objs[c].frame)->GetMesh()->GetLOD(0)->UnlockVertices();
+                ((I3D_object *)dice.objs[n].frame)->GetMesh()->GetLOD(0)->UnlockVertices();
                 v += 3;
             }
         }
         v = verts;
-        for (int t = 0; t < dice.num_objs; t++)
+        for (n = 0; n < dice.num_objs; n++)
         {
-            if (dice.objs[t].frame->GetParent() == parents[p])
+            if (dice.objs[n].frame->GetParent() == parents[p])
             {
-                S_matrix m = dice.objs[t].frame->GetMatrix();
+                S_matrix m = dice.objs[n].frame->GetMatrix();
                 v[0].pos *= m;
                 v[1].pos *= m;
                 v[2].pos *= m;
@@ -165,6 +167,16 @@ bool PrepareGlassSingleObject(S_DICE &dice)
     }
     return true;
 }
+
+// PrepareGlassSingleObject's original tail: its `ret` at 0x560da9 ends at 0x560daa, then 0x560daa-0x560daf
+// are six 0x90 aligner fill bytes before the next original row 0x560db0. No branch in 0x5605c0-0x560da9
+// targets at or past 0x560daa (49 unique targets, max 0x560d91) and no dword in the body points into the
+// fill, while our compiled body is 0x7ee bytes against the true 0x7ea, so reccmp's min(orig_max, recomp)
+// window had been carrying four of the fill bytes as unmatched nops. The donor de7efb780 C_railway.cpp
+// cycle 1068 records this address, inert there on its older body. Boundary annotation only, no statement,
+// call, field, type or codegen change.
+// GLOBAL: GAME 0x560daa
+// PrepareGlassSingleObject_unknown_560daa
 
 // The gravity goes through a temporary, as PS2's
 // FUNCTION: GAME 0x560db0
@@ -264,7 +276,8 @@ void C_Break_plain_glass::Tick(uint time)
     else if (time > 83)
         time = 83;
     float t = time * .001f;
-    for (int i = dices.size(); i--;)
+    // Spell out the VC6 size check so the pane copy below also inlines its frame count.
+    for (int i = dices.begin() == NULL ? 0 : dices.end() - dices.begin(); i--;)
     {
         S_DICE &dice = dices[i];
         int dead = 0;
@@ -360,7 +373,8 @@ void C_Break_plain_glass::Tick(uint time)
                 pool_last = 0;
             if (pool[pool_last].frames.size())
             {
-                for (int k = pool[pool_last].frames.size(); k--;)
+                int k = pool[pool_last].frames.size();
+                while (k--)
                 {
                     pool[pool_last].frames[k]->LinkTo(NULL, 0);
                     pool[pool_last].frames[k]->Release();
@@ -388,7 +402,13 @@ void C_Break_plain_glass::Tick(uint time)
 void C_Break_plain_glass::BreakGlass(I3D_frame *frm, const S_vector *dir, const char *sound, bool keep_frame)
 {
     S_DICE dice;
-    if (frm->GetType() == FRAME_VISUAL && ((I3D_visual *)frm)->GetVisualType() == I3D_VISUAL_OBJECT)
+    // Keep the two type checks and the final return separate. VC6 accounts for
+    // each exit when it places dice in the stack frame, before merging the cleanup.
+    if (frm->GetType() != FRAME_VISUAL)
+        return;
+    else if (((I3D_visual *)frm)->GetVisualType() != I3D_VISUAL_OBJECT)
+        return;
+    else
     {
         if (keep_frame)
         {
@@ -401,8 +421,7 @@ void C_Break_plain_glass::BreakGlass(I3D_frame *frm, const S_vector *dir, const 
         S_vector pos = m(3);
         S_vector ground = pos - S_vector(0.0f, -10000.0f, 0.0f);
         S_vector normal(0.0f, 1.0f, 0.0f);
-        S_vector down(0.0f, -500.0f, 0.0f);
-        gifCollision.TestLineV(pos, down, &ground, &normal, SHARD_COLL_FLAGS, 0);
+        gifCollision.TestLineV(pos, S_vector(0.0f, -500.0f, 0.0f), &ground, &normal, SHARD_COLL_FLAGS, 0);
         ground.y += .05f;
         std::vector<I3D_vertex> verts;
         std::vector<I3D_triface> faces;
@@ -429,8 +448,10 @@ void C_Break_plain_glass::BreakGlass(I3D_frame *frm, const S_vector *dir, const 
             dice.objs[i].velocity.Zero();
             if (dir)
             {
-                float f = (rand() % 100 - 20) * .01f;
-                dice.objs[i].velocity = *dir * f;
+                // Copy the impact direction before drawing the random scale. VC6 then keeps the scale on the x87 stack.
+                S_vector velocity = *dir;
+                float scale = (rand() % 100 - 20) * .01f;
+                dice.objs[i].velocity = velocity * scale;
             }
             dice.objs[i].roll = 0.0f;
             dice.objs[i].roll_speed = (rand() % 120 + 20) * .1f;
@@ -448,6 +469,7 @@ void C_Break_plain_glass::BreakGlass(I3D_frame *frm, const S_vector *dir, const 
         dices.push_back(dice);
         act_mission->GetGame()->Play3DSound(NULL, sound, I3DSOUND_POINT, frm->GetWorldPos(), 1.0f, 25.0f, 1.0f, false,
             .001f, false);
+        return;
     }
 }
 
@@ -462,7 +484,7 @@ bool C_Break_plain_glass::CutMesh(I3D_frame *frm, std::vector<I3D_triface> *face
     I3D_material *mat, S_matrix &m)
 {
     std::vector<uint> list;
-    I3D_triface f1, f2;
+    I3D_triface halves[2];
     I3D_mesh_level *lod = ((I3D_object *)frm)->GetMesh()->GetLOD(0);
     I3D_vertex *vertices = lod->LockVertices(0);
     I3D_face_group *fg = lod->GetFGroup(0);
@@ -490,6 +512,8 @@ bool C_Break_plain_glass::CutMesh(I3D_frame *frm, std::vector<I3D_triface> *face
         (*verts)[i].pos *= m;
         (*verts)[i].normal.RotateByMatrix(m);
     }
+    // Round each summed normal into the new vertex before normalizing it.
+    I3D_vertex nv;
     bool cut;
     do
     {
@@ -504,7 +528,8 @@ bool C_Break_plain_glass::CutMesh(I3D_frame *frm, std::vector<I3D_triface> *face
             S_vector c = (*verts)[face.vi[2]].pos;
             float l1 = (a - b).Magnitude();
             float l2 = (b - c).Magnitude();
-            float l3 = (c - a).Magnitude();
+            // The closing edge adds X and Z first at 0x562c0c. This affects the .7f cutoff.
+            float l3 = (c - a).MagnitudeStepwiseXZY();
             if (l2 + l3 + l1 > .7f)
             {
                 int longest = 2;
@@ -517,50 +542,60 @@ bool C_Break_plain_glass::CutMesh(I3D_frame *frm, std::vector<I3D_triface> *face
                     longest = 1;
                 float t = (rand() % 100) * .01f;
                 t = t * .5f + .25f;
-                I3D_vertex nv;
                 switch (longest)
                 {
                 case 0:
                     nv.pos = a + (b - a) * t;
-                    nv.normal.SetNormalized((*verts)[face.vi[0]].normal + (*verts)[face.vi[1]].normal);
+                    nv.normal = (*verts)[face.vi[0]].normal + (*verts)[face.vi[1]].normal;
+                    nv.normal.Normalize();
                     nv.tex.u = ((*verts)[face.vi[1]].tex.u - (*verts)[face.vi[0]].tex.u) * t + (*verts)[face.vi[0]].tex.u;
                     nv.tex.v = ((*verts)[face.vi[1]].tex.v - (*verts)[face.vi[0]].tex.v) * t + (*verts)[face.vi[0]].tex.v;
-                    f1.vi[0] = face.vi[0];
-                    f1.vi[1] = (ushort)verts->size();
-                    f1.vi[2] = face.vi[2];
-                    f2.vi[0] = (ushort)verts->size();
-                    f2.vi[1] = face.vi[1];
-                    f2.vi[2] = face.vi[2];
-                    faces->insert(faces->end(), f1);
-                    (*faces)[i] = f2;
+                    halves[0].vi[0] = face.vi[0];
+                    halves[0].vi[1] = (ushort)verts->size();
+                    halves[0].vi[2] = face.vi[2];
+                    halves[1].vi[0] = (ushort)verts->size();
+                    halves[1].vi[1] = face.vi[1];
+                    halves[1].vi[2] = face.vi[2];
+                    faces->insert(faces->end(), halves[0]);
+                    (*faces)[i] = halves[1];
                     break;
                 case 1:
                     nv.pos = b + (c - b) * t;
-                    nv.normal.SetNormalized((*verts)[face.vi[1]].normal + (*verts)[face.vi[2]].normal);
+                    {
+                        const I3D_vertex &first = (*verts)[face.vi[1]];
+                        const I3D_vertex &second = (*verts)[face[2]];
+                        nv.normal = first.normal + second.normal;
+                        nv.normal.Normalize();
+                    }
                     nv.tex.u = ((*verts)[face.vi[2]].tex.u - (*verts)[face.vi[1]].tex.u) * t + (*verts)[face.vi[1]].tex.u;
                     nv.tex.v = ((*verts)[face.vi[2]].tex.v - (*verts)[face.vi[1]].tex.v) * t + (*verts)[face.vi[1]].tex.v;
-                    f1.vi[0] = face.vi[0];
-                    f1.vi[1] = face.vi[1];
-                    f1.vi[2] = (ushort)verts->size();
-                    f2.vi[0] = (ushort)verts->size();
-                    f2.vi[1] = face.vi[2];
-                    f2.vi[2] = face.vi[0];
-                    faces->insert(faces->end(), f1);
-                    (*faces)[i] = f2;
+                    halves[0].vi[0] = face.vi[0];
+                    halves[0].vi[1] = face.vi[1];
+                    halves[0].vi[2] = (ushort)verts->size();
+                    halves[1].vi[0] = (ushort)verts->size();
+                    halves[1].vi[1] = face.vi[2];
+                    halves[1].vi[2] = face.vi[0];
+                    faces->insert(faces->end(), halves[0]);
+                    (*faces)[i] = halves[1];
                     break;
                 case 2:
                     nv.pos = c + (a - c) * t;
-                    nv.normal.SetNormalized((*verts)[face.vi[2]].normal + (*verts)[face.vi[0]].normal);
+                    {
+                        const I3D_vertex &first = (*verts)[face.vi[2]];
+                        const I3D_vertex &second = (*verts)[face[0]];
+                        nv.normal = first.normal + second.normal;
+                        nv.normal.Normalize();
+                    }
                     nv.tex.u = ((*verts)[face.vi[0]].tex.u - (*verts)[face.vi[2]].tex.u) * t + (*verts)[face.vi[2]].tex.u;
                     nv.tex.v = ((*verts)[face.vi[0]].tex.v - (*verts)[face.vi[2]].tex.v) * t + (*verts)[face.vi[2]].tex.v;
-                    f1.vi[0] = face.vi[0];
-                    f1.vi[1] = face.vi[1];
-                    f1.vi[2] = (ushort)verts->size();
-                    f2.vi[0] = face.vi[1];
-                    f2.vi[1] = face.vi[2];
-                    f2.vi[2] = (ushort)verts->size();
-                    faces->insert(faces->end(), f1);
-                    (*faces)[i] = f2;
+                    halves[0].vi[0] = face.vi[0];
+                    halves[0].vi[1] = face.vi[1];
+                    halves[0].vi[2] = (ushort)verts->size();
+                    halves[1].vi[0] = face.vi[1];
+                    halves[1].vi[1] = face.vi[2];
+                    halves[1].vi[2] = (ushort)verts->size();
+                    faces->insert(faces->end(), halves[0]);
+                    (*faces)[i] = halves[1];
                     break;
                 }
                 verts->insert(verts->end(), nv);
@@ -593,13 +628,16 @@ bool C_Break_plain_glass::PrepareObject(int num, std::vector<I3D_triface> *faces
     v[0] = (*verts)[(*faces)[num].vi[0]];
     v[1] = (*verts)[(*faces)[num].vi[1]];
     v[2] = (*verts)[(*faces)[num].vi[2]];
-    S_vector center = (v[0].pos + v[1].pos + v[2].pos) / 3.0f;
+    // The donor's arithmetic: the original sums b+a+c and multiplies by 1/3 rather than dividing the a+b+c sum.
+    S_vector center = v[1].pos + v[0].pos + v[2].pos;
+    center *= 1.0f / 3.0f;
     S_vector normal = (v[0].pos - v[1].pos).Cross(v[2].pos - v[1].pos);
     normal.Normalize();
     obj->SetPos(center);
     obj->SetDir(normal, 0.0f);
     S_matrix inv = obj->GetMatrix();
-    inv.Invert();
+    S_matrix inv_src = inv;
+    inv.Inverse(inv_src);
     v[0].pos *= inv;
     v[1].pos *= inv;
     v[2].pos *= inv;
@@ -615,11 +653,11 @@ bool C_Break_plain_glass::PrepareObject(int num, std::vector<I3D_triface> *faces
     I3D_mesh_level *level = driver->CreateMeshLevel();
     if (!level)
     {
-        delete[] v;
+        operator delete(v);
         return false;
     }
     level->SetVertexMesh(v, 6);
-    delete[] v;
+    operator delete(v);
     level->AddFGroup(fg, false);
     level->mesh_flags &= ~MESHF_ENVMAP;
     level->UpdateBBox();

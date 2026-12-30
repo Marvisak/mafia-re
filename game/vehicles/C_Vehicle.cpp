@@ -4,7 +4,11 @@
 // forces and collisions, the seats' masses, the doors, the dynamic collisions, the saved state, the frame enumerations'
 // callbacks and the SetCallback* setters.
 
+#define GAME_S_VECTOR_LOADED_UP
+#define GAME_S_VECTOR_NORMALIZE_YZX
+#define GAME_I3D_FRAME_GETDIR_YZX
 #include "vehicles/C_Vehicle.h"
+#include "vc6_inlining.h"
 
 #include "I3D_cache.h"
 #include "IGraph/IGraph.h"
@@ -166,9 +170,10 @@ C_Vehicle::C_Vehicle()
 // FUNCTION: GAME 0x4bde30
 bool C_Vehicle::Init(I3D_frame *frm)
 {
+    VC6_LIMIT_INLINING(6);
     int i;
     int j;
-    char buf[0x74];
+    char buf[0x80];
     I3D_frame *centre;
     int w;
     model_frame = (I3D_model *)frm;
@@ -270,9 +275,9 @@ bool C_Vehicle::Init(I3D_frame *frm)
             {
                 if (atoi(doors[j]->GetName() + offset) == i)
                 {
-                    I3D_frame *tmp = doors[i];
-                    doors[i] = doors[j];
-                    doors[j] = tmp;
+                    I3D_frame *tmp = doors[j];
+                    doors[j] = doors[i];
+                    doors[i] = tmp;
                     break;
                 }
             }
@@ -300,19 +305,21 @@ bool C_Vehicle::Init(I3D_frame *frm)
                 k++;
             for (;;)
             {
+                char marker;
                 do
-                    k++;
-                while (prop[k] != 'I' && prop[k]);
-                if (prop[k] != 'I' || prop[k - 1] == ',' || prop[k - 1] == '[')
+                    marker = prop[++k];
+                while (prop[k] != 'I' && marker);
+                if (marker != 'I' || prop[k - 1] == ',' || prop[k - 1] == '[')
                     break;
             }
             if (prop[k] == 'I')
                 door.flags |= DOORF_I;
         }
         // STRING: GAME 0x634b20
-        door.window = door.frame->FindChildFrame("WINDOW*", ENUMF_VISUAL | ENUMF_WILDMASK);
-        if (door.window)
+        I3D_frame *window = door.frame->FindChildFrame("WINDOW*", ENUMF_VISUAL | ENUMF_WILDMASK);
+        if (window)
         {
+            door.window = window;
             door.window_pos = door.window->GetPos();
             door.window_pos_2.x = door.window_pos.x;
             door.window_pos_2.y = door.window_pos.y;
@@ -350,7 +357,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
             S_matrix mat = ballast[i]->GetParent()->GetLocalMatrix();
             b.pos = ballast[i]->GetPos() * mat;
             mat._41 = mat._42 = mat._43 = 0.0f;
-            b.dir = ballast[i]->GetDir() * mat;
+            b.dir = ballast[i]->GetDirYZX() * mat;
             ballasts.push_back(b);
             ballast[i]->LinkTo(NULL, 0);
             model_frame->DeleteFrame(ballast[i]);
@@ -361,7 +368,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
     std::vector<I3D_frame *> seat_frames;
     // STRING: GAME 0x634b0c
     model_frame->EnumFrames(CbEnumObj6, (uint)&seat_frames, ENUMF_DUMMY | ENUMF_WILDMASK, "SEAT*");
-    if (!(init_flags & VEHINITF_NO_RUNNING_GEAR) && seat_frames.empty())
+    if (!(init_flags & VEHINITF_NO_RUNNING_GEAR) && seat_frames.size() < 1)
         return false;
     offset = strlen(frame_name) + 5;
     for (i = 0; i < seat_frames.size(); i++)
@@ -372,9 +379,9 @@ bool C_Vehicle::Init(I3D_frame *frm)
             {
                 if (atoi(seat_frames[j]->GetName() + offset) == i)
                 {
-                    I3D_frame *tmp = seat_frames[i];
-                    seat_frames[i] = seat_frames[j];
-                    seat_frames[j] = tmp;
+                    I3D_frame *tmp = seat_frames[j];
+                    seat_frames[j] = seat_frames[i];
+                    seat_frames[i] = tmp;
                     break;
                 }
             }
@@ -409,30 +416,36 @@ bool C_Vehicle::Init(I3D_frame *frm)
     S_wheel *wheel;
     for (wheel = wheel_list; wheel; wheel = wheel->next)
     {
-        if (!isalpha(wheel->name[strlen(frame_name) + 3]))
-            return false;
-        I3D_frame *axle = wheel->frame->GetParent();
-        strcpy(buf, frame_name);
-        strcat(buf, ".DWHR");
-        int len = strlen(buf);
-        if (strncmp(axle->GetName(), buf, len))
+        if (isalpha(wheel->name[strlen(frame_name) + 3]))
         {
+            I3D_frame *axle = wheel->frame->GetParent();
             strcpy(buf, frame_name);
-            strcat(buf, ".DWHL");
-            if (strncmp(axle->GetName(), buf, len))
-                return false;
+            strcat(buf, ".DWHR");
+            // Both prefixes have the same length. VC6 reloads it before each comparison.
+            volatile int len = strlen(buf);
+            const char *axle_name = axle->GetName();
+            int right_len = len;
+            if (strncmp(axle_name, buf, right_len))
+            {
+                strcpy(buf, frame_name);
+                strcat(buf, ".DWHL");
+                if (strncmp(axle->GetName(), buf, len))
+                    return false;
+            }
+            wheel->parent = wheel->frame->GetParent();
+            wheel->flags = 0;
+            I3D_bvolume bvol = wheel->frame->GetHRBoundVolumeW();
+            wheel->radius = fabs(bvol.bbox.max.y - bvol.bbox.min.y) * 0.5;
+            wheel->radius_2 = wheel->radius * 0.8f;
+            wheel->width = fabs(bvol.bbox.max.x - bvol.bbox.min.x);
+            wheel->cam_offset = wheel->frame->GetPos().x;
+            i++;
         }
-        wheel->parent = wheel->frame->GetParent();
-        wheel->flags = 0;
-        I3D_bvolume bvol = wheel->frame->GetHRBoundVolumeW();
-        wheel->radius = fabs(bvol.bbox.max.y - bvol.bbox.min.y) * 0.5;
-        wheel->radius_2 = wheel->radius * 0.8f;
-        wheel->width = fabs(bvol.bbox.max.x - bvol.bbox.min.x);
-        wheel->cam_offset = wheel->frame->GetPos().x;
-        i++;
+        else
+            return false;
     }
     if (!(init_flags & VEHINITF_NO_RUNNING_GEAR) && (i < 4 || i % 2))
-        goto centre_failed;
+        return false;
     num_wheels = i;
     num_axles = i / 2;
     wheels = new S_wheel *[i];
@@ -465,16 +478,20 @@ bool C_Vehicle::Init(I3D_frame *frm)
     // STRING: GAME 0x634b04
     model_frame->EnumFrames(CbEnumObj1, (uint)&centre, ENUMF_DUMMY, "CENTRE");
     if (!centre)
-    {
-    // the wheels' check jumps here: the original has one exit (a plain return in the two places is worse)
-    centre_failed:
         return false;
-    }
     centre_coll_settings.type = DYNCOLL_OBB;
     centre_coll_settings.on = true;
-    // the original's slip: i, the wheels' count, is a byte offset into frames, the special collisions' list
+    // The PC code uses the wheel count to index SPECCOLL, even for the centre callback.
+    // Avoid reading past a short list on other builds.
     if (callback_special_coll)
-        callback_special_coll(callback_context, *(I3D_frame **)((char *)frames.begin() + i), &centre_coll_settings, -1);
+    {
+#if defined(_MSC_VER) && _MSC_VER == 1200
+        I3D_frame *special = frames[i];
+#else
+        I3D_frame *special = i < frames.size() ? frames[i] : NULL;
+#endif
+        callback_special_coll(callback_context, special, &centre_coll_settings, -1);
+    }
     I3D_bbox bbox = ((I3D_dummy *)centre)->bbox;
     box_min = bbox.min * centre->GetLocalMatrix();
     box_max = bbox.max * centre->GetLocalMatrix();
@@ -490,7 +507,9 @@ bool C_Vehicle::Init(I3D_frame *frm)
     vehicle_size = model_frame->GetWorldScale() * vehicle_size_2;
     pivot_pos_2 = -bbox.min;
     pivot_pos = model_frame->GetWorldScale() * pivot_pos_2;
-    return InitRest();
+    if (InitRest())
+        return true;
+    return false;
 }
 
 // The rest of PS2's Init (PC only, the name is ours): the model's directions, the steering wheel, the motor's smoke,
@@ -1344,15 +1363,13 @@ I3D_projector *C_Vehicle::CreateSpecialLightProjector(I3D_frame *frm, I3D_light 
                 if (n < len)
                 {
                     uint len3 = n - start3;
-                    char buf1[0x20];
-                    char buf2[0x20];
-                    char buf3[0x20];
-                    strncpy(buf1, name1, len1);
-                    buf1[len1] = 0;
-                    strncpy(buf2, name2, len2);
-                    buf2[len2] = 0;
-                    strncpy(buf3, name3, len3);
-                    buf3[len3] = 0;
+                    char texture_names[3][0x20];
+                    strncpy(texture_names[0], name1, len1);
+                    texture_names[0][len1] = 0;
+                    strncpy(texture_names[1], name2, len2);
+                    texture_names[1][len2] = 0;
+                    strncpy(texture_names[2], name3, len3);
+                    texture_names[2][len3] = 0;
                     I3D_projector *proj = (I3D_projector *)driver->CreateVisual(I3D_VISUAL_PROJECTOR);
                     if (proj)
                     {
@@ -1365,17 +1382,17 @@ I3D_projector *C_Vehicle::CreateSpecialLightProjector(I3D_frame *frm, I3D_light 
                         ITexture *tex1;
                         ITexture *tex2;
                         ITexture *tex3;
-                        if (igraph->CreateITexture(buf1, "", 0, &tex1))
+                        if (igraph->CreateITexture(texture_names[0], "", 0, &tex1))
                             proj->Release();
                         else
                         {
-                            if (igraph->CreateITexture(buf2, "", 0, &tex2))
+                            if (igraph->CreateITexture(texture_names[1], "", 0, &tex2))
                             {
                                 proj->Release();
                                 tex1->Release();
                                 return NULL;
                             }
-                            if (igraph->CreateITexture(buf3, "", 0, &tex3))
+                            if (igraph->CreateITexture(texture_names[2], "", 0, &tex3))
                             {
                                 proj->Release();
                                 tex1->Release();
@@ -1477,9 +1494,8 @@ void C_Vehicle::Reset1()
 {
     int j;
     model_frame->Update();
-    model_matrix = inv_model_matrix = model_frame->GetMatrix();
-    // not Invert(): that compiles differently here
-    inv_model_matrix.Inverse(S_matrix(inv_model_matrix));
+    inv_model_matrix = model_matrix = model_frame->GetMatrix();
+    inv_model_matrix.Invert();
     model_rot_matrix = model_matrix;
     inv_model_rot_matrix = inv_model_matrix;
     model_rot_matrix(3).Zero();
@@ -1562,8 +1578,12 @@ void C_Vehicle::Reset(float start_speed, bool repair)
         w->parent->SetPos(w->pos);
         w->parent->Update();
     }
-    model_matrix = inv_model_matrix = model_frame->GetMatrix();
-    inv_model_matrix.Invert();
+    model_matrix = model_frame->GetMatrix();
+    inv_model_matrix = model_matrix;
+    // The original's Inverse argument temp is copied from inv_model_matrix (0x4c39a5); a named reference stops
+    // VC6 forwarding the GetMatrix source pointer, as Invert()'s S_matrix(*this) lets it.
+    S_matrix &im = inv_model_matrix;
+    im.Inverse(S_matrix(im));
     model_rot_matrix = model_matrix;
     inv_model_rot_matrix = inv_model_matrix;
     model_rot_matrix(3).Zero();
@@ -1705,8 +1725,8 @@ void C_Vehicle::GameInit()
     world_pos = center_of_mass * model_matrix;
     scene->SetFrameSectorPos(model_frame, world_pos);
     float radius = 0.0f;
-    turn_radius = 0.0f;
     model_sector = model_frame->GetParent();
+    turn_radius = 0.0f;
 
     // The body's collision, a box with the sphere around it
     S_vector box[8];
@@ -1741,8 +1761,11 @@ void C_Vehicle::GameInit()
     dyn_coll.type = centre_coll_settings.type;
     ((I3D_bsphere &)dyn_coll.bsphere).pos = model_frame->GetWorldPos();
     ((I3D_bsphere &)dyn_coll.bsphere).radius = radius;
-    dyn_coll.bbox.min = S_vector(box_min.x + 0.1f, box_min.y + 0.1f, box_min.z + 0.1f);
-    dyn_coll.bbox.max = S_vector(box_max.x - 0.1f, box_max.y - 0.1f, box_max.z - 0.1f);
+    dyn_coll.bbox.min = box_min + S_vector(0.1f, 0.1f, 0.1f);
+    const float &max_x = box_max.x;
+    const float &max_y = box_max.y;
+    const float &max_z = box_max.z;
+    dyn_coll.bbox.max = S_vector(max_x - 0.1f, max_y - 0.1f, max_z - 0.1f);
     model_matrix = model_frame->GetMatrix();
     dyn_coll.matrix = &model_matrix;
     inv_model_matrix = model_matrix;
@@ -1796,43 +1819,42 @@ void C_Vehicle::GameInit()
     box_min.y += 0.5f;
 
     // One more collision for each box the vehicle carries, and a pointer to each
-    for (i = 0; i < special_coll_boxes.size() / 2; i++)
+    // Each settings record consumes two consecutive corners, minimum then maximum.
+    int corner_pair = 0;
+    for (i = 0; i < special_coll_boxes.size() / 2; corner_pair += 2, i++)
     {
         tDynamicCollObject coll;
         radius = 0.0f;
-        box[0] = special_coll_boxes[i * 2];
-        box[1] = special_coll_boxes[i * 2 + 1];
-        box[2].x = special_coll_boxes[i * 2].x;
-        box[2].y = special_coll_boxes[i * 2].y;
-        box[2].z = special_coll_boxes[i * 2 + 1].z;
-        box[3].x = special_coll_boxes[i * 2].x;
-        box[3].y = special_coll_boxes[i * 2 + 1].y;
-        box[3].z = special_coll_boxes[i * 2].z;
-        box[4].x = special_coll_boxes[i * 2].x;
-        box[4].y = special_coll_boxes[i * 2 + 1].y;
-        box[4].z = special_coll_boxes[i * 2 + 1].z;
-        box[5].x = special_coll_boxes[i * 2 + 1].x;
-        box[5].y = special_coll_boxes[i * 2].y;
-        box[5].z = special_coll_boxes[i * 2].z;
-        box[6].x = special_coll_boxes[i * 2 + 1].x;
-        box[6].y = special_coll_boxes[i * 2].y;
-        box[6].z = special_coll_boxes[i * 2 + 1].z;
-        box[7].x = special_coll_boxes[i * 2 + 1].x;
-        box[7].y = special_coll_boxes[i * 2 + 1].y;
-        box[7].z = special_coll_boxes[i * 2].z;
+        box[0] = special_coll_boxes[corner_pair];
+        box[1] = special_coll_boxes[corner_pair + 1];
+        box[2].x = special_coll_boxes[corner_pair].x;
+        box[2].y = special_coll_boxes[corner_pair].y;
+        box[2].z = special_coll_boxes[corner_pair + 1].z;
+        box[3].x = special_coll_boxes[corner_pair].x;
+        box[3].y = special_coll_boxes[corner_pair + 1].y;
+        box[3].z = special_coll_boxes[corner_pair].z;
+        box[4].x = special_coll_boxes[corner_pair].x;
+        box[4].y = special_coll_boxes[corner_pair + 1].y;
+        box[4].z = special_coll_boxes[corner_pair + 1].z;
+        box[5].x = special_coll_boxes[corner_pair + 1].x;
+        box[5].y = special_coll_boxes[corner_pair].y;
+        box[5].z = special_coll_boxes[corner_pair].z;
+        box[6].x = special_coll_boxes[corner_pair + 1].x;
+        box[6].y = special_coll_boxes[corner_pair].y;
+        box[6].z = special_coll_boxes[corner_pair + 1].z;
+        box[7].x = special_coll_boxes[corner_pair + 1].x;
+        box[7].y = special_coll_boxes[corner_pair + 1].y;
+        box[7].z = special_coll_boxes[corner_pair].z;
         for (j = 8; j--;)
-        {
-            const S_vector &v = box[j];
-            if (v.Magnitude() > radius)
-                radius = v.Magnitude();
-        }
+            if (box[j].Magnitude() > radius)
+                radius = box[j].Magnitude();
         radius += 0.1f;
         memset(&coll, 0, sizeof(coll));
         coll.type = special_coll_settings[i].type;
         ((I3D_bsphere &)coll.bsphere).pos = model_frame->GetWorldPos();
         ((I3D_bsphere &)coll.bsphere).radius = radius;
-        coll.bbox.min = special_coll_boxes[i * 2];
-        coll.bbox.max = special_coll_boxes[i * 2 + 1];
+        coll.bbox.min = special_coll_boxes[corner_pair];
+        coll.bbox.max = special_coll_boxes[corner_pair + 1];
         coll.matrix = &model_matrix;
         coll.inv_matrix = &inv_model_matrix;
         coll.owner = (C_actor *)callback_context;
@@ -1928,11 +1950,12 @@ void C_Vehicle::GameInit()
         w->ground_velocity.Zero();
         w->roll_dir.Zero();
         w->roll_angle = 0.0f;
+        I3D_frame *wheel_frame = w->frame;
         w->material = 0;
         w->bump.Zero();
         w->bump_distance = 1000.0f;
         w->ground_coll = 0;
-        w->frame->SetOn(true);
+        wheel_frame->SetOn(true);
         w->particle_timer = 0.0f;
         w->surface = 0;
         w->spring_force = 0.0f;
@@ -1958,7 +1981,7 @@ void C_Vehicle::GameInit()
         for (i = num_wheels; i--;)
         {
             const char *prop = wheels[i]->parent->GetProperty();
-            uint len = strlen(prop);
+            const uint len = strlen(prop);
             if (len > 2)
             {
                 uint n = 0;
@@ -4355,12 +4378,11 @@ void C_Vehicle::DoCollisionStatic(const S_vector &pos, const S_vector &normal, c
         d *= inv_inertia;
         d *= model_rot_matrix;
         float denom = d.Cross(r).Dot(n);
-        float inv_mass = 1.0f / mass;
-        denom += inv_mass;
+        denom += 1.0f / mass;
         if (fabs(denom) < 1e-6f)
             denom = 1e-6f;
         S_vector f = S_vector(n * (bounce / denom)); // the copy through the temporary is the original's
-        velocity += f * inv_mass;
+        velocity += f * (1.0f / mass);
         d = r.Cross(f);
         d *= inv_model_rot_matrix;
         d *= inv_inertia;
@@ -4445,18 +4467,30 @@ inline void C_Vehicle::ComputeMass(int num_seats, int num_ballast)
     inv_inertia.z = 1.0f / (1.0f / empty_inv_inertia.z + inertia);
 }
 
+static inline bool SetPassengerMass(std::vector<S_vehicle_seat> &seats, int index, int count, float mass)
+{
+    if (index >= count)
+        return false;
+    seats[index].mass = mass;
+    return true;
+}
+
 // Sets a seat's mass and works the vehicle's centre of mass and its moments out again
 // FUNCTION: GAME 0x4cc6e0
 void C_Vehicle::SetSeatMass(int seat, float mass)
 {
     int num_seats = seats.size();
-    if (seat < num_seats)
+    if (SetPassengerMass(seats, seat, num_seats, mass))
     {
-        seats[seat].mass = mass;
         ComputeMass(num_seats, ballasts.size());
         wake_request = true;
     }
 }
+// SetSeatMass's body ends at its `ret 8` 0x4cca30; the row's window ran on through the aligner's fill
+// 0x4cca33-0x4cca3f before CodePos's prologue at 0x4cca40. The marker bounds the row at the body's end
+// (boundary carryover from the donor's measured batch; no code change).
+// GLOBAL: GAME 0x4cca39
+// C_Vehicle_unknown_4cca39
 
 // Packs a position, relative to the vehicle's size, into bits' bits: x and y a third each, z the rest (PS2 name)
 // FUNCTION: GAME 0x4cca40
@@ -4571,64 +4605,72 @@ int C_Vehicle::FindZoneByPos(int bits, uint code, ushort type, bool visible_only
 {
     S_vector target = DecodePos(bits, code);
     float best = 1000.0f;
-    int result = -1;
+    int best_index = -1;
+    int i;
+
     if (type > 0)
     {
         if (!visible_only)
         {
-            for (int i = deform_zones.size(); i--;)
+            for (i = deform_zones.size(); i--; )
             {
-                if (deform_zones[i].type == type)
+                if (deform_zones[i].type != type)
+                    continue;
+                I3D_frame *parent = deform_zones[i].frame->GetParent();
+                S_vector p;
+                if (parent == model_frame)
+                    p = deform_zones[i].frame->GetPos();
+                else
                 {
-                    S_vector pos;
-                    I3D_frame *parent = deform_zones[i].frame->GetParent();
-                    if (parent == model_frame)
-                        pos = deform_zones[i].frame->GetPos();
-                    else
-                    {
-                        pos = deform_zones[i].frame->GetPos() * parent->GetLocalMatrix();
-                        parent = parent->GetParent();
-                        while (parent != model_frame)
-                        {
-                            pos *= parent->GetLocalMatrix();
-                            parent = parent->GetParent();
-                        }
-                    }
-                    float dist = (pos - target).Magnitude2();
-                    if (dist < best)
-                    {
-                        best = dist;
-                        result = i;
-                    }
+#pragma inline_depth(0)
+                    parent->UpdateMatrix();
+#pragma inline_depth()
+                    p = deform_zones[i].frame->GetPos() * parent->m_LocalMatrix;
+                    while ((parent = parent->GetParent()) != model_frame)
+                        p *= parent->GetLocalMatrix();
+                }
+                float dx = p.x - target.x;
+                float dy = p.y - target.y;
+                float dz = p.z - target.z;
+                float d = dx * dx + (dy * dy + dz * dz);
+                if (d < best)
+                {
+                    best = d;
+                    best_index = i;
                 }
             }
         }
         else
         {
-            for (int i = deform_zones.size(); i--;)
+            for (i = deform_zones.size(); i--; )
             {
-                if (deform_zones[i].type == type && !(deform_zones[i].flags & DEFZONEF_HIDDEN))
+                if (deform_zones[i].type != type)
+                    continue;
+                if (deform_zones[i].flags & DEFZONEF_HIDDEN)
+                    continue;
+                I3D_frame *parent = deform_zones[i].frame->GetParent();
+                S_vector p;
+                if (parent == model_frame)
+                    p = deform_zones[i].frame->GetPos();
+                else
                 {
-                    S_vector pos;
-                    I3D_frame *parent = deform_zones[i].frame->GetParent();
-                    if (parent == model_frame)
-                        pos = deform_zones[i].frame->GetPos();
-                    else
-                    {
-                        pos = deform_zones[i].frame->GetPos() * parent->GetLocalMatrix();
-                        parent = parent->GetParent();
-                        while (parent != model_frame)
-                        {
-                            pos *= parent->GetLocalMatrix();
-                            parent = parent->GetParent();
-                        }
-                    }
-                    float dist = (pos - target).Magnitude2();
-                    if (dist < best)
-                    {
-                        best = dist;
-                        result = i;
-                    }
+#pragma inline_depth(0)
+                    parent->UpdateMatrix();
+#pragma inline_depth()
+                    p = deform_zones[i].frame->GetPos() * parent->m_LocalMatrix;
+                    while ((parent = parent->GetParent()) != model_frame)
+                        p *= parent->GetLocalMatrix();
+                }
+                float dx = p.x - target.x;
+                float dy = p.y - target.y;
+                float dz = p.z - target.z;
+                float d = dx * dx;
+                d += dz * dz;
+                d += dy * dy;
+                if (d < best)
+                {
+                    best = d;
+                    best_index = i;
                 }
             }
         }
@@ -4637,61 +4679,68 @@ int C_Vehicle::FindZoneByPos(int bits, uint code, ushort type, bool visible_only
     {
         if (!visible_only)
         {
-            for (int i = deform_zones.size(); i--;)
+            for (i = deform_zones.size(); i--; )
             {
-                S_vector pos;
                 I3D_frame *parent = deform_zones[i].frame->GetParent();
+                S_vector p;
                 if (parent == model_frame)
-                    pos = deform_zones[i].frame->GetPos();
+                    p = deform_zones[i].frame->GetPos();
                 else
                 {
-                    pos = deform_zones[i].frame->GetPos() * parent->GetLocalMatrix();
-                    parent = parent->GetParent();
-                    while (parent != model_frame)
-                    {
-                        pos *= parent->GetLocalMatrix();
-                        parent = parent->GetParent();
-                    }
+#pragma inline_depth(0)
+                    parent->UpdateMatrix();
+#pragma inline_depth()
+                    p = deform_zones[i].frame->GetPos() * parent->m_LocalMatrix;
+                    while ((parent = parent->GetParent()) != model_frame)
+                        p *= parent->GetLocalMatrix();
                 }
-                float dist = (pos - target).Magnitude2();
-                if (dist < best)
+                float dx = p.x - target.x;
+                float dy = p.y - target.y;
+                float dz = p.z - target.z;
+                float d = dx * dx;
+                d += dz * dz;
+                d += dy * dy;
+                if (d < best)
                 {
-                    best = dist;
-                    result = i;
+                    best = d;
+                    best_index = i;
                 }
             }
         }
         else
         {
-            for (int i = deform_zones.size(); i--;)
+            for (i = deform_zones.size(); i--; )
             {
-                if (!(deform_zones[i].flags & DEFZONEF_HIDDEN))
+                if (deform_zones[i].flags & DEFZONEF_HIDDEN)
+                    continue;
+                I3D_frame *parent = deform_zones[i].frame->GetParent();
+                S_vector p;
+                if (parent == model_frame)
+                    p = deform_zones[i].frame->GetPos();
+                else
                 {
-                    S_vector pos;
-                    I3D_frame *parent = deform_zones[i].frame->GetParent();
-                    if (parent == model_frame)
-                        pos = deform_zones[i].frame->GetPos();
-                    else
-                    {
-                        pos = deform_zones[i].frame->GetPos() * parent->GetLocalMatrix();
-                        parent = parent->GetParent();
-                        while (parent != model_frame)
-                        {
-                            pos *= parent->GetLocalMatrix();
-                            parent = parent->m_pParent; // the member here too
-                        }
-                    }
-                    float dist = (pos - target).Magnitude2();
-                    if (dist < best)
-                    {
-                        best = dist;
-                        result = i;
-                    }
+#pragma inline_depth(0)
+                    parent->UpdateMatrix();
+#pragma inline_depth()
+                    p = deform_zones[i].frame->GetPos() * parent->m_LocalMatrix;
+                    while ((parent = parent->GetParent()) != model_frame)
+                        p *= parent->GetLocalMatrix();
+                }
+                float dx = p.x - target.x;
+                float dy = p.y - target.y;
+                float dz = p.z - target.z;
+                float d = dx * dx;
+                d += dz * dz;
+                d += dy * dy;
+                if (d < best)
+                {
+                    best = d;
+                    best_index = i;
                 }
             }
         }
     }
-    return result;
+    return best_index;
 }
 
 // The engine's revolutions a minute, 0 while it is off (PS2 name)
@@ -5168,8 +5217,6 @@ bool C_Vehicle::SaveVehicleState(void *buf)
 {
     S_VEHICLE_STATE *state = (S_VEHICLE_STATE *)buf;
     int i;
-    uint v;
-    uint *code;
     I3D_mesh_level *a, *b;
     I3D_vertex *va, *vb;
     state->version = VEHICLE_STATE_VERSION;
@@ -5283,26 +5330,31 @@ bool C_Vehicle::SaveVehicleState(void *buf)
         b = deform_zones[z].mesh->GetLOD(0);
         va = a->LockVertices(0);
         vb = b->LockVertices(0);
-        for (v = b->num_vertices; v--;)
+        for (i = b->num_vertices; i--;)
         {
-            S_vector d = vb[v].pos - va[v].pos;
+            S_vector d = vb[i].pos - va[i].pos;
             if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
                 zone->num_lod0++;
         }
-        zones_size += zone->num_lod0 * 4;
-        code = (uint *)(zone + 1) + zone->num_lod0;
-        for (v = b->num_vertices; v--;)
+        // Each word holds a 14-bit vertex index followed by three 6-bit displacements.
+        // Both passes fill the output backwards. Narrow each scaled delta to a byte before masking.
+        const uint count0 = zone->num_lod0;
+        zones_size += count0 * sizeof(uint);
+        uint v = b->num_vertices;
+        if (v)
         {
-            S_vector d = vb[v].pos - va[v].pos;
-            if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
+            uint *code = (uint *)(zone + 1) + count0;
+            while (v--)
             {
-                uint c = v << 6;
-                *--code = c;
-                c = (c | ((int)((vb[v].pos.x - va[v].pos.x) / 0.02f) & 0x3f)) << 6;
-                *code = c;
-                c = (c | ((int)((vb[v].pos.y - va[v].pos.y) / 0.02f) & 0x3f)) << 6;
-                *code = c;
-                *code = c | ((int)((vb[v].pos.z - va[v].pos.z) / 0.02f) & 0x3f);
+                S_vector d = vb[v].pos - va[v].pos;
+                if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
+                {
+                    --code;
+                    *code = (uint)v << 6;
+                    *code = (*code | ((uchar)(int)((vb[v].pos.x - va[v].pos.x) * 50.0f) & 0x3f)) << 6;
+                    *code = (*code | ((uchar)(int)((vb[v].pos.y - va[v].pos.y) * 50.0f) & 0x3f)) << 6;
+                    *code |= ((uchar)(int)((vb[v].pos.z - va[v].pos.z) * 50.0f) & 0x3f);
+                }
             }
         }
         a->UnlockVertices();
@@ -5313,26 +5365,31 @@ bool C_Vehicle::SaveVehicleState(void *buf)
             b = deform_zones[z].mesh->GetLOD(1);
             va = a->LockVertices(0);
             vb = b->LockVertices(0);
-            for (v = b->num_vertices; v--;)
+            for (i = b->num_vertices; i--;)
             {
-                S_vector d = vb[v].pos - va[v].pos;
+                S_vector d = vb[i].pos - va[i].pos;
                 if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
                     zone->num_lod1++;
             }
-            zones_size += zone->num_lod1 * 4;
-            code = (uint *)(zone + 1) + zone->num_lod0 + zone->num_lod1;
-            for (v = b->num_vertices; v--;)
+            const uint count1 = zone->num_lod1;
+            zones_size += count1 * sizeof(uint);
+            // VC6 keeps the start of LOD 1 separate from its end cursor at 0x4cf6e3.
+            uint *const &lod1 = (uint *)(zone + 1) + zone->num_lod0;
+            i = b->num_vertices;
+            if (i)
             {
-                S_vector d = vb[v].pos - va[v].pos;
-                if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
+                uint *code = lod1 + count1;
+                while (i--)
                 {
-                    uint c = v << 6;
-                    *--code = c;
-                    c = (c | ((int)((vb[v].pos.x - va[v].pos.x) / 0.02f) & 0x3f)) << 6;
-                    *code = c;
-                    c = (c | ((int)((vb[v].pos.y - va[v].pos.y) / 0.02f) & 0x3f)) << 6;
-                    *code = c;
-                    *code = c | ((int)((vb[v].pos.z - va[v].pos.z) / 0.02f) & 0x3f);
+                    S_vector d = vb[i].pos - va[i].pos;
+                    if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
+                    {
+                        --code;
+                        *code = (uint)i << 6;
+                        *code = (*code | ((uchar)(int)((vb[i].pos.x - va[i].pos.x) * 50.0f) & 0x3f)) << 6;
+                        *code = (*code | ((uchar)(int)((vb[i].pos.y - va[i].pos.y) * 50.0f) & 0x3f)) << 6;
+                        *code |= ((uchar)(int)((vb[i].pos.z - va[i].pos.z) * 50.0f) & 0x3f);
+                    }
                 }
             }
             a->UnlockVertices();
@@ -5340,11 +5397,10 @@ bool C_Vehicle::SaveVehicleState(void *buf)
         }
         zone = (S_VEHICLE_STATE_ZONE *)((uint *)(zone + 1) + zone->num_lod1 + zone->num_lod0);
     }
-    int num_seats = seats.size();
+    state->num_seats = seats.size();
     S_VEHICLE_STATE_SEAT *seat_out = (S_VEHICLE_STATE_SEAT *)((uchar *)(state + 1) + lamps_size + zones_size);
-    uint seats_size = sizeof(S_VEHICLE_STATE_SEAT) * num_seats;
-    state->num_seats = num_seats;
-    for (i = num_seats; i--;)
+    const uint seats_size = sizeof(S_VEHICLE_STATE_SEAT) * state->num_seats;
+    for (i = state->num_seats; i--;)
     {
         seat_out[i].unknown_1c = seats[i].unknown_1c;
         seat_out[i].mass = seats[i].mass;
@@ -5356,8 +5412,8 @@ bool C_Vehicle::SaveVehicleState(void *buf)
         }
     }
     state->num_wheels = num_wheels;
-    S_VEHICLE_STATE_WHEEL *wheel_out = (S_VEHICLE_STATE_WHEEL *)((uchar *)(state + 1) + lamps_size + zones_size +
-                                                                 seats_size);
+    S_VEHICLE_STATE_WHEEL *wheel_out = (S_VEHICLE_STATE_WHEEL *)((uchar *)(state + 1) + seats_size + zones_size +
+                                                                 lamps_size);
     for (i = state->num_wheels; i--;)
     {
         wheel_out[i].support_force = wheels[i]->support_force;
@@ -5384,6 +5440,8 @@ bool C_Vehicle::SaveVehicleState(void *buf)
 // FUNCTION: GAME 0x4cfab0
 bool C_Vehicle::LoadVehicleState(void *buf)
 {
+    uint idx;
+    VC6_LIMIT_INLINING(1);
     S_VEHICLE_STATE *s = (S_VEHICLE_STATE *)buf;
     if (s->version != VEHICLE_STATE_VERSION)
         return false;
@@ -5399,7 +5457,7 @@ bool C_Vehicle::LoadVehicleState(void *buf)
         model_up = -m(1);
         model_right = model_up.Cross(model_dir);
         model_dir = model_right.Cross(model_up);
-        model_up.Normalize();
+        model_up.NormalizeLoadedUp();
         model_dir.Normalize();
         model_frame->SetDir1(model_dir, model_up);
         model_frame->Update();
@@ -5518,9 +5576,10 @@ bool C_Vehicle::LoadVehicleState(void *buf)
         }
     }
 
-    int num_zones = s->num_zones;
     uchar *zp = (uchar *)(s + 1) + lamps_size;
-    int zones_size = num_zones * sizeof(S_VEHICLE_STATE_ZONE);
+    // The seat records start after the stored zone headers, even when fewer zones are available.
+    int zones_size = s->num_zones * sizeof(S_VEHICLE_STATE_ZONE);
+    int num_zones = s->num_zones;
     if (num_zones > deform_zones.size())
         num_zones = deform_zones.size();
     for (i = 0; i < num_zones; i++)
@@ -5537,16 +5596,17 @@ bool C_Vehicle::LoadVehicleState(void *buf)
             if ((deform_zones[zone].flags & DEFZONEF_HIDDEN) && deform_zones[i].type != DEFZONE_BODY)
                 deform_zones[zone].frame->SetOn(false);
             deform_zones[zone].energy = z->energy;
+            int vertex_count;
             uint *delta = (uint *)(zp + sizeof(S_VEHICLE_STATE_ZONE));
             {
-                int n = z->num_lod0;
+                vertex_count = z->num_lod0;
                 orig_level = deform_zones_orig[i].mesh->GetLOD(0);
                 level = deform_zones[i].mesh->GetLOD(0);
                 orig_verts = orig_level->LockVertices(0);
                 verts = level->LockVertices(0);
-                while (n--)
+                for (int n = vertex_count; n--;)
                 {
-                    uint idx = delta[n] >> 18;
+                    idx = delta[n] >> 18;
                     verts[idx].pos.x = orig_verts[idx].pos.x + VEHICLE_STATE_DELTA(delta[n] >> 12) * 0.02f;
                     verts[idx].pos.y = orig_verts[idx].pos.y + VEHICLE_STATE_DELTA(delta[n] >> 6) * 0.02f;
                     verts[idx].pos.z = orig_verts[idx].pos.z + VEHICLE_STATE_DELTA(delta[n]) * 0.02f;
@@ -5560,14 +5620,14 @@ bool C_Vehicle::LoadVehicleState(void *buf)
             if (deform_zones_orig[i].mesh->NumLODs() > 1)
             {
                 uint *delta1 = delta + z->num_lod0;
-                int n = z->num_lod1;
+                vertex_count = z->num_lod1;
                 orig_level = deform_zones_orig[i].mesh->GetLOD(1);
                 level = deform_zones[i].mesh->GetLOD(1);
                 orig_verts = orig_level->LockVertices(0);
                 verts = level->LockVertices(0);
-                while (n--)
+                for (int n = vertex_count; n--;)
                 {
-                    uint idx = delta1[n] >> 18;
+                    idx = delta1[n] >> 18;
                     verts[idx].pos.x = orig_verts[idx].pos.x + VEHICLE_STATE_DELTA(delta1[n] >> 12) * 0.02f;
                     verts[idx].pos.y = orig_verts[idx].pos.y + VEHICLE_STATE_DELTA(delta1[n] >> 6) * 0.02f;
                     verts[idx].pos.z = orig_verts[idx].pos.z + VEHICLE_STATE_DELTA(delta1[n]) * 0.02f;
@@ -5625,7 +5685,9 @@ bool C_Vehicle::LoadVehicleState(void *buf)
             wheels[i]->parent->SetPos(wheels[i]->pos.x, wheels[i]->pos.y - wheels[i]->compression, wheels[i]->pos.z);
             wheels[i]->parent->Update();
             wheels[i]->world_pos = wheels[i]->frame->GetWorldPos();
-            wheels[i]->contact_pos = wheels[i]->world_pos - model_up * wheels[i]->radius;
+            const S_vector &up = model_up;
+            const S_vector &offset = up * wheels[i]->radius;
+            wheels[i]->contact_pos = wheels[i]->world_pos - offset;
             if (wheels[i]->flags & WHEELF_DROPPED_OUT)
                 wheels[i]->frame->SetOn(false);
         }
@@ -5806,10 +5868,12 @@ bool C_Vehicle::PrepareBodyColls(std::vector<S_COLBODY_HEAD> *heads, const S_mat
 static I3DENUMRET __stdcall CbEnumDeform(I3D_frame *frm, uint user)
 {
     std::vector<S_DEFORM_ZONE> *zones = (std::vector<S_DEFORM_ZONE> *)user;
+    // VC6 inlines the last vector::size in insert at 0x4d1da9.
+    VC6_LIMIT_INLINING(5);
     S_DEFORM_ZONE zone;
     memset(&zone, 0, sizeof(S_DEFORM_ZONE));
     zone.frame = frm;
-    const char *prop = frm->GetProperty();
+    const char *prop = frm->m_pProperty ? frm->m_pProperty : "";
     uint len = strlen(prop);
     if (len > 11)
     {
@@ -5862,12 +5926,17 @@ static I3DENUMRET __stdcall CbEnumDeform(I3D_frame *frm, uint user)
                     I3D_mesh_object *src = ((I3D_object *)zone.frame)->GetMesh();
                     if (zone.mesh->Duplicate(src))
                         return I3DENUMRET_CANCEL;
+                    // The second null check at 0x4d1c96 shares the cancellation path.
                     if (zone.mesh)
                     {
                         ((I3D_object *)zone.frame)->SetMesh(zone.mesh, false);
                         zone.mesh->Release();
+                        zones->insert(zones->end(), 1, zone);
                     }
-                    zones->push_back(zone);
+                    else
+                    {
+                        return I3DENUMRET_CANCEL;
+                    }
                 }
             }
         }
@@ -5986,6 +6055,9 @@ void C_Vehicle::SetCallbackVR(VEH_CALLBACK_VR cb)
 // SYNTHETIC: GAME 0x4bd830
 // $E43
 
+// SYNTHETIC: GAME 0x4bd880
+// $E47
+
 // SYNTHETIC: GAME 0x4bd8a0
 // $E49
 
@@ -5993,7 +6065,7 @@ void C_Vehicle::SetCallbackVR(VEH_CALLBACK_VR cb)
 // $E48
 
 // SYNTHETIC: GAME 0x4d3480
-// $E58
+// $E60
 
 // SYNTHETIC: GAME 0x4d34a0
-// $E57
+// $E59

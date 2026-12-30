@@ -16,7 +16,14 @@
 // CumNaNe, as the original's do. Compiled after them, the out-of-line constructor they call is unknown to VC6 when it
 // compiles them, and each vector the constructor makes keeps a stack slot of its own (CumNaNe's temporaries share
 // five in the original).
+#define GAME_S_VECTOR_CAMERA_HEADING
+#define GAME_S_VECTOR_ROW_LENGTH
+#define GAME_S_VECTOR_NORMALIZE_STEPWISE
+// Keep the neck direction in CAMERA_P_IN normalized as (y*y + z*z) + x*x (0x5f0d0e).
+#define GAME_I3D_FRAME_WORLD_DIR_YZX
+#define GAME_S_VECTOR_NORMALIZE_YZX
 #include "I3D/I3d_math.h"
+#include "vc6_inlining.h"
 #include "camera/g_camera.h"
 
 #include "actors/C_human.h"
@@ -363,17 +370,16 @@ void G_Camera::LezeDoToyoty(bool on)
     }
 }
 
-// The camera's frame, by its mode (the cameras' numbers, S_camera_params::id): PS2's cases in PS2's order. The car
-// cameras and the on-foot ones each have a switch of their own; every case ends in the tail that clears mode_changed,
-// which VC6 copies into the cases that end in a call. The S_vector constructors nested in the operators go out of line
-// (0x402a30) once the inline budget runs out, from the car cameras on.
+// The modes follow the PS2 order, with separate switches for the car and on-foot views.
+// VC6 duplicates the mode_changed reset in cases ending with a call. Its decisions to inline
+// S_vector constructors affect when camera coordinates round to single precision.
 // FUNCTION: GAME 0x5ed4c0
 void G_Camera::Tick(uint time)
 {
-    // The cases' shared vectors (PS2 keeps them at fixed places of its frame too): dir for the car cameras and on-foot
-    // CAMERA_P_BEHIND and CAMERA_P_MOUSE, look for the car cameras' offset and the on-foot cameras' direction
+    // The car and on-foot cases share two vectors. In dialogue mode dir holds the weighted target.
     S_vector dir;
     S_vector look;
+    float yawCos;
     // The camera entry's values, read from the start
     float *p = params;
     if (!camera)
@@ -417,36 +423,40 @@ void G_Camera::Tick(uint time)
             d.y = 0.0f;
             d.x = (float)sin(rot);
             d.z = (float)cos(rot);
-            WantPos(player->GetPos() + S_vector(0.0f, 2.0f, 0.0f), player->GetPos() + S_vector(0.0f, 2.0f, 0.0f) - d, d,
-                dt);
+            WantPos(player->GetPos() + S_vector(0.0f, 2.0f, 0.0f),
+                player->GetPos() + (S_vector(0.0f, 2.0f, 0.0f) - d), d, dt);
         }
         return;
     // The player's death: the camera stays where it was and turns to the killer's neck
     case CAMERA_DEATH:
         {
-            if (!camera)
+            if (!camera || !player)
+            {
                 return;
-            if (!player)
-                return;
-            interpInDeath += dt;
+            }
             C_actor *killer = player->GetKiller();
-            if (interpInDeath >= 0.0f && killer && killer->GetFrame())
+            interpInDeath += dt;
+            if (interpInDeath >= 0.0f && killer && killer->frame)
             {
                 S_vector target;
                 // STRING: GAME 0x632640
-                I3D_frame *frm = killer->GetFrame()->FindChildFrame("neck", ENUMF_ALL);
+                I3D_frame *frm = killer->frame->FindChildFrame("neck", ENUMF_ALL);
                 if (frm)
                     target = frm->GetWorldPos();
                 else
-                    target = killer->GetFrame()->GetWorldPos() + S_vector(0.0f, 1.5f, 0.0f);
+                    target = killer->frame->GetWorldPos() + S_vector(0.0f, 1.5f, 0.0f);
                 if (interpInDeath < 1.0f)
-                    target = destInDeath * (1.0f - interpInDeath) + target * interpInDeath;
+                {
+                    // The scaled target Z rounds to float at 0x5ed83d before the two terms are added.
+                    target *= interpInDeath;
+                    target += (1.0f - interpInDeath) * destInDeath;
+                }
                 camera->SetPos(cameraInDeath);
                 camera->SetDir(target - cameraInDeath, 0.0f);
                 camera->Update();
                 return;
             }
-            I3D_frame *frm = player->GetFrame()->FindChildFrame("neck", ENUMF_ALL);
+            I3D_frame *frm = player->frame->FindChildFrame("neck", ENUMF_ALL);
             if (!frm)
                 return;
             camera->SetPos(cameraInDeath);
@@ -532,6 +542,8 @@ void G_Camera::Tick(uint time)
         case CAMERA_C_BEHIND3:
             {
                 static float oldDirY;
+                // The contribution from oldPos passes through S_vector at 0x5ee25d.
+                VC6_LIMIT_INLINING(1);
                 float speed = car->GetSpeed() / 15.0f;
                 float k = dt * 40.0f;
                 // Two statements: VC6 multiplies a flat chain of the five factors by faktorStability first
@@ -547,9 +559,12 @@ void G_Camera::Tick(uint time)
                 dir = car->GetDir() * (p[CAMV_C_HEADING] * 10.0f);
                 if (!mode_changed && car->GetSpeed() > 0.001f)
                     dir += car->GetVelocity() * (p[CAMV_C_VELOCITY] * 10.0f) / car->GetSpeed();
-                dir.y = (dir.y * f + (1.0f - f) * oldDirY) * faktorStability;
+                // At 0x5edfa4 the filter rounds 1 - f before multiplying the previous height.
+                dir.y *= f;
+                dir.y += (1.0f - f) * oldDirY;
+                dir.y *= faktorStability;
                 oldDirY = dir.y;
-                dir.Normalize();
+                dir.NormalizeZXY();
                 float c = (float)cos(look_around * PI);
                 float s = (float)sin(look_around * PI);
                 dir *= p[CAMV_C_ALONG] * 20.0f;
@@ -562,13 +577,13 @@ void G_Camera::Tick(uint time)
                 pos += oldPos * (1.0f - k * p[CAMV_POS_FILTER]);
                 oldPos = pos;
                 oldDir = dir;
-                dir.Normalize();
+                dir.NormalizeZXY();
                 dir *= p[CAMV_C_DISTANCE] * 10.0f;
                 S_vector side(car->GetDir().z, 0.0f, -car->GetDir().x);
                 side.Normalize();
                 if (c >= 0.0f)
                 {
-                    look = dir * (1.0f - fabs(s));
+                    look = (1.0f - fabs(s)) * dir;
                     look += side * p[CAMV_C_SIDE] * 10.0f * s;
                 }
                 else
@@ -600,12 +615,12 @@ void G_Camera::Tick(uint time)
                 }
                 dir = car->GetDir() * (p[CAMV_C_HEADING] * 10.0f);
                 oldDirY = dir.y;
-                dir.Normalize();
+                dir.NormalizeSavedZXY();
                 float angle = look_around * PI;
-                float c = (float)cos(angle);
+                yawCos = (float)cos(angle);
                 float s = (float)sin(angle);
                 S_vector perp(dir.z, 0.0f, -dir.x);
-                dir *= c;
+                dir *= yawCos;
                 dir += perp * s;
                 dir *= p[CAMV_C_ALONG] * 20.0f;
                 dir -= S_vector(0.0f, p[CAMV_C_DOWN] * 10.0f, 0.0f);
@@ -617,12 +632,13 @@ void G_Camera::Tick(uint time)
                 pos.y += (1.0f - t * p[CAMV_POS_FILTER]) * oldPos.y;
                 oldDir = dir;
                 oldPos = pos;
-                dir.Normalize();
+                dir.NormalizeZXY();
                 dir *= p[CAMV_C_DISTANCE] * 10.0f;
-                S_vector side(car->GetDir().z, 0.0f, -car->GetDir().x);
+                const S_vector &heading = car->GetDir();
+                S_vector side(heading.z, 0.0f, -heading.x);
                 side.Normalize();
                 look = dir * (1.0f - fabs(s));
-                look += side * p[CAMV_C_SIDE] * 10.0f * s;
+                look += p[CAMV_C_SIDE] * side * 10.0f * s;
                 WantPosCar(car->world_pos + S_vector(0.0f, p[CAMV_C_HEIGHT] * 10.0f, 0.0f), look);
             }
             break;
@@ -649,32 +665,32 @@ void G_Camera::Tick(uint time)
                 dir.y += oldDirY * (1.0f - k);
                 dir.y *= faktorStability;
                 oldDirY = dir.y;
-                dir.Normalize();
+                dir.NormalizeZXY();
                 if (s > 1.0f)
                     s = 1.0f;
                 dir *= s;
                 dir += car->GetDir() * (car->GetSpeed() > 0.4f ? (car->GetVelocityAngle() < PI / 2 ? 1 : -1) : 0.0f) *
                     (1.0f - s);
-                dir.Normalize();
-                float c = (float)cos(look_around * PI);
+                dir.NormalizeZXY();
+                yawCos = (float)cos(look_around * PI);
                 float sn = (float)sin(look_around * PI);
                 // PS2 computes it here and never reads it; VC6 drops it
                 S_vector right0(dir.z, 0.0f, -dir.x);
                 dir *= p[CAMV_C_ALONG] * 20.0f;
                 dir -= S_vector(0.0f, p[CAMV_C_DOWN] * 10.0f, 0.0f);
                 S_vector pos;
-                pos = -dir + S_vector(0.0f, p[CAMV_C_HEIGHT] * 10.0f, 0.0f);
+                pos = S_vector(0.0f, p[CAMV_C_HEIGHT] * 10.0f, 0.0f) + (-dir);
                 dir *= k;
                 pos *= t * p[CAMV_POS_FILTER];
                 dir += oldDir * (1.0f - k);
                 pos += oldPos * (1.0f - t * p[CAMV_POS_FILTER]);
                 oldPos = pos;
                 oldDir = dir;
-                dir.Normalize();
+                dir.NormalizeZXY();
                 dir *= p[CAMV_C_DISTANCE] * 10.0f;
                 S_vector right(car->GetDir().z, 0.0f, -car->GetDir().x);
                 right.Normalize();
-                if (c >= 0.0f)
+                if (yawCos >= 0.0f)
                 {
                     look = dir * (1.0f - fabs(sn));
                     look += right * p[CAMV_C_SIDE] * 10.0f * sn;
@@ -700,7 +716,7 @@ void G_Camera::Tick(uint time)
         case CAMERA_C_IN:
             {
                 dir = S_vector(sin(look_around * PI), -0.03f, cos(look_around * PI));
-                S_vector sum = car->GetWheels()[0]->tyre_force;
+                S_vector sum(car->GetWheels()[0]->tyre_force);
                 for (int i = car->GetNumWheels() - 1; i > 0; i--)
                     sum += car->GetWheels()[i]->tyre_force;
                 sum = sum.RotateByMatrix(car->GetInvModelMatrix(false));
@@ -801,6 +817,8 @@ void G_Camera::Tick(uint time)
                     break;
                 if (!dialogLookTo)
                     break;
+                // Inline the weighted sums so the products round in the same order as at 0x5f05ac.
+                VC6_INLINE_BUDGET(8, GetMode());
                 S_vector from = dialogLookFrom->GetPos() + S_vector(0.0f, 1.7f, 0.0f);
                 S_vector to = dialogLookTo->GetPos() + S_vector(0.0f, 1.7f, 0.0f);
                 S_vector axis;
@@ -809,11 +827,11 @@ void G_Camera::Tick(uint time)
                 S_vector side;
                 side = S_vector(axis.z, 0.0f, -axis.x);
                 side.Normalize();
-                S_vector target = from * 0.7f + to * 0.3f;
-                target = target * 0.5f + (from + axis * 0.5f) * 0.5f;
-                S_vector pos = from - axis * 0.3f + side * 0.5f * dialogSide + S_vector(0.0f, 0.3f, 0.0f);
+                dir = 0.7f * from + 0.3f * to;
+                dir = 0.5f * dir + 0.5f * (from + axis * 0.5f);
+                S_vector pos = from - axis * 0.3f + dialogSide * (side * 0.5f) + S_vector(0.0f, 0.3f, 0.0f);
                 S_vector d;
-                d = pos - target;
+                d = pos - dir;
                 camera->SetPos(pos);
                 camera->SetDir(-d, 0.0f);
                 camera->Update();
@@ -832,7 +850,8 @@ void G_Camera::Tick(uint time)
                     kl2 -= 2 * PI;
                 look = player->GetDir();
                 S_vector pos = player->GetPos() + S_vector(0.0f, EYE_HEIGHT - poklesVDrepu, 0.0f);
-                float amp = 0.0015f * (1.0 - poklesVDrepu * 0.5) * (1.0f + recoil * 2.0f);
+                // Scale the sway for crouching before applying recoil (0x5f09e1).
+                float amp = (float)(0.0015f * (1.0 - poklesVDrepu * 0.5)) * (1.0f + recoil * 2.0f);
                 look.x += look.z * amp * (float)sin(kl2);
                 look.z += look.x * amp * (float)sin(kl2);
                 look *= (float)sin(tilt * PI);
@@ -869,7 +888,7 @@ void G_Camera::Tick(uint time)
                 if (!frm)
                     look = player->GetDir();
                 else
-                    look = frm->GetWorldDir();
+                    look = frm->GetWorldDirYZX();
                 S_vector pos;
                 if (!frm)
                     pos = player->GetPos() + S_vector(0.0f, 1.75f, 0.0f);
@@ -928,13 +947,15 @@ void G_Camera::Tick(uint time)
         // direction for the move into the head
         case CAMERA_P_BEHIND:
             {
+                // Keep the sine on the x87 stack across the cosine at 0x5f1291.
+                VC6_INLINE_BUDGET(7, GetMode());
                 (S_vector &)up = S_vector(0.0f, 1.0f, 0.0f);
                 float s = (float)sin(tilt * PI);
                 float c = (float)cos(tilt * PI);
                 dir = player->GetDir();
                 S_vector target = dir * (p[CAMV_P_AHEAD] * 10.0f - 5.0f) +
                     S_vector(0.0f, p[CAMV_P_HEIGHT] * 5.0f - poklesVDrepu, 0.0f);
-                S_vector behind = target + dir * c * p[CAMV_P_BEHIND] * -5.0f +
+                S_vector behind = target + p[CAMV_P_BEHIND] * (dir * c) * -5.0f +
                     S_vector(0.0f, s * p[CAMV_P_ABOVE] * 5.0f, 0.0f);
                 S_vector d = dir * s;
                 d.y = c;
@@ -954,11 +975,14 @@ void G_Camera::Tick(uint time)
         // turn cameraDirRot and tilt cameraDirUpDown; the player turns with the camera
         case CAMERA_P_MOUSE:
             {
+                const S_profile_settings &profile = mafiaLoadSave.settings;
+                // The mouse offset still passes through S_vector's constructor at 0x5f18d0.
+                VC6_LIMIT_INLINING(1);
                 static float cameraDirRot = 0.0f;
                 static float cameraDirUpDown = 0.0f;
                 filteringBuffer[filteringLastPos][0] = (float)igraph->Mouse_rx();
                 filteringBuffer[filteringLastPos][1] = (float)igraph->Mouse_ry();
-                filteringBuffer[filteringLastPos][2] = time / 1000.0f;
+                filteringBuffer[filteringLastPos][2] = dt;
                 filteringLastPos++;
                 if (filteringLastPos >= FILTERING_SIZE)
                     filteringLastPos = 0;
@@ -972,11 +996,11 @@ void G_Camera::Tick(uint time)
                     sumY += weight * filteringBuffer[i][1];
                     sumTime += filteringBuffer[i][2];
                     sumWeight += weight;
-                    weight *= (float)pow(mafiaLoadSave.settings.mouse_filter_base,
-                        mafiaLoadSave.settings.mouse_filter_rate * sumTime * 100.0f);
+                    weight *= (float)pow(profile.mouse_filter_base,
+                        profile.mouse_filter_rate * sumTime * 100.0f);
                 }
-                cameraDirRot += (sumX / sumWeight) * mafiaLoadSave.settings.aiming_sensitivity_x * 0.02f;
-                cameraDirUpDown += (sumY / sumWeight) * mafiaLoadSave.settings.aiming_sensitivity_y * 0.007f;
+                cameraDirRot += (sumX / sumWeight) * profile.aiming_sensitivity_x * 0.02f;
+                cameraDirUpDown += (sumY / sumWeight) * profile.aiming_sensitivity_y * 0.007f;
                 if (cameraDirRot > 2 * PI)
                     cameraDirRot -= 2 * PI;
                 if (cameraDirRot < 0.0f)
@@ -1010,10 +1034,25 @@ void G_Camera::Tick(uint time)
                 camInDir.y = (float)cos(tilt * PI);
                 mode_changed = true;
                 WantPos(target + player->GetPos(), eye + player->GetPos(), d, dt);
-                S_vector cam_dir = camera->GetDir();
-                cam_dir.y = 0.0f;
-                cam_dir.Normalize();
-                player->dir = cam_dir;
+                // GetDir is inlined here (0x5f1da8). Only an already valid matrix needs the
+                // normalized row copy. Both paths flatten and normalize the resulting direction.
+                I3D_frame *camf = camera;
+                if (!(camf->m_FrmFlags & FRMFLAGS_MAT_VALID))
+                {
+                    camf->m_FrmFlags |= FRMFLAGS_MAT_VALID;
+                    camf->m_Rot.Normalize();
+                    camf->m_LocalMatrix.SetRot3(camf->m_Rot);
+                    dir = camf->m_LocalMatrix(2);
+                }
+                else
+                {
+                    S_vector forward = camf->m_LocalMatrix(2);
+                    forward.NormalizeStepwise();
+                    dir = forward;
+                }
+                dir.y = 0.0f;
+                dir.Normalize();
+                player->dir = dir;
             }
             break;
         }
@@ -1141,10 +1180,8 @@ void G_Camera::WantPos(const S_vector &target, const S_vector &pos, const S_vect
 
 // PS2's cases in PS2's order, two of them (C Over, C In) as PS2's; "C Chase" places the camera between the first two
 // wheels where PS2's in-cockpit case does, without PS2's test, and the death camera links the camera to the scene
-// without PS2's test for a wall behind it. The two cases on another frame are each written out, as PS2 has them.
-// Open: the original shares the LinkTo of the cases on another frame with the default's (the case loads link and
-// jumps into it), where ours schedules the camera's load first and keeps them apart; the sniper's and the death
-// camera's scratch registers come one later in the rotation (eax for edx), and "C Chase"'s sum adds x the other way.
+// without PS2's test for a wall behind it. The railway and truck views share a parent frame. The death camera
+// falls through to the scene link after saving its position and direction.
 // FUNCTION: GAME 0x5f2ea0
 void G_Camera::Begin()
 {
@@ -1160,10 +1197,10 @@ void G_Camera::Begin()
             flags = cameraParams[i].flags;
             inside_view = (flags & CAMPF_INSIDE_VIEW) != 0;
             next_mode = cameraParams[i].next;
-            if (car && car->GetFrame())
+            if (car && car->frame)
             {
-                car->GetFrame()->SetOn(!(flags & CAMPF_HIDE_CAR));
-                car->SetHiddenByCamera((flags & CAMPF_HIDE_CAR) != 0);
+                car->frame->SetOn(!(flags & CAMPF_HIDE_CAR));
+                car->hidden_by_camera = (flags & CAMPF_HIDE_CAR) != 0;
             }
             if (!(flags & CAMPF_EYES))
             {
@@ -1209,21 +1246,18 @@ void G_Camera::Begin()
         }
         break;
     case CAMERA_C_RAILWAY_IN:
-        camera->LinkTo(link, I3DLINK_UPDMATRIX);
-        break;
     case CAMERA_P_BEHIND_TRUCK:
         camera->LinkTo(link, I3DLINK_UPDMATRIX);
         break;
     case CAMERA_CP_SNIPER:
-        mafiaIndicators.show_flags &= ~INDF_CROSSHAIR;
-        mafiaIndicators.show_flags |= INDF_SNIPER;
+        mafiaIndicators.RemoveFlags(INDF_CROSSHAIR);
+        mafiaIndicators.AddFlags(INDF_SNIPER);
         break;
     case CAMERA_DEATH:
         cameraInDeath = camera->GetWorldPos();
         interpInDeath = -1.0f;
         destInDeath = cameraInDeath + camera->GetWorldDir();
-        camera->LinkTo(act_mission->GetScene()->GetPrimarySector(), I3DLINK_UPDMATRIX);
-        break;
+        // fall through
     default:
         camera->LinkTo(act_mission->GetScene()->GetPrimarySector(), I3DLINK_UPDMATRIX);
     }
@@ -1666,6 +1700,10 @@ void G_Camera::SetSniperMode(bool on)
 // SYNTHETIC: GAME 0x5ecee0
 // $E45
 
+// Calls the vector constructor at 0x5ecf00 and jumps to the atexit helper below.
+// SYNTHETIC: GAME 0x5ecef0
+// $E51
+
 // SYNTHETIC: GAME 0x5ecf20
 // $E50
 
@@ -1702,15 +1740,26 @@ void G_Camera::SetSniperMode(bool on)
 // SYNTHETIC: GAME 0x5ecf80
 // $E56
 
+// Earlier uses of the same compiler names. The CRT entries at slots 150, 178 and 208 call
+// or jump to these helpers in Main, g_m_comps and g_m_comps2 before the camera's entries.
+// SYNTHETIC: GAME 0x005bcef0
+// $E70
+
+// SYNTHETIC: GAME 0x005d89d0
+// $E62
+
+// SYNTHETIC: GAME 0x005dd850
+// $E62
+
 // SYNTHETIC: GAME 0x5f4b30
-// $E69
+// $E70
 
 // SYNTHETIC: GAME 0x5f4b50
-// $E68
+// $E69
 
 // The empty helpers Tick registers with atexit for its statics oldS and oldSpeed, in that order (after Tick)
 // SYNTHETIC: GAME 0x5f20e0
-// $E61
+// $E62
 
 // SYNTHETIC: GAME 0x5f20f0
-// $E60
+// $E61

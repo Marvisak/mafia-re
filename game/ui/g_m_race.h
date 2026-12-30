@@ -407,7 +407,10 @@ private:
 class GM_BonusCar : public GM_Menu
 {
 public:
-    GM_BonusCar(uint car_id) : car(car_id) {}
+    GM_BonusCar(uint car_id)
+    {
+        car = car_id;
+    }
 
     // FUNCTION: GAME 0x556f50
     virtual const char *OnBeforeCreate()

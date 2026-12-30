@@ -5,12 +5,11 @@
 // the object's initializer (0x59cc20) and inline constructor mid-file, the recording, the show, and the seagulls after
 // them (C_seagull, from 0x59e7e0). It starts with a zero vector's initializer (0x5983e0, nothing reads the vector; as
 // files 9's and 92's) and ends with the std::ctype<unsigned short>::id initializer every game file ends with (0x5a0730).
-// Open: RecLoadFull (the entries' three induction pointers), RecSaveFull, HasTCK (its frame is 0x18 bytes larger in the
-// original, and it calls two vector destructors out of line), the seagulls' GameInit (the ring walk keeps GetConn's
-// bound tests in the original, and its push_back's calls), registers in Tick, AI and the two interpolations;
 // GetActors' atexit helper isn't annotated (C_recorder.h).
 
+#define GAME_PLANE_NORMAL_XZY
 #include "mission/C_recorder.h"
+#include "vc6_inlining.h"
 #include "I3D_cache.h"
 #include "IGraph/IGraph.h"
 #include "C_chunk.h"
@@ -71,6 +70,7 @@ float Ease(float u, float a, float b)
 // The camera's key between two keys for the time (the names are ours): the time between their key times eased,
 // the position on the spline (Hermite's basis functions, as C_actor::PlayStep), the roll and the field of view in
 // a straight line by the first two of them. Its time, flags and ease stay as they were.
+// The explicit casts in both interpolations keep VC6's register restores ahead of the third vector's stores.
 // FUNCTION: GAME 0x5984e0
 void C_recorder::InterpolateCamera(S_cutscene_camera_key *out, const S_cutscene_camera_key *k1,
     const S_cutscene_camera_key *k2, uint time)
@@ -79,12 +79,12 @@ void C_recorder::InterpolateCamera(S_cutscene_camera_key *out, const S_cutscene_
     if (k2->key_time != k1->key_time)
         f = (float)(time - k1->key_time) / (k2->key_time - k1->key_time);
     float s = Ease(f, k1->ease_out, k2->ease_in);
-    float s2 = s * s;
-    float s3 = s2 * s;
-    float h1 = 2.0f * s3 - 3.0f * s2 + 1.0f;
-    float h2 = 3.0f * s2 - 2.0f * s3;
-    float h3 = s3 - 2.0f * s2 + s;
-    float h4 = s3 - s2;
+    float s2 = (float)(s * s);
+    float s3 = (float)(s2 * s);
+    float h1 = (float)(2.0f * s3 - 3.0f * s2 + 1.0f);
+    float h2 = (float)(3.0f * s2 - 2.0f * s3);
+    float h3 = (float)(s3 - 2.0f * s2 + s);
+    float h4 = (float)(s3 - s2);
     out->pos = k1->pos * h1;
     out->pos += k2->pos * h2;
     out->pos += k1->tangent_out * h3;
@@ -104,12 +104,12 @@ void C_recorder::InterpolateTarget(S_cutscene_target_key *out, const S_cutscene_
     if (k2->key_time != k1->key_time)
         f = (float)(time - k1->key_time) / (k2->key_time - k1->key_time);
     float s = Ease(f, k1->ease_out, k2->ease_in);
-    float s2 = s * s;
-    float s3 = s2 * s;
-    float h1 = 2.0f * s3 - 3.0f * s2 + 1.0f;
-    float h2 = 3.0f * s2 - 2.0f * s3;
-    float h3 = s3 - 2.0f * s2 + s;
-    float h4 = s3 - s2;
+    float s2 = (float)(s * s);
+    float s3 = (float)(s2 * s);
+    float h1 = (float)(2.0f * s3 - 3.0f * s2 + 1.0f);
+    float h2 = (float)(3.0f * s2 - 2.0f * s3);
+    float h3 = (float)(s3 - 2.0f * s2 + s);
+    float h4 = (float)(s3 - s2);
     out->pos = k1->pos * h1;
     out->pos += k2->pos * h2;
     out->pos += k1->tangent_out * h3;
@@ -529,8 +529,7 @@ std::vector<C_actor *> *C_recorder::GetActors()
 // The cutscene's tick: the camera from its keys and the target's (a key of CUTSCENE_END_FOV whose time has come stops
 // the cutscene), the overlay, the global programs and the sound frames whose times have come, the actors played or
 // recorded by the state, then the next item of the dubbing, the subtitles and the morphs, the show and the dubbing's
-// frames. The state's cases are in the order of the original's jump table targets. The overlay's last key index is a
-// local of the overlay's block (in the branch that uses it, every register of the function comes out otherwise).
+// frames. The state's cases are in the order of the original's jump table targets.
 // FUNCTION: GAME 0x599610
 void C_recorder::Tick(uint time)
 {
@@ -645,17 +644,25 @@ void C_recorder::Tick(uint time)
             act_mission->GetScene()->SetFrameSector(cam);
         }
     }
-    if (overlay.num_keys)
+    // Clearing the overlay leaves just this block. VC6 puts the empty case after the
+    // keyed path at 0x599d89 and keeps the last index local to the key search.
+    do
     {
+        if (!overlay.num_keys)
+        {
+            mafiaIndicators.SetOverlayTexture(NULL, false, false);
+            mafiaIndicators.SetOverlayFade(0.0f, 0);
+            break;
+        }
         float fade = 0.0f;
         uint color = 0;
         const char *texture = NULL;
         bool opaque = false;
         S_cutscene_overlay_key *keys = overlay.keys;
         uint first = keys[0].flags;
-        uint last = overlay.num_keys - 1;
         if (cur_time > (first & OVERLAYF_TIME))
         {
+            const uint last = overlay.num_keys - 1;
             while (overlay.cur_key < last &&
                 (keys[overlay.cur_key + 1].flags & OVERLAYF_TIME) <= cur_time)
                 overlay.cur_key++;
@@ -668,7 +675,7 @@ void C_recorder::Tick(uint time)
                     fade = 1.0f;
                     color = k->color;
                     if (flags & OVERLAYF_TEXTURE)
-                        texture = k->texture;
+                        texture = keys[overlay.cur_key].texture;
                     opaque = flags & OVERLAYF_OPAQUE ? true : false;
                 }
                 else
@@ -741,12 +748,7 @@ void C_recorder::Tick(uint time)
             fade = 0.0f;
         mafiaIndicators.SetOverlayTexture(texture, opaque, false);
         mafiaIndicators.SetOverlayFade(fade, color);
-    }
-    else
-    {
-        mafiaIndicators.SetOverlayTexture(NULL, false, false);
-        mafiaIndicators.SetOverlayFade(0.0f, 0);
-    }
+    } while (false);
     if (programs.num_items)
     {
         while (programs.last < programs.num_items - 1 &&
@@ -974,10 +976,10 @@ bool C_recorder::RecLoadFull(const char *name)
     recording.Clear();
     RemoveActors();
     anim_names.LoadDta(handle);
+    uint keys_size = header.num_targets * sizeof(S_cutscene_target_key) +
+        header.num_keys * sizeof(S_cutscene_camera_key);
     uint lists_size = header.lists_size;
     uint tracks_size = header.tracks_size;
-    uint keys_size = header.num_keys * sizeof(S_cutscene_camera_key) +
-        header.num_targets * sizeof(S_cutscene_target_key);
     S_cutscene_file_actor *entries = new S_cutscene_file_actor[header.num_actors];
     records_data = new uchar[header.data_size];
     keys_data = keys_size ? new uchar[keys_size] : NULL;
@@ -993,45 +995,57 @@ bool C_recorder::RecLoadFull(const char *name)
         dtaRead(handle, tracks_data, tracks_size);
     dtaClose(handle);
     uchar *data = records_data;
-    bool shared = recording.SetData(data) ? true : false;
+    // The file uses one interleaved entry per actor. Keep separate cursors for the entry,
+    // the sizes and the name, as VC6 advances all three at 0x59a758. Advancing them in each
+    // arm keeps both the named and the unbound records on the same stride.
+    const S_cutscene_file_actor *entry = entries;
+    // Retaining the converted flag also preserves the VC6 initializer labels in this file.
+    const bool &shared = recording.SetData(data) ? true : false;
+    const S_cutscene_file_actor *sizes = entries;
+    const S_cutscene_file_actor *names = entries;
     for (uint i = 0; i < header.num_actors; i++)
     {
-        S_cutscene_file_actor &e = entries[i];
         // STRING: GAME 0x636148
-        if (!strcmp(e.frame_name, "<none>"))
+        if (!strcmp(entry->frame_name, "<none>"))
         {
             C_cutscene_records *rec = new C_cutscene_records;
-            rec->SetEnded(e.ended);
-            rec->SetLastKeyTime(e.last_key_time);
+            rec->SetEnded(entry->ended);
+            rec->SetLastKeyTime(entry->last_key_time);
             for (int j = 0; j < 4; j++)
-                rec->SetRecordSize(j, e.record_sizes[j]);
+                rec->SetRecordSize(j, sizes->record_sizes[j]);
             rec->SetCur(rec->next = rec->unknown_8 = rec->unknown_c = rec->unknown_10 = NULL);
             rec->SetFirstBlock(data);
             rec->SetLastBlock(data);
-            strcpy(rec->GetName(), e.name);
-            recording.AddEntry(true, shared, rec->GetName(), NULL, rec, e.type);
-            data += e.size;
+            strcpy(rec->GetName(), names->name);
+            recording.AddEntry(true, shared, rec->GetName(), NULL, rec, entry->type);
+            data += entry->size;
+            ++entry;
+            ++sizes;
+            ++names;
         }
         else
         {
             for (uint j = 0; j < mission_actors.size(); j++)
             {
                 C_actor *act = mission_actors[j];
-                if (!strcmp(act->GetFrame()->GetName(), e.frame_name))
+                if (!strcmp(act->GetFrame()->GetName(), entry->frame_name))
                 {
                     C_cutscene_records *rec = new C_cutscene_records;
-                    rec->SetEnded(e.ended);
-                    rec->SetLastKeyTime(e.last_key_time);
+                    rec->SetEnded(entry->ended);
+                    rec->SetLastKeyTime(entry->last_key_time);
                     for (int k = 0; k < 4; k++)
-                        rec->SetRecordSize(k, e.record_sizes[k]);
+                        rec->SetRecordSize(k, sizes->record_sizes[k]);
                     rec->SetCur(rec->next = rec->unknown_8 = rec->unknown_c = rec->unknown_10 = NULL);
                     rec->SetFirstBlock(data);
                     rec->SetLastBlock(data);
-                    strcpy(rec->GetName(), e.name);
-                    recording.AddEntry(true, shared, rec->GetName(), act, rec, e.type);
+                    strcpy(rec->GetName(), names->name);
+                    recording.AddEntry(true, shared, rec->GetName(), act, rec, entry->type);
                 }
             }
-            data += e.size;
+            data += entry->size;
+            ++entry;
+            ++sizes;
+            ++names;
         }
     }
     if (records_data == RECORDS_DATA_NONE)
@@ -1049,16 +1063,16 @@ bool C_recorder::RecLoadFull(const char *name)
     camera.keys = (S_cutscene_camera_key *)keys_data;
     if (lists_size)
     {
-        uchar *p = lists_data;
         uint pos = 4 * sizeof(uint);
+        uchar *p = lists_data;
         uint speed_keys_size = ((uint *)p)[0];
         uint overlay_size = ((uint *)p)[1];
         uint programs_size = ((uint *)p)[2];
-        uint sounds_size = ((uint *)p)[3];
+        uint sound_size = ((uint *)p)[3];
         speed_keys.num_keys = speed_keys_size / sizeof(S_cutscene_speed_key);
         overlay.num_keys = overlay_size / sizeof(S_cutscene_overlay_key);
         programs.num_items = programs_size / sizeof(S_cutscene_program);
-        sounds.num_items = sounds_size / sizeof(S_cutscene_sound);
+        sounds.num_items = sound_size / sizeof(S_cutscene_sound);
         speed_keys.keys = NULL;
         overlay.keys = NULL;
         programs.items = NULL;
@@ -1078,10 +1092,10 @@ bool C_recorder::RecLoadFull(const char *name)
             programs.items = p + pos;
             pos += programs_size;
         }
-        if (sounds_size)
+        if (sound_size)
         {
             sounds.items = p + pos;
-            pos += sounds_size;
+            pos += sound_size;
         }
     }
     programs.last = -1;
@@ -1156,20 +1170,24 @@ bool C_recorder::RecSaveFull(const char *name)
     uchar *data = new uchar[header.data_size];
     uchar *keys_buf = new uchar[keys_size];
     uchar *p = data;
-    for (i = 0; i < recording.GetActors().size(); i++)
+    const std::vector<S_cutscene_actor> &actors = recording.GetActors();
+    S_cutscene_file_actor *entry = entries;
+    for (i = 0; i < actors.size(); entry++, i++)
     {
-        entries[i].type = recording.GetActors()[i].type;
-        entries[i].ended = recording.GetActors()[i].records->GetEnded();
-        entries[i].last_key_time = recording.GetActors()[i].records->GetLastKeyTime();
-        entries[i].size = recording.GetActors()[i].records->GetRecordsSize() + RECORDS_BLOCK_HEADER;
-        entries[i].offset = i > 0 ? entries[i - 1].size + entries[i - 1].offset : 0;
+        // VC6 indexes the actor type directly and uses a separate index for the remaining fields.
+        const uint &index = i;
+        entry->type = recording.GetActors()[i].type;
+        entry->ended = actors[index].records->GetEnded();
+        entry->last_key_time = actors[index].records->GetLastKeyTime();
+        entry->size = actors[index].records->GetRecordsSize() + RECORDS_BLOCK_HEADER;
+        entry->offset = i > 0 ? entry[-1].size + entry[-1].offset : 0;
         for (int j = 0; j < 4; j++)
-            entries[i].record_sizes[j] = recording.GetActors()[i].records->GetRecordSize(j);
-        strcpy(entries[i].frame_name,
-            recording.GetActors()[i].actor ? recording.GetActors()[i].actor->GetFrame()->GetName() : "<none>");
-        strcpy(entries[i].name, recording.GetActors()[i].records->GetName());
-        memcpy(p, recording.GetActors()[i].records->GetFirstBlock(), entries[i].size);
-        p += entries[i].size;
+            entry->record_sizes[j] = actors[index].records->GetRecordSize(j);
+        strcpy(entry->frame_name,
+            actors[index].actor ? actors[index].actor->GetFrame()->GetName() : "<none>");
+        strcpy(entry->name, actors[index].records->GetName());
+        memcpy(p, actors[index].records->GetFirstBlock(), entry->size);
+        p += entry->size;
     }
     uchar *q = keys_buf;
     for (i = 0; i < camera.num_keys; i++)
@@ -1201,9 +1219,9 @@ bool C_recorder::RecSaveFull(const char *name)
     q += speed_keys_size;
     memcpy(q, overlay.keys, overlay_size);
     q += overlay_size;
-    memcpy(q, programs.items, programs_size);
-    q += programs_size;
-    memcpy(q, sounds.items, sounds_size);
+    uchar *const program_data = q;
+    memcpy(program_data, programs.items, programs_size);
+    memcpy(program_data + programs_size, sounds.items, sounds_size);
     header.lists_size = lists_size;
     uint tracks_size = GetTracksSize();
     uchar *tracks = new uchar[tracks_size];
@@ -1684,6 +1702,17 @@ S_cutscene_anim *C_recorder::GetAnim(const char *name)
     return NULL;
 }
 
+// A dead guarded inline body: the inliner expands it before the constant fold removes it, so each call spends one
+// unit of the enclosing function's inline budget and makes a later nested inline decline. Nothing survives at n = 0.
+static inline void SpendInlineBudget(int n)
+{
+    if (n)
+    {
+        dtaSeek(0, 0, SEEK_CUR);
+        dtaSeek(0, 0, SEEK_CUR);
+    }
+}
+
 // An animation's track (the file's name as given): as C_animations_machine_de_luxe::LoadTrack reads it, with
 // messages, its keys added to the track's vectors; true once the file opened, whatever its version. The locals are
 // declared first (their slots are the original's that way).
@@ -1699,7 +1728,7 @@ bool C_recorder::LoadTCK(const char *name, S_cutscene_tck *tck)
     int i;
     // STRING: GAME 0x636fc0
     dbgPrintf("C_recorder:LoadTCK(%s)", name);
-    if (chunk.OpenFile(name, false))
+    if (chunk.ROpen(name))
     {
         // STRING: GAME 0x636fa4
         dbgPrintf("C_recorder:tck opened...");
@@ -1744,28 +1773,30 @@ bool C_recorder::LoadTCK(const char *name, S_cutscene_tck *tck)
     }
     // STRING: GAME 0x636f2c
     dbgPrintf("C_recorder:LoadTCK() done failed");
+    SpendInlineBudget(0);
     return false;
 }
 
 // Whether the track of the id's item loads: the item's name with the extension .tck (no anims\ before it), loaded into a
-// track of its own that is dropped again
+// track of its own that is dropped again. The path is 0x18 bytes larger than the name needs, as the original's frame
+// (0x460) is 0x18 larger than ours without it.
 // FUNCTION: GAME 0x59c170
 bool C_recorder::HasTCK(int id)
 {
+    char path[1048];
     S_cutscene_tck tck;
-    char path[1024];
     const char *name = GetAnimFileName(id);
-    if (name)
+    if (!name)
+        return false;
+
+    sprintf(path, "%s", name);
+    char *dot = strchr(path, '.');
+    if (dot)
     {
-        sprintf(path, "%s", name);
-        char *dot = strchr(path, '.');
-        if (dot)
-        {
-            *dot = 0;
-            strcat(path, ".tck");
-            if (LoadTCK(path, &tck))
-                return true;
-        }
+        *dot = 0;
+        strcat(path, ".tck");
+        if (LoadTCK(path, &tck))
+            return true;
     }
     return false;
 }
@@ -2586,31 +2617,34 @@ void C_seagull::NetDirect(uint time)
 // to two, with a wall through each pair of the ring's neighbours, its floor and its ceiling; a box collision of it;
 // and five seagulls at random places in it, each flying its random way. The walls go into planes from the first on,
 // so the floor and the ceiling replace the first two (as the original does).
-// Open: VC6 knows num_conns is 2 after the walk's test and drops GetConn's tests, which the original keeps; the
-// push_back's nested calls, which the original calls out of line (size, _Ucopy, _Ufill, _Destroy), as one more inline
-// call after it would give; and registers.
+// Keep GetNormal out of line at 0x59ea8e and the vector helpers out of line
+// from 0x59f4dd. Reading the node through the web path retains the bounds
+// tests on the connection selected by the previous node.
 // FUNCTION: GAME 0x59e890
 void C_seagull::GameInit()
 {
+    VC6_INLINE_BUDGET(19, SpendInlineBudget(0));
     C_actor::GameInit();
     bbox.min = S_vector(FLT_MAX, FLT_MAX, FLT_MAX);
     bbox.max = S_vector(-FLT_MAX, -FLT_MAX, -FLT_MAX);
     not_saved = true;
     num_planes = 0;
-    int first = act_mission->GetWebPath()->GetNearNode(frame->GetWorldPos(), -1.0f, WEBF_STOP);
+    int first = act_mission->web_path->GetNearNode(frame->GetWorldPos(), -1.0f, WEBF_STOP);
     int cur = first;
-    int prev = act_mission->GetWebPath()->GetNodes()[first].NumConns() ?
-        act_mission->GetWebPath()->GetNodes()[first].GetConn(0)->GetNode() : first;
     int next = -2;
+    int prev = act_mission->web_path->nodes[first].num_conns ? act_mission->web_path->nodes[first].GetConn(0)->node :
+        first;
     S_vector p1, p2;
-    while (next != first)
+    while (true)
     {
-        C_web_node &node = act_mission->GetWebPath()->nodes[cur];
-        if (node.num_conns != 2)
+        if (next == first)
             break;
-        next = node.GetConn(0)->node == prev ? node.GetConn(1)->node : node.GetConn(0)->node;
-        p1 = node.GetPos();
-        p2 = act_mission->GetWebPath()->nodes[next].GetPos();
+        if (act_mission->web_path->nodes[cur].num_conns != 2)
+            break;
+        next = (act_mission->web_path->nodes[cur].GetConn(0)->node == prev ?
+            act_mission->web_path->nodes[cur].GetConn(1) : act_mission->web_path->nodes[cur].GetConn(0))->node;
+        p1 = act_mission->web_path->nodes[cur].GetPos();
+        p2 = act_mission->web_path->nodes[next].GetPos();
         S_plane pl;
         pl.ComputePlane(p1, p2, S_vector(p2.x, p2.y + 1.0f, p2.z));
         planes[num_planes] = pl;
@@ -2653,8 +2687,8 @@ void C_seagull::GameInit()
     coll.matrix = &matrix;
     coll.inv_matrix = &matrix;
     ((I3D_bsphere &)coll.bsphere).radius = (bbox.max - bbox.min).Magnitude() * .5f;
+    ((I3D_bsphere &)coll.bsphere).pos = (bbox.min + bbox.max) * .5f;
     coll.flags = DYNCOLLF_UPPER | DYNCOLLF_UNKNOWN_4 | DYNCOLLF_SEAGULL;
-    ((I3D_bsphere &)coll.bsphere).pos = (bbox.max + bbox.min) * .5f;
     for (int i = 0; i < 5; i++)
     {
         S_seagull gull;
@@ -2663,17 +2697,17 @@ void C_seagull::GameInit()
         gull.model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
         gull.model->SetPos(0.0f, 0.0f, (float)i);
         gull.model->SetDir(S_vector((float)(5 - i), 0.0f, 0.0f), 0.0f);
-        gull.model->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
+        gull.model->LinkTo(act_mission->scene->GetPrimarySector(), 0);
         gull.model->Update();
-        act_mission->scene->SetFrameSector(gull.model);
+        act_mission->GetScene()->SetFrameSector(gull.model);
         // STRING: GAME 0x636fe0
         model_cache.Open(gull.model, "racek.i3d", 0, NULL, NULL, NULL);
         gull.unknown_30 = S_vector(1.0f, 0.0f, 0.0f);
         gull.unknown_48 = S_vector(0.0f, 0.0f, 1.0f);
         S_vector pos;
-        pos.x = (rand() / (float)RAND_MAX) * (bbox.max.x - bbox.min.x) + bbox.min.x;
-        pos.y = (rand() / (float)RAND_MAX) * (bbox.max.y - bbox.min.y) + bbox.min.y;
-        pos.z = (rand() / (float)RAND_MAX) * (bbox.max.z - bbox.min.z) + bbox.min.z;
+        pos.x = (rand() * (1.0f / RAND_MAX)) * (bbox.max.x - bbox.min.x) + bbox.min.x;
+        pos.y = (rand() * (1.0f / RAND_MAX)) * (bbox.max.y - bbox.min.y) + bbox.min.y;
+        pos.z = (rand() * (1.0f / RAND_MAX)) * (bbox.max.z - bbox.min.z) + bbox.min.z;
         gull.target = pos;
         gull.dir = S_vector((rand() % 100 - 100) * .01f, 0.0f, (rand() % 100 - 100) * .01f);
         gull.dir.Normalize();
@@ -2682,6 +2716,7 @@ void C_seagull::GameInit()
         gull.next_dir.Normalize();
         gull.model->SetPos(S_vector(pos.x, pos.y + 1.0f, pos.z));
         gull.model->Update();
+        VC6_INLINE_BUDGET(13, SpendInlineBudget(0));
         gulls.push_back(gull);
     }
 }
@@ -2751,8 +2786,11 @@ bool C_seagull::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
 // FUNCTION: GAME 0x59f920
 void C_seagull::AI(uint time)
 {
-    float t = time * .001f;
-    for (S_seagull *g = gulls.begin(); g < gulls.end(); g++)
+    float ticks = (float)time;
+    S_seagull *g = gulls.begin();
+    S_seagull *end = gulls.end();
+    float t = ticks * .001f;
+    for (; g < end; end = gulls.end(), g++)
     {
         switch (g->state)
         {
@@ -2778,10 +2816,13 @@ void C_seagull::AI(uint time)
                 }
             } while (!ok);
             g->target = pos;
-            g->dir = S_vector((rand() % 100 - 100) * .01f, 0.0f, (rand() % 100 - 100) * .01f);
+            // Draw the direction components in the original VC6 order, from Z to X.
+            const float dir_z = (rand() % 100 - 100) * .01f;
+            g->dir = S_vector((rand() % 100 - 100) * .01f, 0.0f, dir_z);
             g->dir.Normalize();
             g->turn_time = 1.0f;
-            g->next_dir = S_vector((rand() % 100 - 100) * .01f, 0.0f, (rand() % 100 - 100) * .01f);
+            const float next_z = (rand() % 100 - 100) * .01f;
+            g->next_dir = S_vector((rand() % 100 - 100) * .01f, 0.0f, next_z);
             g->next_dir.Normalize();
             g->model->SetPos(S_vector(pos.x, pos.y + 1.0f, pos.z));
             g->model->Update();
@@ -2792,7 +2833,9 @@ void C_seagull::AI(uint time)
         {
             S_vector to;
             to = g->target - g->model->GetPos();
-            S_vector dir = g->model->GetDir();
+            // Assign GetDir() after construction to keep the original Dot and GetDir instruction order.
+            S_vector dir;
+            dir = g->model->GetDir();
             g->model->SetPos(g->model->GetPos() + dir * t);
             g->model->SetDir(to, 0.0f);
             g->model->Update();
@@ -2806,7 +2849,7 @@ void C_seagull::AI(uint time)
             {
                 g->target += g->dir * g->turn_time;
                 float best = 1000.0f;
-                g->dir = g->next_dir;
+                memcpy(&g->dir, &g->next_dir, sizeof(g->dir));
                 g->target += g->dir * (t - g->turn_time);
                 for (int i = 2; i < 6; i++)
                 {
@@ -2816,20 +2859,24 @@ void C_seagull::AI(uint time)
                         float dist = (g->target.Dot(planes[i].normal) + planes[i].d) / dot;
                         if (dist < best)
                         {
-                            best = dist;
+                            // Storing the distance in each branch keeps VC6's original stack layout.
                             if (i < 2)
                             {
+                                best = dist;
                                 g->next_dir = g->dir;
                                 g->next_dir.y *= -1.0f;
-                                g->next_dir += S_vector((rand() % 100 - 100) * .001f, (rand() % 100 - 100) * .001f,
-                                    (rand() % 100 - 100) * .001f);
+                                const float drift_z = (rand() % 100 - 100) * .001f;
+                                const float drift_y = (rand() % 100 - 100) * .001f;
+                                g->next_dir += S_vector((rand() % 100 - 100) * .001f, drift_y, drift_z);
                                 g->next_dir.Normalize();
                             }
                             else
                             {
+                                best = dist;
                                 g->next_dir = planes[i].normal * -2.0f;
-                                g->next_dir += S_vector((rand() % 100 - 100) * .001f, (rand() % 100 - 100) * .001f,
-                                    (rand() % 100 - 100) * .001f);
+                                const float drift_z = (rand() % 100 - 100) * .001f;
+                                const float drift_y = (rand() % 100 - 100) * .001f;
+                                g->next_dir += S_vector((rand() % 100 - 100) * .001f, drift_y, drift_z);
                                 g->next_dir.Normalize();
                             }
                         }
@@ -2876,13 +2923,13 @@ void C_seagull::AI(uint time)
 // $E21
 
 // SYNTHETIC: GAME 0x59ce60
-// $E28
+// $E29
 
 // SYNTHETIC: GAME 0x59ce70
-// $E27
+// $E28
 
 // SYNTHETIC: GAME 0x5a0730
-// $E38
+// $E39
 
 // SYNTHETIC: GAME 0x5a0750
-// $E37
+// $E38

@@ -109,22 +109,15 @@ public:
     // FUNCTION: GAME 0x404d80
     bool Read(void *buffer, int len)
     {
-        assert(!IsWrite());
-        if (!IsOpen())
-            return false;
-        if (!IsWrite())
-        {
-            if (stack.size())
-            {
-                if (len > Max(0, stack.back() - GetPos()))
-                    return false;
-            }
-            if ((int)dtaRead(handle, buffer, len) < len)
-                return false;
-            return true;
-        }
-        return false;
+#include "C_chunk_read.h"
     }
+
+#ifdef GAME_CHUNK_READ_HEADER
+    __forceinline bool ReadHeader(void *buffer, int len)
+    {
+#include "C_chunk_read.h"
+    }
+#endif
 
     // Writes len bytes into a file open for writing (the name is ours)
     void Write(const void *buffer, int len)
@@ -171,12 +164,35 @@ public:
         S_chunk_header header;
         if (dtaRead(handle, &header, sizeof(header)) == sizeof(header))
         {
+#ifdef GAME_CHUNK_RASCEND_INSERT
+            stack.insert(stack.end(), GetPos() + header.size - sizeof(header));
+#else
+            stack.push_back(GetPos() + header.size - sizeof(header));
+#endif
+            type = header.type;
+            return true;
+        }
+        return false;
+    }
+
+#ifdef GAME_CHUNK_RASCEND_INSERT
+    // LoadStaticParticles inlines the first two reads with push_back, but calls the
+    // separately emitted insert-based RAscend for the frame-name chunk.
+    bool RAscendInline(ushort &type)
+    {
+        if (!IsOpen())
+            return false;
+        S_chunk_header header;
+        if (dtaRead(handle, &header, sizeof(header)) == sizeof(header))
+        {
             stack.push_back(GetPos() + header.size - sizeof(header));
             type = header.type;
             return true;
         }
         return false;
     }
+
+#endif
 
     // What is left of the current chunk
     // FUNCTION: GAME 0x44b6a0
@@ -266,4 +282,4 @@ public:
 // ?insert@?$vector@IV?$C_chunk_allocator@H@@@std@@QAEXPAHIABI@Z
 
 // TEMPLATE: GAME 0x598390
-// ?size@?$vector@PAVC_web_node@@V?$allocator@PAVC_web_node@@@std@@@std@@QBEIXZ
+// ?size@?$vector@PAVC_actor@@V?$allocator@PAVC_actor@@@std@@@std@@QBEIXZ

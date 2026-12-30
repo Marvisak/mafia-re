@@ -117,29 +117,33 @@ C_rmorf randomMorfTickableModule;
 // most regions of any. PS2 reads the header through memmove, most likely because a set after another's names needn't
 // start on a word. The dwords are read through a pointer of their own: stepping data itself swaps the list's and the
 // data's registers.
-// Open: the original steps that pointer by 4 twice, then once by 0x10 to the names and reads the last three values
-// below it (add ebx, 0x10; mov edx, [ebx - 0xc]); ours steps by 4 six times.
 // FUNCTION: GAME 0x4990d0
 char *RMRF_S_SETREF::LoadRAWSet(RMRF_S_SETREF **list, char *data)
 {
     I3D_scene *scene = act_mission->GetScene();
     RMRF_S_SETREF *s = *list = new RMRF_S_SETREF(*list);
-    uint *h = (uint *)data;
-    s->count = *h++;
-    s->mode = *h++;
-    s->period_base = *h++;
-    s->period_rand = *h++;
-    s->count_base = *h++;
-    s->count_rand = *h++;
-    data = (char *)h;
+    // The original advances one pointer by 4, 4 and 0x10 and reads the last three fields at -0xc/-8/-4
+    // (0x499184-0x49919b: lea 0x4(%edi),%ebx; add $0x4,%ebx; add $0x10,%ebx), so the fields are written
+    // through that single induction pointer rather than six post-increments of a uint*.
+    char *p = data;
+    s->count = *(uint *)p;
+    p += 4;
+    s->mode = *(uint *)p;
+    p += 4;
+    s->period_base = *(uint *)p;
+    p += 0x10;
+    s->period_rand = *(uint *)(p - 0xc);
+    s->count_base = *(uint *)(p - 8);
+    uint &count_rand = s->count_rand;
+    count_rand = *(uint *)(p - 4);
     if (s->count >= 1)
     {
         s->data = new I3D_visual *[s->count];
         int i;
         for (i = 0; i < s->count; i++)
         {
-            s->data[i] = (I3D_visual *)scene->FindFrame(data, ENUMF_ALL);
-            data += strlen(data) + 1;
+            s->data[i] = (I3D_visual *)scene->FindFrame(p, ENUMF_ALL);
+            p += strlen(p) + 1;
         }
         s->num_levels = s->data[0]->NumLevels();
         s->num_regions = s->data[0]->NumRegions();
@@ -149,7 +153,7 @@ char *RMRF_S_SETREF::LoadRAWSet(RMRF_S_SETREF **list, char *data)
                 s->num_regions = s->data[i]->NumRegions();
         }
     }
-    return data;
+    return p;
 }
 
 // The vtable stored first: an assignment in the body (an initializer stores before it), PS2's order too

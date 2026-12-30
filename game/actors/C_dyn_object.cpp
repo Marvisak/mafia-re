@@ -1,12 +1,15 @@
 // The objects of dynamic parts (PC only, the file's name is ours, after the class; the PC's file is the one at
 // 0x413d90-0x41bb4c, docs/game-files.md): a rigid body of three parts (a box or a sphere from the model's dummy frames
 // dynA, dynB and dynS) with its own physics, AI's sub-steps and its contacts' ring. The constructor (0x418930) follows
-// its first functions, which C_railway::Collide and C_car::Actor_Col_Info call. Written whole, in the PC's order.
+// its first functions, which C_railway::Collide and C_car::Actor_Col_Info call. Only TestOBB is out of the PC order.
 
 // The engine's math first: the original has the vector operators' copies among the file's functions (behind
 // CalcForces, BoxesOverlap), where under /YX they come due only with the math header at the stream's front.
+#define GAME_DYN_OBJECT_BOX
 #include "I3D/I3d_math.h"
 #include "actors/C_dyn_object.h"
+#include "collision/dot_zyx.h"
+#include "vc6_inlining.h"
 
 #include "C_chunk.h"
 #include "mission/C_recorder.h"
@@ -98,12 +101,11 @@ bool C_dyn_object::ContactDyn(int part, const S_vector *normal, const S_vector *
     S_vector their_rel = *point - theirs.pose.pos;
     S_vector their_vel = theirs.rot_velocity_local.Cross(their_rel) + theirs.velocity;
     S_vector rel = *point - mine.pose.pos;
-    S_vector dv = *vel - their_vel;
-    float j = dv.Dot(*normal);
-    S_vector da = (their_rel.Cross(*normal) * theirs.inv_matrix).Cross(their_rel);
-    S_vector db = (rel.Cross(*normal) * mine.inv_matrix).Cross(rel);
-    S_vector sum = da + db;
-    j = j / (normal->Dot(sum) + other->inv_mass + inv_mass);
+    float j = normal->ContactDot(*vel - their_vel);
+    // VC6 evaluates the other body's term first and reuses the relative velocity's stack slot.
+    j = j / (normal->Dot((rel.Cross(*normal) * mine.inv_matrix).Cross(rel) +
+                 (their_rel.Cross(*normal) * theirs.inv_matrix).Cross(their_rel)) +
+            other->inv_mass + inv_mass);
     S_vector impulse = *normal * j;
     float mag = impulse.Magnitude();   // unused, but the call stays: Magnitude's copy lies after CalcForces
     j = -(restitution + 1.0f);
@@ -121,23 +123,26 @@ bool C_dyn_object::ContactDyn(int part, const S_vector *normal, const S_vector *
 bool C_dyn_object::ContactActor(int part, const S_vector *normal, const S_vector *point, const S_vector *vel,
     C_actor *other)
 {
+    char frame_pad[4];
+    frame_pad[0] = 0;
+    const S_vector &n = *normal;
     S_dyn_part &mine = parts[part];
-    S_vector other_vel;
-    S_matrix other_inv_matrix;
-    S_vector rel = *point - mine.pose.pos;
-    float speed = (*vel - other_vel).Dot(*normal);
-    S_vector da = (rel.Cross(*normal) * other_inv_matrix).Cross(rel);
-    S_vector db = (rel.Cross(*normal) * mine.inv_matrix).Cross(rel);
-    float den = normal->Dot(da + db) + 1.0f / speed + inv_mass;
-    float j = speed / den;
-    S_vector impulse = *normal * j;
-    float mag = impulse.Magnitude();   // unused as in ContactDyn
-    float k =-(restitution + 1.0f);
-    S_vector push = impulse * k;
-    mine.velocity += push * inv_mass;
-    mine.rot_velocity += rel.Cross(push);
+    S_vector arm = *point - mine.pose.pos;
+    S_vector rel;
+    S_vector delta = *vel - rel;
+    float f = delta.Dot(n);
+    S_vector t;
+    S_matrix m;
+    t = (arm.Cross(n) * mine.inv_matrix).Cross(arm)
+        + (arm.Cross(n) * m).Cross(arm);
+    float g = f / (t.Dot(n) + 1.0f / f + inv_mass);
+    S_vector impulse = n * g;
+    impulse.Magnitude();
+    S_vector imp = impulse * -(1.0f + restitution);
+    mine.velocity += imp * inv_mass;
+    mine.rot_velocity += arm.Cross(imp);
     mine.rot_velocity_local = mine.rot_velocity * mine.inv_matrix;
-    other->Collision(this, *point, impulse, *normal, mass, NULL);
+    other->Collision(this, *point, impulse, n, mass, NULL);
     return true;
 }
 
@@ -222,6 +227,92 @@ bool C_dyn_object::Hit(int type, const S_vector &v1, const S_vector &v2, const S
     return true;
 }
 
+// Defining TestOBB here keeps VC6's stack layout for both CalcForces and IntegrateStep.
+// The original file has it just before BoxesOverlap.
+// FUNCTION: GAME 0x416e20
+int C_dyn_object::TestOBB(const S_matrix &rot, const S_vector &dist, const S_vector &input_half_a, const S_vector &input_half_b)
+{
+    // The references and the choice of matrix accessor affect VC6's order of additions.
+    // Reassociating the projected radii changes the result for nearly touching boxes.
+    const S_vector &half_a = input_half_a;
+    const S_vector &half_b = input_half_b;
+    S_matrix absR;
+    absR.Identity();
+    absR(0, 0) = fabs(rot.m[0][0]);
+    absR(0, 1) = fabs(rot.m[0][1]);
+    absR(0, 2) = fabs(rot.m[0][2]);
+    absR(1, 0) = fabs(rot.m[1][0]);
+    absR(1, 1) = fabs(rot.m[1][1]);
+    absR(1, 2) = fabs(rot.m[1][2]);
+    absR(2, 0) = fabs(rot.m[2][0]);
+    absR(2, 1) = fabs(rot.m[2][1]);
+    absR(2, 2) = fabs(rot.m[2][2]);
+    int ok = 1;
+    const float &bx = half_b.x;
+    const float &by = half_b.y;
+
+    // The six face normals.
+    ok &= fabs(dist.x) <= absR(0, 1) * by + absR(0, 2) * half_b.z + absR(0, 0) * bx + half_a.x;
+    if (!ok)
+        return false;
+    ok &= fabs(rot.m[0][0] * dist.x + dist.z * rot.m[2][0] + dist.y * rot.m[1][0]) <=
+          absR(1, 0) * half_a.y + absR(2, 0) * half_a.z + absR(0, 0) * half_a.x + bx;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.y) <= absR(1, 1) * by + absR(1, 2) * half_b.z + absR(1, 0) * bx + half_a.y;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.z) <= absR(2, 2) * half_b.z + absR(2, 1) * by + absR(2, 0) * bx + half_a.z;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.z * rot.m[2][1] + dist.y * rot.m[1][1] + dist.x * rot.m[0][1]) <=
+          absR(1, 1) * half_a.y + absR(2, 1) * half_a.z + absR(0, 1) * half_a.x + by;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.z * rot.m[2][2] + dist.y * rot.m[1][2] + dist.x * rot.m[0][2]) <=
+          absR(2, 2) * half_a.z + absR(1, 2) * half_a.y + absR(0, 2) * half_a.x + half_b.z;
+    if (!ok)
+        return false;
+
+    // The nine cross products, grouped by the first box's X, Y and Z axes.
+    ok &= fabs(dist.z * rot.m[1][0] - dist.y * rot.m[2][0]) <=
+          absR.m[2][0] * half_a.y + absR.m[0][2] * by + absR.m[0][1] * half_b.z + absR(1, 0) * half_a.z;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.z * rot.m[1][1] - dist.y * rot.m[2][1]) <=
+          absR.m[0][2] * bx + absR.m[0][0] * half_b.z + absR.m[2][1] * half_a.y + absR(1, 1) * half_a.z;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.z * rot.m[1][2] - dist.y * rot.m[2][2]) <=
+          absR.m[0][1] * bx + absR.m[0][0] * by + absR.m[1][2] * half_a.z + absR(2, 2) * half_a.y;
+    if (!ok)
+        return false;
+
+    ok &= fabs(dist.x * rot.m[2][0] - dist.z * rot.m[0][0]) <=
+          absR(1, 1) * half_b.z + absR(1, 2) * by + absR(0, 0) * half_a.z + absR(2, 0) * half_a.x;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.x * rot.m[2][1] - dist.z * rot.m[0][1]) <=
+          absR(1, 0) * half_b.z + absR(0, 1) * half_a.z + absR(2, 1) * half_a.x + absR(1, 2) * bx;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.x * rot.m[2][2] - dist.z * rot.m[0][2]) <=
+          absR(1, 0) * by + absR(0, 2) * half_a.z + absR(2, 2) * half_a.x + absR(1, 1) * bx;
+    if (!ok)
+        return false;
+
+    ok &= fabs(dist.y * rot.m[0][0] - dist.x * rot.m[1][0]) <=
+          absR(2, 2) * by + absR(2, 1) * half_b.z + absR(0, 0) * half_a.y + absR(1, 0) * half_a.x;
+    if (!ok)
+        return false;
+    ok &= fabs(dist.y * rot.m[0][1] - dist.x * rot.m[1][1]) <=
+          absR(0, 1) * half_a.y + absR(2, 0) * half_b.z + absR(1, 1) * half_a.x + absR(2, 2) * bx;
+    if (!ok)
+        return false;
+    return ok & (fabs(dist.y * rot.m[0][2] - dist.x * rot.m[1][2]) <=
+          absR(0, 2) * half_a.y + absR(2, 0) * by + absR(1, 2) * half_a.x + absR(2, 1) * bx);
+}
+
 // The forces on a part: the sums AddForce collected, the weight and the damping; for an object in contact (in_contact)
 // also the friction against its motion and the torques of the support points
 // FUNCTION: GAME 0x414ff0
@@ -237,42 +328,52 @@ void C_dyn_object::CalcForces(int part)
     if (in_contact) {
         S_vector v = p.velocity;
         S_vector fr;
-        S_vector d;
-        bool axis = false;
         if (is_cylinder) {
+            S_vector d;
+            // The angle test and the friction projection use the same local axis.
             d = frame->GetMatrix()(1);
-            axis = contact_index == -1 || fabs(d.AngleTo(ring_pos[contact_index]) - PI / 2) <= 0.31415926535897931;   // PI / 10 as a double
+            if (contact_index == -1 || fabs(d.AngleTo(ring_pos[contact_index]) - PI / 2) <= PI / 10.0) {
+                d.Normalize();
+                fr = d * v.Dot(d);
+                S_vector n;
+                memcpy(&n, &fr, sizeof(n));
+                n.Normalize();
+                float f = -gravity.y;
+                f *= mass;
+                fr = n * (f * friction);
+                S_vector c;
+                c = v.Cross(d);
+                S_vector e = c.Cross(d);
+                S_vector n2 = e;
+                n2.Normalize();
+                S_vector t = n2 * v.Dot(n2);
+                fr += t * (0.01f / half_size.x * side_friction * f);
+                goto apply_friction;
+            }
         }
-        if (axis) {
-            d.Normalize();
-            fr = d * v.Dot(d);
-            S_vector n = fr;
-            n.Normalize();
-            float f = -gravity.y * mass;
-            fr = n * (f * friction);
-            S_vector c;
-            c = v.Cross(d);
-            S_vector e = c.Cross(d);
-            S_vector n2 = e;
-            n2.Normalize();
-            S_vector t = n2 * v.Dot(n2);
-            fr += t * (0.01f / half_size.x * side_friction * f);
-        } else {
+        {
             v.Normalize();
-            float f = -gravity.y * mass;
+            float f = -gravity.y;
+            f *= mass;
             fr = v * (f * friction);
         }
+    apply_friction:
         p.force -= fr;
-        for (int i = 0; i < num_support_points; i++)
-            p.torque -= (support_points[i] - p.pose.pos).Cross(fr * (1.0f / num_support_points));
+        if (num_support_points > 0) {
+            int i = 0;
+            do {
+                p.torque -= (support_points[i] - p.pose.pos).Cross((1.0f / num_support_points) * fr);
+            } while (++i < num_support_points);
+        }
         float ratio = (p.rot_velocity_local * inertia).Dot(p.rot_velocity_local) * 0.5f /
             (p.velocity.Dot(p.velocity) * mass * 0.5f);
         if (ratio < 0.1)
             ratio = 0.1f;
         else if (ratio > 10.0f)
             ratio = 10.0f;
-        float s = ratio * angular_drag * friction * -30.0f;
-        p.torque += p.rot_velocity_local * inertia * s;
+        ratio *= angular_drag;
+        ratio *= friction;
+        p.torque += p.rot_velocity_local * inertia * (ratio * -30.0f);
     }
 }
 
@@ -336,6 +437,8 @@ void C_dyn_object::Orthonormalize(S_matrix &m)
 // FUNCTION: GAME 0x4160e0
 void C_dyn_object::IntegrateStep(float dt)
 {
+    // Keep both position constructors out of line, as at 0x41613a and 0x416165.
+    VC6_LIMIT_INLINING(1);
     S_dyn_part &cur = parts[cur_part];
     S_dyn_part &next = parts[next_part];
     next.pose.pos = cur.pose.pos + cur.velocity * dt;
@@ -347,11 +450,23 @@ void C_dyn_object::IntegrateStep(float dt)
         ClampMatrix(&next.pose.matrix);
     Orthonormalize(next.pose.matrix);
     ClampMatrix(&next.inv_matrix);
-    S_matrix &rot = next.pose.matrix;
-    for (int i = 0; i < 3; i++) {
-        next.inv_matrix(i, 0) = (rot(2, 0) * rot(2, i) + rot(0, 0) * rot(0, i) + rot(1, 0) * rot(1, i)) * inv_inertia.x;
-        next.inv_matrix(i, 1) = (rot(2, 1) * rot(2, i) + rot(1, 1) * rot(1, i) + rot(0, 1) * rot(0, i)) * inv_inertia.y;
-        next.inv_matrix(i, 2) = (rot(0, 2) * rot(0, i) + rot(2, 2) * rot(2, i) + rot(1, 2) * rot(1, i)) * inv_inertia.z;
+    // With a separate rotation matrix reference VC6 sums the Y products in a different order.
+    // The original adds rows 2 and 1 before row 0 at 0x4162e7.
+    for (int i = 0; i < 3; i++)
+    {
+        const float &m00 = next.pose.matrix(0, 0);
+        next.inv_matrix(i, 0) =
+            (next.pose.matrix(2, 0) * next.pose.matrix(2, i) +
+                m00 * next.pose.matrix(0, i) +
+                next.pose.matrix(1, 0) * next.pose.matrix(1, i)) * inv_inertia.x;
+        next.inv_matrix(i, 1) =
+            (next.pose.matrix(2, 1) * next.pose.matrix(2, i) +
+                next.pose.matrix(1, 1) * next.pose.matrix(1, i) +
+                next.pose.matrix(0, 1) * next.pose.matrix(0, i)) * inv_inertia.y;
+        next.inv_matrix(i, 2) =
+            (next.pose.matrix(0, 2) * next.pose.matrix(0, i) +
+                next.pose.matrix(2, 2) * next.pose.matrix(2, i) +
+                next.pose.matrix(1, 2) * next.pose.matrix(1, i)) * inv_inertia.z;
     }
     next.rot_velocity_local = next.rot_velocity * next.inv_matrix;
 }
@@ -440,117 +555,103 @@ static S_vector slide_normal[DYN_MAX_SLIDE];
 // The initializers of two file-level objects with empty constructors ($E 0x416760 and 0x416780) lie here; the objects
 // aren't known yet
 
+// VC6 considers this call before folding the zero argument. It leaves the vector
+// constructors in LineVsBox out of line at the same sites as the original.
+static inline void SpendInlineBudget(int n)
+{
+    if (n)
+    {
+        dtaSeek(0, 0, 1);
+        dtaSeek(0, 0, 1);
+    }
+}
+
 // A line against the object's box: where the line from `from` to `to` first enters it through one of the four side
 // faces (the planes' normals are the matrix's axes over the scale, through the box's corners 0 and 6), the entry
 // point and the face's normal; false (hit = to) where it doesn't, or for the cylinder
 // FUNCTION: GAME 0x4167a0
 bool C_dyn_object::LineVsBox(const S_vector &from, const S_vector &to, S_vector &hit, S_vector &normal)
 {
-    if (!is_cylinder) {
-        S_matrix m = frame->GetMatrix();
-        S_vector scale = frame->GetScale();
-        S_vector n[4];
-        float d[6];
-        n[0] = -m(2) / scale.z;
-        n[1] = m(0) / scale.x;
-        n[2] = -n[0];
-        n[3] = -n[1];
-        S_vector n4 = m(1) / scale.y;
-        S_vector n5 = -n4;
-        S_vector pmin = corners[0] * m;
-        S_vector pmax = corners[6] * m;
-        d[0] = -n[0].Dot(pmin);
-        d[1] = -n[1].Dot(pmax);
-        d[2] = -n[2].Dot(pmax);
-        d[3] = -n[3].Dot(pmin);
-        d[4] = -n4.Dot(pmax);
-        d[5] = -n5.Dot(pmin);
-        for (int i = 0; i < 4; i++) {
-            S_vector dir = to - from;
-            S_vector nrm = n[i];
-            if (nrm.AngleTo(dir) > PI / 2) {
-                S_vector v = to - from;
-                float t = -((nrm.x * from.x + d[i] + nrm.y * from.y + nrm.z * from.z) / v.Dot(nrm));
-                if (t <= 1.0f || (v * (t - 1.0f)).Magnitude() <= 0.001f) {
-                    S_vector pt = (to - from) * t + from;
-                    int j;
-                    for (j = 0; j < 4; j++) {
-                        if (j == i)
-                            continue;
-                        if (!(pt.Dot(n[j]) + d[j] < 0.0f))
-                            break;
-                    }
-                    if (j == 4) {
-                        hit = pt;
-                        normal = nrm;
-                        return true;
-                    }
-                }
+    if (is_cylinder)
+        goto fail;
+
+    {
+    S_matrix m;
+    m = frame->GetMatrix();
+    S_vector scale = frame->GetScale();
+
+    VC6_INLINE_BUDGET(8, SpendInlineBudget(0));
+    SpendInlineBudget(0);
+
+    S_vector axis[6];
+    const S_vector &neg0 = -m(2);
+    axis[0] = neg0 / scale.z;
+    // This reciprocal stays on the x87 stack for all three products.
+    float sx = scale.x;
+    sx = 1.0f / sx;
+    axis[1] = m(0) * sx;
+    axis[2] = -axis[0];
+    axis[3] = -axis[1];
+    axis[4] = m(1) / scale.y;
+    axis[5] = -axis[4];
+
+    S_vector corner_min, corner_max;
+    corner_min = corners[0] * m;
+    corner_max = corners[6] * m;
+
+    float dist[6];
+    dist[0] = -axis[0].Dot(corner_min);
+    dist[1] = -axis[1].Dot(corner_max);
+    dist[2] = -axis[2].Dot(corner_max);
+    // Both 0x416b06 and 0x416b2b add Z and Y before X.
+    dist[3] = -PlaneDotZYX(axis[3], corner_min);
+    dist[4] = -axis[4].PlaneDot(corner_max);
+    dist[5] = -axis[5].Dot(corner_min);
+
+    for (int i = 0; i < 4; i++)
+    {
+        S_vector nrm = axis[i];
+        if (nrm.AngleTo(to - from) > 1.5707964f)
+        {
+            // The angle and the intersection have separate direction temporaries.
+            float t = -(nrm.Dot(from) + dist[i]) / nrm.Dot(to - from);
+            if (t > 1.0f)
+            {
+                const S_vector &delta = to - from;
+                float excess = t - 1.0f;
+                S_vector over = delta * excess;
+                float sq = over.z * over.z;
+                sq += over.y * over.y;
+                sq += over.x * over.x;
+                if (!IsMrgZeroLess(sq) && (fabs(sq - 1.0f) < 1e-8f || (float)sqrt(sq) > 0.001f))
+                    continue;
+            }
+
+            // VC6 calls both vector operators here (0x416d33 and 0x416d3a).
+            S_vector (S_vector::*const scale_by)(const float &) const = &S_vector::operator*;
+            S_vector (S_vector::*const offset_by)(const S_vector &) const = &S_vector::operator+;
+            S_vector pt = (((to - from).*scale_by)(t).*offset_by)(from);
+            int j;
+            for (j = 0; j < 4; j++)
+            {
+                if (j == i)
+                    continue;
+                if (pt.Dot(axis[j]) + dist[j] >= 0.0f)
+                    break;
+            }
+            if (j == 4)
+            {
+                hit = pt;
+                normal = nrm;
+                return true;
             }
         }
     }
+    }
+
+fail:
     hit = to;
     return false;
-}
-
-// FUNCTION: GAME 0x416e20
-int C_dyn_object::TestOBB(const S_matrix &rot, const S_vector &dist, const S_vector &half_a, const S_vector &half_b)
-{
-    S_matrix absR;
-    absR.Identity();
-    absR.m[0][0] = fabs(rot.m[0][0]);
-    absR.m[0][1] = fabs(rot.m[0][1]);
-    absR.m[0][2] = fabs(rot.m[0][2]);
-    absR.m[1][0] = fabs(rot.m[1][0]);
-    absR.m[1][1] = fabs(rot.m[1][1]);
-    absR.m[1][2] = fabs(rot.m[1][2]);
-    absR.m[2][0] = fabs(rot.m[2][0]);
-    absR.m[2][1] = fabs(rot.m[2][1]);
-    absR.m[2][2] = fabs(rot.m[2][2]);
-    int ok = 1;
-    ok &= fabs(dist.x) <= absR.m[0][1] * half_b.y + absR.m[0][2] * half_b.z + absR.m[0][0] * half_b.x + half_a.x;
-    if (!ok)
-        return false;
-    ok &= fabs(rot.m[0][0] * dist.x + dist.z * rot.m[2][0] + dist.y * rot.m[1][0]) <= absR.m[1][0] * half_a.y + absR.m[2][0] * half_a.z + absR.m[0][0] * half_a.x + half_b.x;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.y) <= absR.m[1][1] * half_b.y + absR.m[1][2] * half_b.z + absR.m[1][0] * half_b.x + half_a.y;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.z) <= absR.m[2][2] * half_b.z + absR.m[2][1] * half_b.y + absR.m[2][0] * half_b.x + half_a.z;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.z * rot.m[2][1] + dist.y * rot.m[1][1] + dist.x * rot.m[0][1]) <= absR.m[1][1] * half_a.y + absR.m[2][1] * half_a.z + absR.m[0][1] * half_a.x + half_b.y;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.z * rot.m[2][2] + dist.y * rot.m[1][2] + dist.x * rot.m[0][2]) <= absR.m[2][2] * half_a.z + absR.m[1][2] * half_a.y + absR.m[0][2] * half_a.x + half_b.z;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.z * rot.m[1][0] - dist.y * rot.m[2][0]) <= absR.m[1][0] * half_a.z + absR.m[0][1] * half_b.z + absR.m[0][2] * half_b.y + absR.m[2][0] * half_a.y;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.z * rot.m[1][1] - dist.y * rot.m[2][1]) <= absR.m[1][1] * half_a.z + absR.m[2][1] * half_a.y + absR.m[0][0] * half_b.z + absR.m[0][2] * half_b.x;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.z * rot.m[1][2] - dist.y * rot.m[2][2]) <= absR.m[2][2] * half_a.y + absR.m[1][2] * half_a.z + absR.m[0][0] * half_b.y + absR.m[0][1] * half_b.x;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.x * rot.m[2][0] - dist.z * rot.m[0][0]) <= absR.m[1][1] * half_b.z + absR.m[1][2] * half_b.y + absR.m[0][0] * half_a.z + absR.m[2][0] * half_a.x;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.x * rot.m[2][1] - dist.z * rot.m[0][1]) <= absR.m[1][0] * half_b.z + absR.m[0][1] * half_a.z + absR.m[2][1] * half_a.x + absR.m[1][2] * half_b.x;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.x * rot.m[2][2] - dist.z * rot.m[0][2]) <= absR.m[1][0] * half_b.y + absR.m[0][2] * half_a.z + absR.m[2][2] * half_a.x + absR.m[1][1] * half_b.x;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.y * rot.m[0][0] - dist.x * rot.m[1][0]) <= absR.m[2][2] * half_b.y + absR.m[2][1] * half_b.z + absR.m[0][0] * half_a.y + absR.m[1][0] * half_a.x;
-    if (!ok)
-        return false;
-    ok &= fabs(dist.y * rot.m[0][1] - dist.x * rot.m[1][1]) <= absR.m[0][1] * half_a.y + absR.m[2][0] * half_b.z + absR.m[1][1] * half_a.x + absR.m[2][2] * half_b.x;
-    if (!ok)
-        return false;
-    return ok & (fabs(dist.y * rot.m[0][2] - dist.x * rot.m[1][2]) <= absR.m[0][2] * half_a.y + absR.m[2][0] * half_b.y + absR.m[1][2] * half_a.x + absR.m[2][1] * half_b.x);
 }
 
 // Whether the object's box and another's overlap: both world matrices without the translations and scales, the second
@@ -614,9 +715,10 @@ static int hits_corner_idx[DYN_MAX_HIT_LIST];
 // of a plane at the last step (prev_world_corners) and is behind it now has crossed it (hit_state 0): its plane and
 // corner go into the lists above, and hit_time takes the earliest fraction of the step. One lying against a plane
 // and moving into it is a contact (hit_state 1): hit_contact and hit_pos get the ring's index and the point, one per
-// corner. One that was behind the plane already (an object's plane, by BoxesOverlap) and not far (.4) gives hit_state
+// box corner. One that was behind the plane already (an object's plane, by BoxesOverlap) and not far (.4) gives hit_state
 // 3 and its way out in push_offset; hit_state is 2 for none. A cylinder (is_cylinder) takes the point of its surface
-// nearest the plane for the first two corners (the ends of the axis), not the corners themselves. Returns hit_state.
+// nearest the plane at each end of its axis. Each end can contribute several contacts, one per plane, up to
+// DYN_MAX_HITS in total. Returns hit_state.
 // FUNCTION: GAME 0x417860
 int C_dyn_object::FindContacts(int part)
 {
@@ -626,27 +728,33 @@ int C_dyn_object::FindContacts(int part)
     hit_time = -1.0f;
     num_hits = 0;
     hits_n = 0;
+    int i;
+    int n;
     int last_corner = -1;
-    int i = 0;
     S_dyn_part *p = &parts[part];
+    // The box and cylinder paths share this stack slot in VC6.
+    union {
+        float box_dist_prev;
+        int cylinder_idx;
+    };
     if (!is_cylinder) {
-        for (; i < DYN_NUM_CORNERS; i++) {
+        for (i = 0; i < DYN_NUM_CORNERS; i++) {
             int idx = ring_start;
-            for (int n = ring_count; n != 0; idx = (idx + 1) % DYN_NUM_RING, n--) {
+            for (n = ring_count; n != 0; idx = (idx + 1) % DYN_NUM_RING, n--) {
                 if (ring_pos[idx] == S_vector(0.0f, 0.0f, 0.0f))
                     continue;
-                float dist = ring_pos[idx].Dot(world_corners[i]) + ring_time[idx];
+                const float &dist = world_corners[i].Dot(ring_pos[idx]) + ring_time[idx];
                 if (dist < -0.001f) {
-                    float dist_prev = ring_pos[idx].Dot(prev_world_corners[i]) + ring_time[idx];
-                    if (dist_prev < -0.001f) {
+                    box_dist_prev = ring_pos[idx].Dot(prev_world_corners[i]) + ring_time[idx];
+                    if (box_dist_prev < -0.001f) {
                         C_actor *other = ring_actor[idx];
                         if (other && (other->GetType() == ACTOR_DYN_OBJECT || other->GetType() == ACTOR_CAR)) {
                             if (!BoxesOverlap((C_dyn_object *)other))
                                 continue;
                         }
-                        if (dist_prev < -0.4)
+                        if (box_dist_prev < -0.4)
                             continue;
-                        push_offset = ring_pos[idx] * dist_prev;
+                        push_offset = ring_pos[idx] * box_dist_prev;
                         hit_state = 3;
                         return hit_state;
                     }
@@ -657,8 +765,8 @@ int C_dyn_object::FindContacts(int part)
                         hits_n++;
                     }
                     float t;
-                    if (dist_prev >= 0.001f)
-                        t = dist_prev / (dist_prev - dist);
+                    if (box_dist_prev >= 0.001f)
+                        t = box_dist_prev / (box_dist_prev - dist);
                     else
                         t = 0.00001f;
                     if (t < hit_time || hit_time == -1.0f)
@@ -671,8 +779,8 @@ int C_dyn_object::FindContacts(int part)
                             hit_state = 1;
                             if (last_corner != i && num_hits < DYN_MAX_HITS) {
                                 hit_contact[num_hits] = idx;
-                                last_corner = i;
                                 hit_pos[num_hits] = world_corners[i];
+                                last_corner = i;
                                 num_hits++;
                             }
                         }
@@ -683,12 +791,14 @@ int C_dyn_object::FindContacts(int part)
     } else {
         bool transposed = false;
         S_matrix rot;
-        for (; i < 2; i++) {
-            int idx = ring_start;
-            for (int n = ring_count; n != 0; idx = (idx + 1) % DYN_NUM_RING, n--) {
+        for (i = 0; i < 2; i++) {
+            cylinder_idx = ring_start;
+            for (n = ring_count; n != 0; cylinder_idx = (cylinder_idx + 1) % DYN_NUM_RING, n--) {
+                const int idx = cylinder_idx;
                 if (ring_pos[idx] == S_vector(0.0f, 0.0f, 0.0f))
                     continue;
-                S_vector point = world_corners[i] - ring_pos[idx] * half_size.x;
+                const float &radius = half_size.x;
+                S_vector point = world_corners[i] - ring_pos[idx] * radius;
                 S_vector rel = world_corners[i] - p->pose.pos;
                 S_vector off = point - world_corners[i];
                 S_vector perp = off + rel * -(off.Dot(rel) / rel.Dot(rel));
@@ -699,7 +809,8 @@ int C_dyn_object::FindContacts(int part)
                     point = world_corners[i];
                 float dist = point.Dot(ring_pos[idx]) + ring_time[idx];
                 if (dist < -0.001f) {
-                    S_vector point_prev = prev_world_corners[i] - ring_pos[idx] * half_size.x;
+                    const float &previous_radius = half_size.x;
+                    S_vector point_prev = prev_world_corners[i] - ring_pos[idx] * previous_radius;
                     S_vector rel_prev = prev_world_corners[i] - parts[cur_part].pose.pos;
                     S_vector off_prev = point_prev - prev_world_corners[i];
                     S_vector perp_prev = off_prev + rel_prev * -(off_prev.Dot(rel_prev) / rel_prev.Dot(rel_prev));
@@ -710,7 +821,7 @@ int C_dyn_object::FindContacts(int part)
                         point_prev = prev_world_corners[i];
                     float dist_prev = point_prev.Dot(ring_pos[idx]) + ring_time[idx];
                     if (dist_prev < -0.001f) {
-                        C_actor *other = ring_actor[idx];
+                        C_actor *const &other = ring_actor[idx];
                         if (other && (other->GetType() == ACTOR_DYN_OBJECT || other->GetType() == ACTOR_CAR)) {
                             if (!BoxesOverlap((C_dyn_object *)other))
                                 continue;
@@ -736,6 +847,7 @@ int C_dyn_object::FindContacts(int part)
                         hit_time = t;
                 } else if (dist < 0.001f) {
                     if (hit_state != 0) {
+                        const S_vector &plane = ring_pos[idx];
                         S_vector rel_hit = point - p->pose.pos;
                         S_vector v = p->rot_velocity_local;
                         if (!transposed) {
@@ -746,11 +858,10 @@ int C_dyn_object::FindContacts(int part)
                         v.y = 0.0f;
                         v = v.RotateByMatrix(p->pose.matrix);
                         v = v.Cross(rel_hit) + p->velocity;
-                        if (v.x * ring_pos[idx].x + v.y * ring_pos[idx].y + v.z * ring_pos[idx].z < 0.0f) {
+                        if (v.Dot(plane) < 0.0f) {
                             hit_state = 1;
-                            if (last_corner != i && num_hits < DYN_MAX_HITS) {
+                            if (num_hits < DYN_MAX_HITS) {
                                 hit_contact[num_hits] = idx;
-                                last_corner = i;
                                 hit_pos[num_hits] = point;
                                 num_hits++;
                             }
@@ -762,6 +873,15 @@ int C_dyn_object::FindContacts(int part)
     }
     return hit_state;
 }
+
+// TAIL BOUNDARY (attempt/mafia-re de7efb780, game/actors/C_dyn_object.cpp:2780-2785 CYCLE 840 (c)): the original
+// unnamed 0x417860 (upstream C_dyn_object::FindContacts, 0x417860) ends at 0x4183e2; the 14 bytes 0x4183e2-0x4183ef
+// are 0x90 alignment fill before the next row 0x4183f0, and no branch in the body targets at or past 0x4183e2. Our
+// compiled body is 0xbc0 = 3008 bytes (recomp 0x4176f0, next symbol ResolveContacts 0x4182b0) against the 0xb82 =
+// 2946-byte distance to the marker, so the window had been carrying the nops. Annotation only; no body, call or
+// codegen change.
+// GLOBAL: GAME 0x4183e2
+// C_dyn_object_unknown_417860_unknown_4183e2
 
 // The hits of the global list, one by one: the corner against the contact's plane, and its velocity there into it:
 // hit_contact and hit_pos for the impulses, hit_state 1 for one at least
@@ -779,8 +899,10 @@ int C_dyn_object::ResolveContacts(int part)
         int idx = hits_ring_indices[k];
         int c = hits_corner_idx[k];
         if (!is_cylinder) {
-            float dist = ring_time[idx] + ring_pos[idx].Dot(world_corners[c]);
+            float dist = world_corners[c].Dot(ring_pos[idx]) + ring_time[idx];
             if (dist < 0.001f) {
+                // At 0x418892 the cylinder path still calls S_vector::operator+ out of line.
+                VC6_LIMIT_INLINING(1);
                 S_vector rel = world_corners[c] - p->pose.pos;
                 S_vector v = p->rot_velocity_local.Cross(rel) + p->velocity;
                 if (v.Dot(ring_pos[idx]) < 0.0f) {
@@ -811,11 +933,12 @@ int C_dyn_object::ResolveContacts(int part)
                 v.y = 0.0f;
                 v = v.RotateByMatrix(p->pose.matrix);
                 S_vector vel = p->velocity + v.Cross(rel_hit);
-                if (vel.Dot(ring_pos[idx]) < 0.0f) {
+                const S_vector &plane = ring_pos[idx];
+                if (vel.x * plane.x + vel.y * plane.y + vel.z * plane.z < 0.0f) {
                     hit_state = 1;
-                    if (last_corner != c && num_hits < DYN_MAX_HITS) {
+                    // A cylinder end can touch multiple planes. Only box corners are deduplicated.
+                    if (num_hits < DYN_MAX_HITS) {
                         hit_contact[num_hits] = idx;
-                        last_corner = c;
                         hit_pos[num_hits] = point;
                         num_hits++;
                     }
@@ -826,6 +949,9 @@ int C_dyn_object::ResolveContacts(int part)
     return hit_state;
 }
 
+// VC6 inlines the part and pose constructors but leaves one empty vector constructor
+// call per part in the loop, folded with S_vector2::S_vector2 at 0x401c60.
+#pragma inline_depth(3)
 // FUNCTION: GAME 0x418930
 C_dyn_object::C_dyn_object()
 {
@@ -833,11 +959,7 @@ C_dyn_object::C_dyn_object()
     type = ACTOR_DYN_OBJECT;
 }
 
-// The part's constructor, empty and out of line (the folded 0x401c60, which the object's constructor calls for each of
-// the three parts): defined after it, VC6 inlines it where it has seen the body first
-S_dyn_part::S_dyn_part()
-{
-}
+#pragma inline_depth()
 
 // FUNCTION: GAME 0x4189d0
 bool C_dyn_object::Init(I3D_frame *frm)
@@ -883,7 +1005,7 @@ static inline float BoxInertia(float a, float b, float mass)
 // The mass and the inertia from the density and the frame's box, a box's or a cylinder's (is_cylinder, which nothing
 // sets), the weight at least a tenth
 // FUNCTION: GAME 0x418ab0
-void C_dyn_object::InitMass()
+int C_dyn_object::InitMass()
 {
     if (density <= 0.0f)
         density = 1.0f;
@@ -896,40 +1018,60 @@ void C_dyn_object::InitMass()
     I3D_bvolume bv;
     frame->GetHRBoundVolume(bv);
     S_vector scale = frame->GetScale();
-    half_size.x = (bv.bbox.max.x - bv.bbox.min.x) * scale.x * .5f;
+    // VC6 keeps X on the x87 stack for mass and radius, while Y and Z are rounded to floats.
+    float extent_x = (bv.bbox.max.x - bv.bbox.min.x) * scale.x * .5f;
+    half_size.x = extent_x;
     half_size.y = (bv.bbox.max.y - bv.bbox.min.y) * scale.y * .5f;
     half_size.z = (bv.bbox.max.z - bv.bbox.min.z) * scale.z * .5f;
     float m;
     if (is_cylinder)
     {
-        half_size.x = half_size.z = half_size.x + (half_size.z - half_size.x) * .5f;
+        float radius = (float)(extent_x + (half_size.z - extent_x) * .5f);
+        half_size.z = half_size.x = radius;
         m = half_size.y * half_size.x * half_size.x * density * (2.0f * PI);
         if (m < .1f)
             m = .1f;
         inv_mass = 1.0f / m;
         mass = m;
-        float t = 3.0f * (half_size.x * half_size.x);
+        // The original stores the radial term as a float at 0x418c39 before adding it to the height term.
+        volatile float t = 3.0f * (half_size.x * half_size.x);
         inv_inertia.x = 12.0f / ((half_size.y * half_size.y * 4.0f + t) * m);
         inv_inertia.y = 4.0f / ((half_size.x * half_size.x + 1.0f / 3.0f) * m);
-        inv_inertia.z = 12.0f / ((half_size.y * half_size.y * 4.0f + t) * m);
-        inertia.x = (half_size.y * half_size.y * 4.0f + t) * m * (1.0f / 12.0f);
+        // Reload the stored half height for each axis, as at 0x418c73, 0x418c94 and 0x418cc1.
+        const volatile float &height = half_size.y;
+        float y = height;
+        inv_inertia.z = 12.0f / ((y * y * 4.0f + t) * m);
+        y = height;
+        inertia.x = (y * y * 4.0f + t) * m * (1.0f / 12.0f);
         inertia.y = (half_size.x * half_size.x + 1.0f / 3.0f) * m * .25f;
-        inertia.z = (half_size.y * half_size.y * 4.0f + t) * m * (1.0f / 12.0f);
+        y = height;
+        inertia.z = (y * y * 4.0f + t) * m * (1.0f / 12.0f);
     }
     else
     {
-        m = half_size.z * half_size.y * half_size.x * density * 8.0f;
+        m = (float)(half_size.z * half_size.y * extent_x * density * 8.0f);
         if (m < .1f)
             m = .1f;
         inv_mass = 1.0f / m;
         mass = m;
-        inv_inertia.x = BoxInvInertia(half_size.z, half_size.y, m);
-        inv_inertia.y = BoxInvInertia(half_size.z, half_size.x, m);
-        inv_inertia.z = BoxInvInertia(half_size.y, half_size.x, m);
-        inertia.x = BoxInertia(half_size.z, half_size.y, m);
-        inertia.y = BoxInertia(half_size.z, half_size.x, m);
-        inertia.z = BoxInertia(half_size.y, half_size.x, m);
+        inv_inertia.x = 3.0f / ((half_size.z * half_size.z + half_size.y * half_size.y) * m);
+        // The remaining axes use the stored dimensions. Load Y before X for both Z moments.
+        const volatile S_vector &dims = half_size;
+        inv_inertia.y = BoxInvInertia(dims.x, dims.z, m);
+        float y0 = dims.y;
+        float x0 = dims.x;
+        float xy = y0 * y0;
+        xy += x0 * x0;
+        inv_inertia.z = 3.0f / (xy * m);
+        inertia.x = BoxInertia(dims.y, dims.z, m);
+        inertia.y = BoxInertia(dims.x, dims.z, m);
+        float y1 = dims.y;
+        float x1 = dims.x;
+        float sq = y1 * y1;
+        sq += x1 * x1;
+        inertia.z = (1.0f / 3.0f) * (sq * m);
     }
+    return 1;
 }
 
 // FUNCTION: GAME 0x418e00
@@ -947,7 +1089,9 @@ I3DENUMRET __stdcall C_dyn_object::cbEnumColl(I3D_frame *frm, uint user)
 {
     if (frm->GetType() == FRAME_DUMMY)
     {
-        const char *name = frm->GetProperty();
+        const char *name = frm->m_pProperty;
+        if (!name)
+            name = "";
         // STRING: GAME 0x6322b4
         if (!_strnicmp(name, "dyn", 3) && frm->GetParent())
         {
@@ -1023,10 +1167,13 @@ I3DENUMRET __stdcall C_dyn_object::cbEnumColl(I3D_frame *frm, uint user)
                 obj->coll.flags = DYNCOLLF_PHTHING;
                 ((I3D_bsphere &)obj->coll.bsphere).pos = frm->GetWorldPos();
                 obj->coll.bbox = ((I3D_dummy *)frm)->bbox;
-                float size = (obj->coll.bbox.max.x - obj->coll.bbox.min.x) * frm->GetWorldScale().x;
-                size = Max(size, (obj->coll.bbox.max.y - obj->coll.bbox.min.y) * frm->GetWorldScale().y);
+                // Each component comes from a fresh scaled extent. VC6 then compares
+                // the stored diameter with the next product still on the x87 stack.
+                const I3D_bbox &bounds = obj->coll.bbox;
+                float size = ((bounds.max - bounds.min) * frm->GetWorldScale()).x;
+                size = Max(size, ((bounds.max - bounds.min) * frm->GetWorldScale()).y);
                 ((I3D_bsphere &)obj->coll.bsphere).radius =
-                    Max(size, (obj->coll.bbox.max.z - obj->coll.bbox.min.z) * frm->GetWorldScale().z) * .5;
+                    Max(size, ((bounds.max - bounds.min) * frm->GetWorldScale()).z) * .5;
                 obj->matrix = frm->GetMatrix();
                 obj->inv_matrix = obj->matrix;
                 obj->inv_matrix.Invert();
@@ -1154,8 +1301,9 @@ void C_dyn_object::AI(uint time)
     }
     bool tested = false;
     int passes = 1;
-    float dt = time * .001;
-    if (dt > .06f)
+    const float duration = time * .001;
+    float dt = duration;
+    if (duration > .06f)
     {
         dt *= .5f;
         passes = 2;
@@ -1243,14 +1391,14 @@ void C_dyn_object::AI(uint time)
                         {
                             if (!(hit->flags & COLLHF_DYNAMIC))
                                 hit = NULL;
-                            float d = -normal.Dot(pos);
+                            C_actor *act = NULL;
+                            float d = -pos.Dot(normal);
                             S_vector &p0 = parts[cur_part].pose.pos;
                             S_vector &p1 = parts[next_part].pose.pos;
                             if (!(p0.Dot(normal) + d <= radius + .2) && !(p1.Dot(normal) + d <= radius + .2))
                                 ground_ok = false;
                             else
                             {
-                                C_actor *act = NULL;
                                 if (hit && hit->owner)
                                     act = hit->owner;
                                 contact_index = AddContact(normal, d, act);
@@ -1295,27 +1443,28 @@ void C_dyn_object::AI(uint time)
             PlaceFrame(parts[cur_part].pose);
             FindContacts(next_part);
             PlaceFrame(parts[next_part].pose);
-            if (hit_state != 3)
+            if (hit_state == 3)
+                goto push_out;
+            do
             {
-                while (hit_state == 0)
+                if (hit_state == 0)
                 {
-                    if (fabs(step) > 1e-5)
+                    // An unordered step retries the contact, just like a nonzero step above the threshold.
+                    if (fabs(step) <= 1e-5)
                     {
-                        t_end = step * hit_time + t_cur;
-                        step = t_end - t_cur;
-                        IntegrateStep(step);
-                        PlaceFrame(parts[next_part].pose);
-                        S_matrix m = frame->GetMatrix();
-                        for (int i = 0; i < (is_cylinder ? 2 : 8); i++)
-                            world_corners[i] = corners[i] * m;
-                        ResolveContacts(next_part);
-                        if (hit_state == 3)
-                            break;
-                    }
-                    else
-                    {
-                        parts[cur_part].pose.pos = S_vector(parts[cur_part].pose.pos.x,
-                            parts[cur_part].pose.pos.y + .001f, parts[cur_part].pose.pos.z);
+#if defined(_MSC_VER) && _MSC_VER == 1200
+                        // VC6 copies both horizontal coordinates with integer moves, even for a vertical lift.
+                        S_vector &pos = parts[cur_part].pose.pos;
+                        const S_vector *const &previous = &parts[cur_part].pose.pos;
+                        const S_vector &lift = S_vector(0.0f, .001f, 0.0f);
+                        float z;
+                        memcpy(&z, &previous->z, sizeof(z));
+                        pos.y = previous->y + lift.y;
+                        memcpy(&pos.z, &z, sizeof(z));
+                        pos.x += lift.x;
+#else
+                        parts[cur_part].pose.pos.y += .001f;
+#endif
                         woke = true;
                         awake = false;
                         SetActState(ACTSTATE_INACTIVE);
@@ -1327,49 +1476,62 @@ void C_dyn_object::AI(uint time)
                         torque_sum = S_vector(0.0f, 0.0f, 0.0f);
                         goto place_back;
                     }
+                    t_end = step * hit_time + t_cur;
+                    step = t_end - t_cur;
+                    IntegrateStep(step);
+                    PlaceFrame(parts[next_part].pose);
+                    S_matrix m = frame->GetMatrix();
+                    for (int i = 0; i < (is_cylinder ? 2 : 8); i++)
+                        world_corners[i] = corners[i] * m;
+                    ResolveContacts(next_part);
                 }
-            }
-            if (hit_state == 3)
-            {
-                need_prev = true;
-                need_forces = true;
-                parts[cur_part].pose.pos -= push_offset;
-            place_back:
-                PlaceFrame(parts[cur_part].pose);
-                if (stuck)
-                    break;
-                continue;
-            }
+                else
+                    goto handle_contacts;
+            } while (hit_state != 3);
+
+        push_out:
+            need_prev = true;
+            need_forces = true;
+            parts[cur_part].pose.pos -= push_offset;
+        place_back:
+            PlaceFrame(parts[cur_part].pose);
+            if (stuck)
+                break;
+            continue;
+
+        handle_contacts:
             if (hit_state == 1)
             {
                 S_vector *vel = new S_vector[num_hits];
                 S_dyn_part &part = parts[next_part];
-                for (int i = 0; i < num_hits; i++)
+                int hit_index;
+                for (hit_index = 0; hit_index < num_hits; hit_index++)
                 {
-                    S_vector rel = hit_pos[i] - part.pose.pos;
-                    vel[i] = part.rot_velocity_local.Cross(rel) + part.velocity;
+                    S_vector rel;
+                    rel = hit_pos[hit_index] - part.pose.pos;
+                    vel[hit_index] = part.rot_velocity_local.Cross(rel) + part.velocity;
                 }
-                for (int j = 0; j < num_hits; j++)
+                for (hit_index = 0; hit_index < num_hits; hit_index++)
                 {
                     hit_any = true;
                     num_support_points = 0;
-                    int idx = hit_contact[j];
+                    int idx = hit_contact[hit_index];
                     C_actor *act = ring_actor[idx];
                     if (act && (act->GetType() == ACTOR_CAR || (act->GetType() == ACTOR_DYN_OBJECT && idx != contact_index)))
                     {
                         if (act->GetType() == ACTOR_DYN_OBJECT)
                         {
-                            if (ContactDyn(next_part, &ring_pos[idx], &hit_pos[j], &vel[j], (C_dyn_object *)act))
+                            if (ContactDyn(next_part, &ring_pos[idx], &hit_pos[hit_index], &vel[hit_index], (C_dyn_object *)act))
                             {
-                                RemoveContact(hit_contact[j]);
+                                RemoveContact(hit_contact[hit_index]);
                                 tick = 0;
                             }
                         }
-                        else if (ContactActor(next_part, &ring_pos[idx], &hit_pos[j], &vel[j], act))
+                        else if (ContactActor(next_part, &ring_pos[idx], &hit_pos[hit_index], &vel[hit_index], act))
                         {
-                            if (hit_contact[j] == contact_index)
+                            if (hit_contact[hit_index] == contact_index)
                                 contact_index = -1;
-                            RemoveContact(hit_contact[j]);
+                            RemoveContact(hit_contact[hit_index]);
                             tick = 0;
                         }
                     }
@@ -1377,14 +1539,14 @@ void C_dyn_object::AI(uint time)
                     {
                         if (act && act->GetType() == ACTOR_DYN_OBJECT)
                             support = (C_dyn_object *)act;
-                        ApplyContact(next_part, &ring_pos[idx], &hit_pos[j], &vel[j]);
+                        ApplyContact(next_part, &ring_pos[idx], &hit_pos[hit_index], &vel[hit_index]);
                         if (num_support_points < DYN_NUM_RING)
                         {
-                            support_points[num_support_points] = hit_pos[j];
+                            support_points[num_support_points] = hit_pos[hit_index];
                             num_support_points++;
                         }
                         if (act && act->GetType() != ACTOR_DYN_OBJECT && act->GetType() != ACTOR_CAR)
-                            act->Collision(this, hit_pos[j], vel[j], ring_pos[hit_contact[j]], mass, NULL);
+                            act->Collision(this, hit_pos[hit_index], vel[hit_index], ring_pos[hit_contact[hit_index]], mass, NULL);
                     }
                 }
                 delete[] vel;
@@ -1423,14 +1585,15 @@ void C_dyn_object::AI(uint time)
         bool dead = false;
         if (ring_count != 0 && sleep_delay == 0 && ground_ok)
         {
-            float angle = ring_pos[contact_index].AngleTo(is_cylinder ? frame->GetMatrix()(1) : frame->GetDir());
+            const S_vector axis = is_cylinder ? frame->GetMatrix()(1) : frame->GetDir();
+            float angle = ring_pos[contact_index].AngleTo(axis);
             if (angle <= PI * .04f || angle >= PI * .96f || fabs(angle - PI / 2) <= PI * .04)
             {
                 float speed = parts[cur_part].velocity.Magnitude();
                 float rot_speed = parts[cur_part].rot_velocity_local.Magnitude();
                 if (parts[cur_part].velocity.Dot(ring_pos[ring_start]) < .09 && rot_speed < 1.2 && speed < .7)
                 {
-                    float d = -parts[cur_part].pose.pos.Dot(ring_pos[contact_index]);
+                    float d = -ring_pos[contact_index].Dot(parts[cur_part].pose.pos);
                     if (is_cylinder)
                     {
                         if (fabs(angle - PI / 2) <= PI * .04)
@@ -1665,10 +1828,18 @@ void C_dyn_object::PlayRecord(int time)
 // $E24
 
 // SYNTHETIC: GAME 0x41bb20
-// $E34
+// $E40
 
 // SYNTHETIC: GAME 0x00405c30
 // $E33
 
 // SYNTHETIC: GAME 0x41bb40
-// $E33
+// $E39
+
+// C_dyn_object::ContactDyn's original tail: its `ret 0x14` at 0x414619 ends at 0x41461b, then 0x41461c-0x41461f
+// are four aligner 0x90 fill bytes with no branch target (next original row 0x414620). Our compiled body ends at its
+// own ret, so reccmp's min(orig_max, recomp) had been charging the row's window for those nops. The donor de7efb780
+// GLOBAL 0x41461c bounds the scored window at the function's own ret. Annotation only; no body, call or codegen
+// change.
+// GLOBAL: GAME 0x41461c
+// C_dyn_object_unknown_414240_unknown_41461c

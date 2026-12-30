@@ -68,10 +68,14 @@ struct S_vector {
     // PS2 has it out of line (__ct__8S_vectorFv)
     S_vector() {}
 
+#if defined(GAME_S_VECTOR_CTOR_OUTOFLINE)
+    S_vector(float x, float y, float z);
+#else
     // The out-of-line copies of this constructor and Dot the linker kept are in camera code
     // FUNCTION: LS3DF 0x1000dd60
     // FUNCTION: LS3DF11 0x1000d900
     S_vector(float x, float y, float z) : x(x), y(y), z(z) {}
+#endif
 
     // The game's (C_dyn_object's): Insanity3D's, component by component, its out-of-line copy after
     // C_dyn_object::BoxesOverlap
@@ -97,6 +101,15 @@ struct S_vector {
     {
         return S_vector(x * f, y * f, z * f);
     }
+
+#ifdef GAME_AIRPLANE_TURN
+    // NextNode loads the pitch scalar first for X at 0x40ace7.
+    S_vector ScaleForPitch(const float &f) const
+    {
+        float scale_x = f;
+        return S_vector(x * scale_x, y * f, z * f);
+    }
+#endif
 
     // Insanity3D's, component by component (the game's out-of-line copy follows C_PhThing::CollisionCount)
     // FUNCTION: GAME 0x45ed00
@@ -170,6 +183,18 @@ struct S_vector {
         return *this;
     }
 
+#if defined(GAME_RAILWAY_PASSENGER) || defined(GAME_S_VECTOR_NORMALIZE_WHEEL)
+    // VC6 loads the old Z first at 0x485ff9 (passenger) and 0x4e6fc3 (resting wheel).
+    S_vector &AddWithSavedZ(const S_vector &v)
+    {
+        x += v.x;
+        y += v.y;
+        float prev_z = z;
+        z = prev_z + v.z;
+        return *this;
+    }
+#endif
+
     // The out-of-line copy the linker kept is in camera code
     // FUNCTION: LS3DF 0x1000dd80
     // FUNCTION: LS3DF11 0x1000d920
@@ -195,6 +220,21 @@ struct S_vector {
         return S_vector(x * v.x, y * v.y, z * v.z);
     }
 
+#ifdef GAME_DYN_OBJECT_BOX
+    // ContactDyn adds the X and Y products before Z at 0x41438e.
+    float ContactDot(const S_vector &v) const
+    {
+        const float &vz = v.z;
+        return x * v.x + y * v.y + z * vz;
+    }
+
+    // LineVsBox's fifth plane at 0x416b2b uses the Z and Y products first.
+    float PlaneDot(const S_vector &v) const
+    {
+        return x * v.x + (z * v.z + y * v.y);
+    }
+#endif
+
     // PS2 has it out of line (Dot__8S_vectorCFRC8S_vector). After the binary operator-, as in H&D's header: the
     // camera file's out-of-line copies come in that order
     // FUNCTION: LS3DF 0x1000ddb0
@@ -203,6 +243,15 @@ struct S_vector {
     {
         return x * v.x + y * v.y + z * v.z;
     }
+
+#ifdef GAME_S_VECTOR_DOT_ODOMETER
+    // Saving X first makes VC6 load velocity X before wheel X at 0x4e0c09.
+    float DotOdometer(const S_vector &v) const
+    {
+        float dx = x;
+        return dx * v.x + y * v.y + z * v.z;
+    }
+#endif
 
     // The out-of-line copy the linker kept is in collision code
     // FUNCTION: LS3DF 0x10012500
@@ -225,6 +274,61 @@ struct S_vector {
             return 1.0f;
         return (float)sqrt(sq);
     }
+
+#ifdef GAME_S_VECTOR_AI_DISTANCE
+    // FindEndCheckpoint adds the Z, X and Y squares in this order at 0x4fb98e.
+    float Magnitude2ZXY() const
+    {
+        float sq = z * z;
+        sq += x * x;
+        sq += y * y;
+        return sq;
+    }
+
+    // Reverse steering (0x43c674) and the police speed test (0x53acba) both add X last.
+    float MagnitudeGroupedYZX() const
+    {
+        float sq = (y * y + z * z) + x * x;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_LENGTH_XZY
+    // The truck bounds test at 0x42eb6b adds X and Z first.
+    float Magnitude2XZY() const
+    {
+        float sq = x * x + z * z;
+        sq += y * y;
+        return sq;
+    }
+
+    // The same order for the selected radius and the two segments of AI_fly (0x40b1d8, 0x40b2aa).
+    __forceinline float MagnitudeXZY() const
+    {
+        float sq = x * x + z * z;
+        sq += y * y;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_FACE_LENGTH
+    // The first four box faces add X, Z and Y separately before testing the closest hit.
+    float FaceDistanceSq() const
+    {
+        float sq = x * x;
+        sq += z * z;
+        sq += y * y;
+        return sq;
+    }
+#endif
 
     // PS2 Normalize__8S_vectorFv. A null vector becomes the unit vector along its first non-zero axis. The sum is
     // written out, as in Magnitude.
@@ -254,6 +358,588 @@ struct S_vector {
         y *= sq;
         z *= sq;
     }
+
+#ifdef GAME_S_VECTOR_NORMALIZE_WHEEL
+    // At 0x4e8621 the steering axis is squared component by component in X, Y, Z order.
+    __forceinline void NormalizeWheelAxis()
+    {
+        float sq = x * x;
+        sq += y * y;
+        sq += z * z;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        // VC6 shares this store with both signs of the small-Z case at 0x4e874f.
+        const float factor_z = sq;
+        z *= factor_z;
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_NORMALIZE_XY_FIRST
+    // CollisionCount accumulates the squares of X and Y before Z.
+    __forceinline void NormalizeXYFirst()
+    {
+        float xy = x * x + y * y;
+        float sq = xy + z * z;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        z *= sq;
+    }
+#endif
+
+#ifdef GAME_RAILWAY_PASSENGER
+    // VC6 duplicates the reciprocal for X at 0x490c72 and retains it for Y and Z.
+    __forceinline void NormalizeTrainHit()
+    {
+        float sq = x * x + y * y + z * z;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        const float factor = sq;
+        x *= factor;
+        y *= sq;
+        z *= sq;
+    }
+
+    // Store Z on each normalization path in trafficAI (0x484b51, 0x484c76).
+    __forceinline void NormalizePassenger()
+    {
+        float sq = x * x + y * y + z * z;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        // The reference keeps the final multiply on the x87 stack. A named scale preserves VC6's
+        // initializer numbers in C_railway.cpp.
+        const double scale = sq;
+        const double &factor_z = scale;
+        z *= factor_z;
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_LOADED_UP
+    // LoadVehicleState starts the overturned model's squared length with Z and X
+    // at 0x4cfcc1. Saving Z keeps VC6's three component loads in Z, Y, X order.
+    __forceinline void NormalizeLoadedUp()
+    {
+        float vz = z;
+        float sq = vz * vz + x * x + y * y;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        z *= sq;
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_NORMALIZE_TANGENT
+    float Magnitude2YZX() const
+    {
+        float sq = (y * y + z * z) + x * x;
+        return sq;
+    }
+
+    // BodyCollision adds the Y and Z squares before X in both tangent normalizations.
+    // Reusing sq makes VC6 reload the rounded reciprocal for Y and Z at 0x4ea5e5.
+    __forceinline void NormalizeTangent()
+    {
+        float sq = (y * y + z * z) + x * x;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        z *= sq;
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_NORMALIZE_STRIP
+    // UpdateStrips squares X, then Z, then Y on the right. Binding the first product by reference
+    // lets VC6 keep it on the FPU while it copies the direction back to the first endpoint.
+    __forceinline void NormalizeStripXZY()
+    {
+        const double &xx = x * x;
+        float sq = xx + z * z;
+        sq += y * y;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        z *= sq;
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_NORMALIZE_CORNER
+    // Slaif (0x4d36dc) and Move (0x4e4777) accumulate Z, Y, X. Keep the reciprocal in sq.
+    __forceinline void NormalizeStepwiseZYX()
+    {
+        float sq = z * z;
+        sq += y * y;
+        sq += x * x;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        z *= sq;
+    }
+
+    // Slaif sums Y, Z, X separately and keeps the reciprocal through all three products (0x4d39c3).
+    __forceinline void NormalizeCorner()
+    {
+        float sq = y * y;
+        sq += z * z;
+        sq += x * x;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        double factor = 1.0f / (float)sqrt(sq);
+        x *= factor;
+        y *= factor;
+        z *= factor;
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_ROW_LENGTH
+    // S_RailSeats::Init at 0x482e84 accumulates Z and X before adding Y.
+    // Using the same expression for both lets VC6 reuse the squared length.
+    float MagnitudeZXY() const
+    {
+        float sq = z * z + x * x;
+        sq += y * y;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
+
+    __forceinline void NormalizeZXY()
+    {
+        float sq = z * z + x * x;
+        sq += y * y;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        z *= sq;
+    }
+
+#ifdef GAME_S_VECTOR_CAMERA_HEADING
+    // G_Camera::Tick rounds the reciprocal before scaling X (0x5eec7f).
+    // Saving X and scaling Y first makes VC6 reload that factor for all three products.
+    __forceinline void NormalizeSavedZXY()
+    {
+        float sq = z * z + x * x;
+        sq += y * y;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        float vx = x;
+        const float reciprocal = 1.0f / (float)sqrt(sq);
+        const float &factor = reciprocal;
+        y *= factor;
+        x = vx * factor;
+        z *= factor;
+    }
+#endif
+#endif
+
+#ifdef GAME_WAGON_WHEEL_ROTATION
+    float DotZXY(const S_vector &v) const
+    {
+        float sq = z * v.z;
+        sq += x * v.x;
+        sq += y * v.y;
+        return sq;
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_COLLISION_ZYX
+    // IsPossibleColl starts with the Z component at 0x44c711.
+    float Magnitude2ZYX() const
+    {
+        float sq = z * z;
+        sq += y * y;
+        sq += x * x;
+        return sq;
+    }
+
+    __forceinline void NormalizeZYX()
+    {
+        float sq = z * z;
+        sq += y * y;
+        sq += x * x;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        // VC6 keeps the reciprocal on the x87 stack while scaling X, then Y and Z.
+        double factor = 1.0f / (float)sqrt(sq);
+        x = factor * x;
+        y = factor * y;
+        z = factor * z;
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
+    // At the last node GetPathNode loads Z, Y, X and accumulates the squared length in X, Y, Z order
+    // (0x4f9665). Keep the component reads separate so VC6 preserves both orders on the x87 stack.
+    __forceinline void NormalizeSavedXYZ()
+    {
+        float dz = z;
+        float dy = y;
+        float dx = x;
+        float sq = dx * dx;
+        sq += dy * dy;
+        sq += dz * dz;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        z *= sq;
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_HEAD_PLANE
+    // TestPanak2 adds the X and Z products before Y (0x5d610d). The second
+    // local for point.x makes VC6 load that product first on the x87 stack.
+    float DotHeadPlane(const S_vector &point) const
+    {
+        float nz = z;
+        float point_x = point.x;
+        float px = point_x;
+        return px * x + nz * point.z + y * point.y;
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_NORMALIZE_SAVED_X
+    // Save X before computing the reciprocal. VC6 keeps X on the x87 stack in
+    // FillDriverCurve (0x559563) and reloads the rounded factor for the first
+    // multiply in the final branch of PathCorrection (0x44087a).
+    __forceinline void NormalizeWithSavedX()
+    {
+        float sq = x * x + y * y + z * z;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        double vx = x;
+        float f = 1.0f / (float)sqrt(sq);
+        x = vx * f;
+        y *= f;
+        z *= f;
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
+    // Hit and isInConnection keep the reciprocal in a separate local. VC6 then
+    // uses the original x87 evaluation order without changing GetOptimalPath.
+    __forceinline void NormalizeWithFactor()
+    {
+        float sq = x * x + y * y + z * z;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        float f = 1.0f / (float)sqrt(sq);
+        x *= f;
+        y *= f;
+        z *= f;
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_MAGNITUDE_STEPWISE
+    // The same body with the sum forced in three statements, in the order S_rail_human::MoveTo's expansion of
+    // Magnitude has (original 0x4835be-0x4835e0): y2 (0x2c), then x2 (0x28), then z2 (0x30). The single expression
+    // above lets VC6 emit (y2 + z2) + x2 there, and enumerating x first swaps the first two squares. Addition is
+    // commutative, so only the instruction order changes. Declared only for the translation unit that defines the
+    // switch (C_railway.cpp): a member every translation unit sees would re-time their inlining.
+    __forceinline float MagnitudeStepwise() const
+    {
+        float sq = y * y;
+        sq += x * x;
+        sq += z * z;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
+
+    // GameInit inlines this sum when choosing a traffic generator (0x48c067).
+    // Forcing the other Z, Y, X lengths inline would change FillCurve and PreduceMovement.
+    __forceinline float MagnitudeStepwiseZYX() const
+    {
+        float sq = z * z;
+        sq += y * y;
+        sq += x * x;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
+
+    // GetSafeSpeed loads the first segment in X, Y, Z order at 0x49155b.
+    __forceinline float MagnitudeXYZ() const
+    {
+        float sq = x * x;
+        sq += y * y;
+        sq += z * z;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
+
+    // FillCurve and PreduceMovement square the components in Z, Y, X order (0x48e53a and 0x48f02d).
+    float MagnitudeZYX() const
+    {
+        float sq = z * z;
+        sq += y * y;
+        sq += x * x;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
+
+    // PredvidaciKolize starts the length of the first segment with Y at 0x441c04.
+    float MagnitudeYZX() const
+    {
+        float sq = y * y;
+        sq += z * z;
+        sq += x * x;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
+
+    // PredvidaciKolize compares the hit distance after adding the squares in X, Z, Y order (0x441827).
+    __forceinline float MagnitudeStepwiseXZY() const
+    {
+        float sq = x * x;
+        sq += z * z;
+        sq += y * y;
+        if (IsMrgZeroLess(sq))
+            return 0.0f;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return 1.0f;
+        return (float)sqrt(sq);
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_NORMALIZE_STEPWISE
+    // The same body with the sum forced left to right as three statements, in the order S_rail_human::MoveTo's
+    // inlined I3D_frame::GetDir has (original 0x4836c4-0x4836ec): x2 (0x14), then y2 (0x18), then z2 (0x1c). The
+    // single expression above lets VC6 emit (y2 + z2) + x2 there. Declared only for the translation unit that
+    // defines the switch (C_railway.cpp): a member every translation unit sees would re-time their inlining.
+    __forceinline void NormalizeStepwise()
+    {
+        float sq = x * x;
+        sq += y * y;
+        sq += z * z;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        float f = 1.0f / (float)sqrt(sq);
+        x *= f;
+        y *= f;
+        z *= f;
+    }
+#endif
+
+#ifdef GAME_S_VECTOR_NORMALIZE_YZX
+    // The same body with the sum written as (y2 + z2) + x2: g_collision::_TestDBox's first site (original
+    // 0x5c49b2) squares z, then y, then x, while the single expression above lets VC6 emit (x2 + y2) + z2. The
+    // single expression y*y + z*z, not three `sq +=` statements, is what makes VC6 load the operands in that
+    // order. Declared only for the translation unit that defines the switch (g_c_glob.cpp): a member every
+    // translation unit sees would re-time their inlining. attempt/mafia-re cycle 1528 measured the same device at
+    // 97.27 -> 98.21 object and 97.08 -> 98.02 linked for this function.
+    __forceinline void NormalizeStepwiseYZX()
+    {
+#ifdef GAME_S_VECTOR_TRAFFIC_HEADING
+        // Traffic AI sums Y, Z, X for the squared lengths ending at 0x4afd05, 0x4b0045 and 0x4b0c60.
+        float sq = y * y;
+        sq += z * z;
+#else
+        float sq = y * y + z * z;
+#endif
+        sq += x * x;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        float f = 1.0f / (float)sqrt(sq);
+        x *= f;
+        y *= f;
+#ifdef GAME_S_VECTOR_TRAFFIC_HEADING
+        // Keep the reciprocal on the x87 stack for the final camera-axis multiply (0x4afdfc).
+        const double scale = f;
+        const double &scale_z = scale;
+        z *= scale_z;
+#else
+        z *= f;
+#endif
+    }
+#endif
 
     // Sets the vector to v normalized (3.76's name). The out-of-line copy the linker kept is in collision code.
     // The sum is written out, as in Magnitude: through Dot, the math's callers leave that call out of line. The
@@ -296,6 +982,15 @@ struct S_vector {
     {
         return S_vector(y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - y * v.x);
     }
+
+#ifdef GAME_S_VECTOR_CROSS_SAVED_Y
+    // MoveCount at 0x45e109 loads the up vector's Y before the forward vector's X for the last product.
+    S_vector CrossSavedY(const S_vector &v) const
+    {
+        float dy = y;
+        return S_vector(y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - dy * v.x);
+    }
+#endif
 
     // Insanity3D's
     float Sum() const
@@ -440,6 +1135,13 @@ struct S_quat {
         return S_quat(s * q.s - v.Dot(q.v), q.v * s + v * q.s + v.Cross(q.v));
     }
 
+#ifdef GAME_AIRPLANE_TURN
+    S_quat ApplyPitch(const S_quat &q) const
+    {
+        return S_quat(s * q.s - v.Dot(q.v), q.v * s + v.ScaleForPitch(q.s) + v.Cross(q.v));
+    }
+#endif
+
     I3D_MATH_API S_matrix __stdcall RotationMatrix() const;
     I3D_MATH_API S_vector __stdcall GetDir() const;
     I3D_MATH_API void __stdcall Make(const S_vector &axis, float angle);
@@ -454,6 +1156,9 @@ struct S_quat {
     S_quat operator+(const S_quat &q) const;
     S_quat operator-(const S_quat &q) const;
     S_quat &operator*=(const S_quat &q);
+#ifdef GAME_WAGON_WHEEL_ROTATION
+    S_quat &MultiplyZXY(const S_quat &q);
+#endif
     S_quat operator*(float f) const;
     // q by value
     float Dot(S_quat q) const;
@@ -738,6 +1443,16 @@ inline S_quat &S_quat::operator*=(const S_quat &q)
     return *this;
 }
 
+#ifdef GAME_WAGON_WHEEL_ROTATION
+inline S_quat &S_quat::MultiplyZXY(const S_quat &q)
+{
+    float s1 = s;
+    s = s * q.s - v.DotZXY(q.v);
+    v = q.v * s1 + v * q.s + v.Cross(q.v);
+    return *this;
+}
+#endif
+
 // FUNCTION: GAME 0x47a640
 inline S_quat S_quat::operator*(float f) const
 {
@@ -804,7 +1519,12 @@ inline void S_plane::ComputePlane(const S_vector &v0, const S_vector &v1, const 
 // the plane's Dot then takes for the point's x (CullThruPortal's first plane). (The name is a guess: nothing names it.)
 __forceinline void S_plane::NormalizeNormal()
 {
+#ifdef GAME_PLANE_NORMAL_XZY
+    // C_seagull::GameInit computes the wall normal's horizontal length first (0x59ea93).
+    float sq = (normal.x * normal.x + normal.z * normal.z) + normal.y * normal.y;
+#else
     float sq = normal.x * normal.x + normal.y * normal.y + normal.z * normal.z;
+#endif
     if (fabs(sq - 1.0f) < MRG_ZERO)
         return;
     if (sq < MRG_ZERO) {
@@ -846,7 +1566,7 @@ S_vector *BBoxVertices(const I3D_bbox &bbox);
 // name in address order, so this one holds with every earlier file's annotated (I3d_scene.h).
 // GLOBAL: LS3DF 0x101c5290
 // GLOBAL: LS3DF11 0x101c2390
-// $S12
+// S12
 // SYNTHETIC: LS3DF 0x1006bc90
 // SYNTHETIC: LS3DF11 0x10068d20
 // $E13

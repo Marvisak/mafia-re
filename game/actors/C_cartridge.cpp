@@ -153,7 +153,7 @@ bool C_cartridge::Hit(int type, const S_vector &v1, const S_vector &v2, const S_
 // $E26
 
 // SYNTHETIC: GAME 0x0059cc30
-// $E26
+// $E27
 
 // SYNTHETIC: GAME 0x430b70
 // $E26

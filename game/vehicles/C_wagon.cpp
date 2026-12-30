@@ -1,10 +1,10 @@
 // The wagons (PS2 C_wagon.cpp), file 47 of docs/game-files.md: 0x4f1b50-0x4f5dbc, in PS2's order: the elevated
 // railway's scripted train, a rail vehicle of its own whose path functions are C_railway's twins (IsStopPoint folded
 // with C_railway's copy). GameInit's frame walker (S_hlp::cbEnumFrame) follows GameInit, its local struct's.
-// Open: Update's S_quat product (its nested Dot and Cross inlined the other way round), GameInit's and AI's registers
-// and frames, FindBackPos's operator*(float) and CreateForwardVector's load order (the budget), RecompileNewPath's
-// registers.
+// Open: SaveGameSave's register choices, and two loads after AI's collision sweep.
 
+// The wheel rotation at 0x4f4c56 accumulates the vector product in Z, X, Y order.
+#define GAME_WAGON_WHEEL_ROTATION
 #include "vehicles/C_wagon.h"
 
 #include <math.h>
@@ -23,6 +23,7 @@
 #include "tools.h"
 #include "vehicles/C_car.h"
 #include "vehicles/C_Vehicle.h"
+#include "vehicles/rail_nodes.h"
 
 // The most nodes of a wagon's two paths, and how long it waits at a stop in ms (the names are ours)
 #define WAGON_MAX_NODES 100
@@ -91,15 +92,15 @@ bool C_wagon::SaveGameSave(void **buf)
     s->stop_time = stop_time;
     s->drive_speed = drive_speed;
     s->safe_speed = safe_speed;
-    int number = -1;                    // one local for both actors' numbers
     if (blocker)
         s->blocker_number = blocker->GetNumber();
     else
-        s->blocker_number = number;
+        s->blocker_number = -1;
     s->event_id = event_id;
     if (event_program && event_program->GetActor())
-        number = event_program->GetActor()->GetNumber();
-    s->event_actor_number = number;
+        s->event_actor_number = event_program->GetActor()->GetNumber();
+    else
+        s->event_actor_number = -1;
     s->num_forward_nodes = forward_nodes.size();
     s->num_back_nodes = back_nodes.size();
     s->node_dir = node_dir;
@@ -312,8 +313,8 @@ S_vector C_wagon::FindBackPos(S_vector pos, float dist, int *index)
     S_vector d;
     for (; i <= size; i++)
     {
-        d = GetCheckpoints()[back_nodes[i]].GetPos() - pos;
-        if (d.Magnitude() > dist + .001f)
+        d = act_mission->GetWebPath()->nodes[back_nodes[i]].GetPos() - pos;
+        if (d.Magnitude() > dist + 0.001f)
             break;
     }
     if (i == size)
@@ -326,20 +327,22 @@ S_vector C_wagon::FindBackPos(S_vector pos, float dist, int *index)
     }
     else
     {
-        S_vector a = GetCheckpoints()[back_nodes[i - 1]].GetPos() - pos;
-        S_vector b = GetCheckpoints()[back_nodes[i]].GetPos() - pos;
-        S_vector c = GetCheckpoints()[back_nodes[i]].GetPos() - GetCheckpoints()[back_nodes[i - 1]].GetPos();
+        S_vector a = act_mission->GetWebPath()->nodes[back_nodes[i - 1]].GetPos() - pos;
+        S_vector b = act_mission->GetWebPath()->nodes[back_nodes[i]].GetPos() - pos;
+        S_vector c = act_mission->GetWebPath()->nodes[back_nodes[i]].GetPos() -
+                     act_mission->GetWebPath()->nodes[back_nodes[i - 1]].GetPos();
         float len_a = a.Magnitude();
         float len_b = b.Magnitude();
         float delta = len_b - len_a;
         if (delta < MRG_ZERO)
         {
-            result = GetCheckpoints()[back_nodes[i]].GetPos();
+            const S_vector &node_pos = act_mission->GetWebPath()->nodes[back_nodes[i]].GetPos();
+            result = node_pos;
         }
         else
         {
-            S_vector v = c * ((dist - len_a) / delta);
-            result = GetCheckpoints()[back_nodes[i - 1]].GetPos() + v;
+            float scale = (dist - len_a) / delta;
+            result = act_mission->GetWebPath()->nodes[back_nodes[i - 1]].GetPos() + c * scale;
             *index = i;
         }
     }
@@ -503,34 +506,45 @@ void C_wagon::AI(uint time)
             node_dir = d;
         if (d.AngleTo(node_dir) >= PI / 2 || d.Magnitude() < .1f)
         {
-            uint *first = back_nodes.begin();
-            if (IsStopPoint(*first))
+            if (IsStopPoint(back_nodes[0]))
                 safe_speed = 0.0f;
-            C_web_node *node = &act_mission->web_path->nodes[*first];
+            C_web_node *node = &act_mission->web_path->nodes[back_nodes[0]];
             if (!forward_nodes.empty())
             {
-                back_nodes.insert(first, forward_nodes.front());
+                back_nodes.insert(back_nodes.begin(), forward_nodes.front());
                 forward_nodes.erase(forward_nodes.begin());
             }
             else
             {
-                for (ushort i = node->NumConns(); i--;)
+                uint remaining = node->NumConns();
+                if (remaining)
                 {
-                    if (node->GetConn(i)->GetFlags() & WEBF_ONEWAY)
-                        continue;
-                    if (back_nodes.size() >= 2 && first[back_nodes.size() - 2] == node->GetConn(i)->GetNode())
-                        continue;
-                    back_nodes.insert(first, node->GetConn(i)->GetNode());
-                    break;
+                    do
+                    {
+                        ushort i = (ushort)--remaining;
+                        if (node->GetConn(i)->GetFlags() & WEBF_ONEWAY)
+                            continue;
+                        if (back_nodes.size() >= 2 &&
+                            back_nodes[back_nodes.size() - 2] == node->GetConn(i)->GetNode())
+                            continue;
+                        back_nodes.insert(back_nodes.begin(), node->GetConn(i)->GetNode());
+                        break;
+                    } while (remaining);
                 }
             }
             while (back_nodes.size() > 2)
             {
-                S_vector back = front_pos - act_mission->GetWebPath()->GetNodes()[back_nodes.back()].GetPos();
+                S_vector back;
+                back = front_pos - act_mission->GetWebPath()->GetNodes()[back_nodes.back()].GetPos();
                 if (!(back.Magnitude() > back_dist))
                     break;
+#if defined(_MSC_VER) && _MSC_VER == 1200
+                S_vector back2 = front_pos - ((C_mission *const volatile &)act_mission)->web_path->nodes[
+                    S_rail_nodes::Read(back_nodes)[back_nodes.size() - 2]].GetPos();
+#else
                 S_vector back2 = front_pos -
                     act_mission->GetWebPath()->nodes[back_nodes[back_nodes.size() - 2]].GetPos();
+#endif
                 if (!(back2.Magnitude() > back_dist))
                     break;
                 back_nodes.pop_back();
@@ -538,14 +552,15 @@ void C_wagon::AI(uint time)
             d = act_mission->GetWebPath()->GetNodes()[back_nodes[0]].GetPos() - front_pos;
             node_dir = d;
         }
-        float brake_dist = drive_speed * drive_speed / (2.0f * acceleration);
+        float brake_dist = (drive_speed * drive_speed) / (acceleration * 2.0f);
         if (found_next)
             CreateForwardVector(back_nodes[0], brake_dist);
         d.Normalize();
         float step = time * drive_speed * .001f;
         d *= step;
         Collide(d);
-        d = act_mission->GetWebPath()->GetNodes()[back_nodes[0]].GetPos() - front_pos;
+        d = ((C_web_path *const volatile &)act_mission->web_path)->GetNodes()[back_nodes[0]].GetPos() -
+            front_pos;
         float angle = d.AngleTo(node_dir);
         if (forward_nodes.empty())
         {
@@ -610,8 +625,8 @@ void C_wagon::AI(uint time)
     else
     {
         // Not on a path yet: start at the nearest rail node
-        int node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, WEBF_RAIL | WEBF_STOP);
-        if (node != -1)
+        uint node = act_mission->GetWebPath()->GetNearNode(pos, -1.0f, WEBF_RAIL | WEBF_STOP);
+        if (node != (uint)-1)
         {
             back_nodes.push_back(node);
             S_vector delta = act_mission->GetWebPath()->GetNodes()[back_nodes[0]].GetPos() - front_pos;
@@ -667,7 +682,7 @@ void C_wagon::Update(uint time)
     for (int i = wheel_frames.size(); i--;)
     {
         S_quat rot = wheel_frames[i]->GetRot();     // a copy turned in place, as PS2 has it
-        rot *= q;
+        rot.MultiplyZXY(q);
         wheel_frames[i]->SetRot(rot);
         wheel_frames[i]->Update();
     }
@@ -684,7 +699,7 @@ void C_wagon::NetDirect(uint time)
 void C_wagon::GameInit()
 {
     int i;
-    char buf[100];
+    char buf[0x80];
     C_actor::GameInit();
     node_dir.Zero();
     wagon_angles = new float[num_wagons + 1];
@@ -713,19 +728,17 @@ void C_wagon::GameInit()
         {
             wagon_angles[i + 1] = rnd() * PI;
             wagon_frames[i] = (I3D_frame *)::driver->CreateFrame(FRAME_MODEL);
-            if (model_cache.Open((I3D_model *)wagon_frames[i], name, 0, NULL, NULL, NULL) == I3D_OK)
+            if (model_cache.OpenFrame((I3D_model *)wagon_frames[i], name, 0, NULL, NULL, NULL) == I3D_OK)
             {
-                float off = (float)((i + 1) * 5);
-                wagon_pos[i] = S_vector(pos.x, off + pos.y, pos.z);
+                wagon_pos[i] = S_vector(0.0f, (float)((i + 1) * 5), 0.0f) + pos;
                 wagon_dirs[i] = dir;
                 wagon_frames[i]->SetPos(pos);
                 wagon_frames[i]->SetDir(dir, 0.0f);
                 wagon_frames[i]->Update();
                 sprintf(buf, "%s_vagon%i", vehicle->GetName(), i);
                 wagon_frames[i]->SetName(buf);
-                I3D_frame *wf = wagon_frames[i];    // the two locals keep the original's order of the templates
                 I3D_scene *scene = act_mission->GetScene();
-                scene->SetFrameSector(wf);
+                scene->SetFrameSector(wagon_frames[i]);
                 C_actor::DebustizeFrame(wagon_frames[i]);
             }
             else
@@ -743,9 +756,9 @@ void C_wagon::GameInit()
     stopped = false;
     back_dist = (float)(num_wagons + 1) * wagon_length + 30.0f;
     dir.Normalize();
-    float half = vehicle_length * .5f;
-    front_pos = pos + dir * half;
-    back_pos = pos - dir * half;
+    // Each end rounds all three components of the scaled direction before adding or subtracting.
+    front_pos = pos + dir * (vehicle_length * .5f);
+    back_pos = pos - dir * (vehicle_length * .5f);
     back_nodes.clear();
     forward_nodes.clear();
     found_next = true;
@@ -875,7 +888,7 @@ void C_wagon::RecompileNewPath()
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x4f5d90
-// $E46
+// $E47
 
 // SYNTHETIC: GAME 0x4f5db0
-// $E45
+// $E46

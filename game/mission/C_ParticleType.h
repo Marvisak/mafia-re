@@ -51,13 +51,13 @@ struct S_particle_subpart
         duration = 0;
         duration_range = 0;
         flags = 1;
-        scale = S_vector(1.0f, 1.0f, 1.0f);
-        scale_range = S_vector(0.0f, 0.0f, 0.0f);
-        transparency = 0.0f;
-        transparency_range = 0.0f;
         speed_change = 0.0f;
         speed_change_range = 0.0f;
+        scale = S_vector(1.0f, 1.0f, 1.0f);
+        scale_range = S_vector(0.0f, 0.0f, 0.0f);
         gravity = 9.8f;
+        transparency_range = 0.0f;
+        transparency = 0.0f;
     }
 
     // Declared and empty: deleting one tests the pointer, which a structure without a destructor doesn't
@@ -119,6 +119,10 @@ class C_ParticleType
     friend class C_ParticleEmitter;
     friend class C_effects;
 private:
+    void AddSubpart(S_particle_subpart *sub) { subparts.push_back(sub); }
+    void SetFlags(int value) { flags = value; }
+    void SetBlend(int value) { blend = value; }
+
     uchar unknown_0[4];                 // 0x0, read and written nowhere (no virtuals: not a vtable)
     std::vector<S_particle_subpart *> subparts;  // 0x4
     I3D_frame *frame;                   // 0x14, the part's frame of the effect's model, a reference of its own
@@ -156,8 +160,6 @@ public:
     {
         speed = 0.0f;
         speed_spread = 0.0f;
-        scale = S_vector(1.0f, 1.0f, 1.0f);
-        scale_spread = S_vector(0.0f, 0.0f, 0.0f);
         burst = 0;
         rate = 0.0f;
         start_rate = 0.0f;
@@ -170,6 +172,8 @@ public:
         emit_time = 0;
         forever = false;
         flags = 0;
+        scale = S_vector(1.0f, 1.0f, 1.0f);
+        scale_spread = S_vector(0.0f, 0.0f, 0.0f);
     }
 
     ~C_ParticleType();

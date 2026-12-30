@@ -568,7 +568,7 @@ public:
     {
         return play_time;
     }
-    // By value: ResolutionChanged's texture coordinates of the small display read it through it
+    // The small display's current texture column, between gears while the display slides
     float GetDisplayColumn() const
     {
         return display_column;

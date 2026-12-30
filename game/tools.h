@@ -48,22 +48,25 @@ struct S_timer
 // C_using_object's invalid items hold: those C_human::Do_FuckingBox and Do_DeadBody turn off while the player
 // carries something, and the dead body's two, which C_human::ChangeState gives its using objects (the names are
 // ours, after the labels the text database has for the same ids)
-#define USING_ACTION_OPEN_DOOR 2000              // "Open door"
-#define USING_ACTION_CLOSE_DOOR 2001             // "Close door"
-#define USING_ACTION_USE_SWITCH 2002             // "Use switch"
-#define USING_ACTION_GET_IN_FRONT 2003           // "Get in the front"
-#define USING_ACTION_GET_IN_BACK 2004            // "Get in the back"
-#define USING_ACTION_BOARD_TRAIN 2007            // "Board train"
-#define USING_ACTION_EXIT_TRAIN 2008             // "Exit train"
-#define USING_ACTION_HIJACK_CAR 2009             // "Hijack car"
-#define USING_ACTION_PICK_UP_BOX 2010            // "Pick up box"
-#define USING_ACTION_DROP_BOX 2011               // "Drop box"
-#define USING_ACTION_SEARCH_DEAD_BODY 2012       // "Search dead body"
-#define USING_ACTION_MOVE_DEAD_BODY 2013         // "Move dead body"
-#define USING_ACTION_TALK 2014                   // "Talk to the pedestrian"
-#define USING_ACTION_GET_IN_AS_DRIVER 2015       // "Get in the car as the driver"
-#define USING_ACTION_BOARD_TROLLEY 2016          // "Board Trolley Car"
-#define USING_ACTION_EXIT_TROLLEY 2017           // "Exit Trolley Car"
+enum E_using_action
+{
+    USING_ACTION_OPEN_DOOR = 2000,              // "Open door"
+    USING_ACTION_CLOSE_DOOR = 2001,             // "Close door"
+    USING_ACTION_USE_SWITCH = 2002,             // "Use switch"
+    USING_ACTION_GET_IN_FRONT = 2003,           // "Get in the front"
+    USING_ACTION_GET_IN_BACK = 2004,            // "Get in the back"
+    USING_ACTION_BOARD_TRAIN = 2007,            // "Board train"
+    USING_ACTION_EXIT_TRAIN = 2008,             // "Exit train"
+    USING_ACTION_HIJACK_CAR = 2009,             // "Hijack car"
+    USING_ACTION_PICK_UP_BOX = 2010,            // "Pick up box"
+    USING_ACTION_DROP_BOX = 2011,               // "Drop box"
+    USING_ACTION_SEARCH_DEAD_BODY = 2012,       // "Search dead body"
+    USING_ACTION_MOVE_DEAD_BODY = 2013,         // "Move dead body"
+    USING_ACTION_TALK = 2014,                   // "Talk to the pedestrian"
+    USING_ACTION_GET_IN_AS_DRIVER = 2015,       // "Get in the car as the driver"
+    USING_ACTION_BOARD_TROLLEY = 2016,          // "Board Trolley Car"
+    USING_ACTION_EXIT_TROLLEY = 2017,           // "Exit Trolley Car"
+};
 
 // The objects the player can use (PS2 C_using_object, tools.cpp), the game's 0x29ec, which the game's inline
 // constructor constructs (PS2's also clears its 0x18 and 0x1c).
@@ -90,6 +93,19 @@ public:
         bool scripted;
         S_GameItem item;                // 0x28, the item the player gets, whose using_object is the object itself
 
+        uint GetFlags() const
+        {
+            return flags;
+        }
+        I3D_frame *GetFrame() const
+        {
+            return frame;
+        }
+        bool IsScripted() const
+        {
+            return scripted;
+        }
+
         // FUNCTION: GAME 0x47aef0
         S_using_object() : matrix(NULL), frame(NULL), actor(NULL), sector(NULL), scripted(false) {}
     };
@@ -107,9 +123,12 @@ public:
 private:
     std::vector<S_using_object *> objects;  // 0x0 (PS2's first, destroyed last)
     // 0x10, the special actions the player can't use, AddInvalidItem's (PS2's vector<unsigned int>; the name is ours)
-    std::vector<uint> invalid_items;
+    // A separate vector specialization keeps VC6's cleanup state for this member in ~C_game.
+    std::vector<E_using_action> invalid_items;
 
 public:
+    ~C_using_object() {}
+
     // PS2 names
     // An object for the player to use, once
     void AddObject(S_using_object *obj);
@@ -123,7 +142,7 @@ public:
     void ClearInvalidItems();
     // The special actions (S_GameItem::ammo_loaded of a GAMEITEM_SPECIAL_ACTION) the player can't use, added and
     // taken out again, and whether one is (PS2 names)
-    void AddInvalidItem(uint id);
+    void AddInvalidItem(E_using_action id);
     void DelInvalidItem(uint id);
     bool IsInvalidItem(uint id);
     // Whether a valid object in the frame's sector (or in none) is within reach of pos: 1.5 m up or down, and
@@ -372,7 +391,7 @@ extern C_sound_table sound_table;
 
 // The groups' push_back's insert(P, n, x), which AddGroup calls out of line
 // TEMPLATE: GAME 0x55fdc0
-// ?insert@?$vector@US_vehicle_seat@@V?$allocator@US_vehicle_seat@@@std@@@std@@QAEXPAUS_vehicle_seat@@IABU3@@Z
+// ?insert@?$vector@US_sound_group@@V?$allocator@US_sound_group@@@std@@@std@@QAEXPAUS_sound_group@@IABU3@@Z
 
 // The vectors' helpers, which LoadTables calls out of line: the sounds' clear's erase and push_back's insert(P, n, x)
 // TEMPLATE: GAME 0x55fd40

@@ -123,7 +123,13 @@ public:
     {
         return timed;
     }
-    uint GetPassTime() const
+    // VC6 must read the gate time again when comparing two racers (DoGates).
+    uint GetPassTime() const volatile
+    {
+        return pass_time;
+    }
+    // DoGates displays the value it just stored for the first racer.
+    uint &PassTime()
     {
         return pass_time;
     }
@@ -475,6 +481,7 @@ class C_opponent
     friend class C_program;
     friend class C_racing;
     friend class GM_ChampionshipRace;
+    friend class GM_ChampionshipResults;
     friend class GM_SingleRaceResults;
     friend class GM_SingleRaceSecond;
     friend class G_Camera;

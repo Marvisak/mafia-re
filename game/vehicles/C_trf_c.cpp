@@ -3,7 +3,18 @@
 // for PrepareNextDir and ClearBlocking, which come after AI. Both are inline: ActivateElems inlines PrepareNextDir,
 // DeactivateElem ClearBlocking, and AI calls their copies.
 
+#define GAME_TRAFFIC_TAKEOVER
+#define GAME_I3D_FRAME_GETDIR_YZX
+#define GAME_I3D_FRAME_WORLD_DIR_YZX
+#define GAME_S_VECTOR_NORMALIZE_YZX
+#define GAME_S_VECTOR_TRAFFIC_HEADING
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
+#define GAME_S_VECTOR_COLLISION_ZYX
+#define GAME_S_VECTOR_NORMALIZE_STEPWISE
+#define GAME_S_VECTOR_LENGTH_XZY
+#define GAME_S_VECTOR_NORMALIZE_SEPARATE_FACTOR
 #include "vehicles/C_trf_c.h"
+#include "vc6_inlining.h"
 #include "actors/C_animations.h"
 #include "actors/C_bridge.h"
 #include "actors/C_human.h"
@@ -273,6 +284,8 @@ void C_traffic_car::NetDirect(uint time)
 // FUNCTION: GAME 0x4ab140
 void C_traffic_car::DeactivateElem(int index, bool game_done)
 {
+    // VC6 inlines both ClearBlocking and the range erase in lock_crosses.clear() here.
+    VC6_LIMIT_INLINING(1);
     int i;
     for (i = v_car_corovacka.size(); i--;)
     {
@@ -291,18 +304,18 @@ void C_traffic_car::DeactivateElem(int index, bool game_done)
     if (elems[index]->driver->GetRoadConn() < 4)
         roads->GetCrossings()[elems[index]->driver->GetRoadCrossing()]
             .lanes[elems[index]->driver->GetRoadConn()].count--;
-    int last = elems[index]->driver->GetPath().size() - 1;
+    int last = elems[index]->driver->path.size() - 1;
     for (int j = 0; j < last; j++)
     {
         C_driver *driver = elems[index]->driver;
-        if (!(driver->GetPath()[j].road_node & NEARNODE_FLAG) &&
-            driver->GetPath()[j].road_node != driver->GetRoadCrossing())
+        if (!(driver->path[j].road_node & NEARNODE_FLAG) &&
+            driver->path[j].road_node != driver->GetRoadCrossing())
         {
             for (int k = 0; k < 4; k++)
             {
                 if (roads->crossings[driver->path[j].road_node].conns[k] == driver->path[j + 1].road_node)
                 {
-                    roads->crossings[driver->GetPath()[j].road_node].lanes[k].count--;
+                    roads->crossings[driver->path[j].road_node].lanes[k].count--;
                     break;
                 }
             }
@@ -311,7 +324,7 @@ void C_traffic_car::DeactivateElem(int index, bool game_done)
     if (last >= 0)
     {
         C_driver *driver = elems[index]->driver;
-        roads->GetCrossings()[driver->GetPath()[last].road_node].lanes[driver->GetEndConn()].count--;
+        roads->GetCrossings()[driver->path[last].road_node].lanes[driver->GetEndConn()].count--;
     }
     if (!elems[index]->swapped)
     {
@@ -394,30 +407,50 @@ void C_traffic_car::DeactivateElem(int index, bool game_done)
     elems[index] = NULL;
 }
 
-// The rest of the path's setup after the speed and position of each node: the lanes of every node, the crossings'
-// lanes, the last crossing's semaphore and the lanes' distances. An inline function of its own, as the original calls
-// size(), the S_vector2 operators and Magnitude out of line in these loops. RecompilePath is a second copy, not the
-// same helper: it skips the nodes before the cut path's first crossing, which this one doesn't.
+// Set the speed and initial position of each node, calculate the lanes and distances, then mark the semaphore.
+// This helper starts with the entire path. RecompilePath skips the nodes before the first crossing after a cut.
 inline void C_traffic_car::SetupLanes(std::vector<S_car_node> *path, C_roads *rn, int slot, int lane_choice)
 {
-    uint i;
+    int i;
     int k;
-    uchar prev54 = (*path)[0].priority;
+    for (i = 0; i < path->size(); i++)
+    {
+        if ((*path)[i].road_node & NEARNODE_FLAG)
+            (*path)[i].speed = rn->nodes[(*path)[i].road_node & NEARNODE_INDEX].speed;
+        else
+            (*path)[i].speed = rn->crossings[(*path)[i].road_node].speed;
+        if ((*path)[i].road_node & NEARNODE_FLAG)
+            (*path)[i].reach_radius = 1.5f;
+        else
+            (*path)[i].reach_radius = 3.5f;
+        const S_vector *src;
+        if ((*path)[i].road_node & NEARNODE_FLAG)
+            src = &rn->nodes[(*path)[i].road_node & NEARNODE_INDEX].pos;
+        else
+            src = &rn->crossings[(*path)[i].road_node].pos;
+        (*path)[i].pos[0] = *src;
+        (*path)[i].pos[1] = (*path)[i].pos[0];
+        (*path)[i].pos[2] = (*path)[i].pos[0];
+        (*path)[i].pos[3] = (*path)[i].pos[0];
+    }
+
+    bool lane_priority = (*path)[0].priority;
     S_vector2 end_dir;
     for (i = 0; i < path->size(); i++)
     {
         if (i > 0 && !((*path)[i - 1].road_node & NEARNODE_FLAG))
         {
             ushort want = (*path)[i].road_node;
+            S_road_crossing &cross = rn->crossings[(*path)[i - 1].road_node];
             for (k = 0; k < 4; k++)
             {
-                if (rn->crossings[(*path)[i - 1].road_node].conns[k] == want)
+                if (cross.conns[k] == want)
                     break;
             }
             if (k < 4)
-                prev54 = rn->crossings[(*path)[i - 1].road_node].lanes[k].priority;
+                lane_priority = cross.lanes[k].priority;
         }
-        (*path)[i].priority = prev54;
+        (*path)[i].priority = lane_priority;
         S_vector2 pts[2];
         int ends[2];
         if (i == 0)
@@ -489,10 +522,10 @@ inline void C_traffic_car::SetupLanes(std::vector<S_car_node> *path, C_roads *rn
         if (!(*path)[i].fixed && i < path->size() - 2)
         {
             S_vector2 v[5];
-            S_vector p = elems[slot]->driver->path[i - 1].pos[elems[slot]->driver->path[i - 1].cur_lane];
+            S_vector p = (*path)[i - 1].pos[(*path)[i - 1].cur_lane];
             v[0] = S_vector2(p.x, p.z);
             v[1] = S_vector2(elems[slot]->driver->end_dir.x, elems[slot]->driver->end_dir.y);
-            for (k = 0; k < elems[slot]->driver->path[i + 1].num_lanes; k++)
+            for (k = 0; k < (*path)[i + 1].num_lanes; k++)
             {
                 p = elems[slot]->driver->path[i + 1].pos[k];
                 v[2] = S_vector2(p.x, p.z);
@@ -520,6 +553,7 @@ inline void C_traffic_car::SetupLanes(std::vector<S_car_node> *path, C_roads *rn
                 }
             }
             (*path)[i].fixed = true;
+            break;  // 0x4acd39 marks just the first eligible crossing.
         }
     }
     elems[slot]->driver->end_dir = end_dir;
@@ -538,8 +572,11 @@ inline void C_traffic_car::SetupLanes(std::vector<S_car_node> *path, C_roads *rn
             }
             if (j < 0)
             {
+                // At 0x4ace1c Z is stored as a float while X stays on the FPU.
+                float dx = (*path)[n].pos[0].x - (*path)[n + 1].pos[0].x;
                 float dz = (*path)[n].pos[0].z - (*path)[n + 1].pos[0].z;
-                if ((float)fabs((*path)[n].pos[0].x - (*path)[n + 1].pos[0].x) > (float)fabs(dz))
+                float abs_dx = (float)fabs(dx);
+                if (abs_dx > (float)fabs(dz))
                     (*path)[n].semaphore_phase = &act_mission->GetGame()->semaphore_phase_x;
                 else
                     (*path)[n].semaphore_phase = &act_mission->GetGame()->semaphore_phase_z;
@@ -556,13 +593,60 @@ inline void C_traffic_car::SetupLanes(std::vector<S_car_node> *path, C_roads *rn
     }
 }
 
-// The traffic's car comes alive (PS2 ActivateElems): a free slot of elems, a car from the external list or the pool of
-// a car name, then its place on the roads and its path, and the car's setup. Returns false where the car found no way
-// (it is deactivated and its slot freed).
+// Pick the next free car of this model and enforce the limits for police and gangsters.
+inline bool C_traffic_car::ChoosePooledCar(int slot)
+{
+    int k;
+    for (;;)
+    {
+        int cnt = pool_sizes[name_order[name_order_index]];
+        for (k = cnt; k--;)
+        {
+            if (!pools[name_order[name_order_index]][k].picked &&
+                !pools[name_order[name_order_index]][k].active)
+                break;
+        }
+        if (k < 0)
+        {
+            while (cnt--)
+                pools[name_order[name_order_index]][cnt].picked = 0;
+            for (k = pool_sizes[name_order[name_order_index]]; k--;)
+            {
+                if (!pools[name_order[name_order_index]][k].active)
+                    break;
+            }
+            if (k < 0)
+            {
+                name_order_index++;
+                if (name_order_index >= TRAFFIC_NAME_ORDER_SIZE)
+                    name_order_index = 0;
+                continue;
+            }
+        }
+        break;
+    }
+    elems[slot] = &pools[name_order[name_order_index]][k];
+    name_order_index++;
+    if (name_order_index >= TRAFFIC_NAME_ORDER_SIZE)
+        name_order_index = 0;
+    if (elems[slot]->police && num_active + chlupac_count >= num_elems)
+    {
+        elems[slot] = NULL;
+        return false;
+    }
+    if (elems[slot]->mafia && num_active + mafian_count >= num_elems)
+    {
+        elems[slot] = NULL;
+        return false;
+    }
+    return true;
+}
+
+// Activate a traffic car from the external list or the pool, then set up its path and place it on the road.
+// When the car cannot find a route, free its slot and return false.
 // FUNCTION: GAME 0x4ab910
 bool C_traffic_car::ActivateElems(bool update, int index)
 {
-    int k;
     if (num_active >= num_elems)
         return true;
     int slot;
@@ -593,51 +677,8 @@ bool C_traffic_car::ActivateElems(bool update, int index)
             index = 0;
             v_elems_external.erase(v_elems_external.begin() + ext);
         }
-        else
-        {
-            for (;;)
-            {
-                int cnt = pool_sizes[name_order[name_order_index]];
-                for (k = cnt; k--;)
-                {
-                    if (!pools[name_order[name_order_index]][k].picked &&
-                        !pools[name_order[name_order_index]][k].active)
-                        break;
-                }
-                if (k < 0)
-                {
-                    while (cnt--)
-                        pools[name_order[name_order_index]][cnt].picked = 0;
-                    for (k = pool_sizes[name_order[name_order_index]]; k--;)
-                    {
-                        if (!pools[name_order[name_order_index]][k].active)
-                            break;
-                    }
-                    if (k < 0)
-                    {
-                        name_order_index++;
-                        if (name_order_index >= TRAFFIC_NAME_ORDER_SIZE)
-                            name_order_index = 0;
-                        continue;
-                    }
-                }
-                break;
-            }
-            elems[slot] = &pools[name_order[name_order_index]][k];
-            name_order_index++;
-            if (name_order_index >= TRAFFIC_NAME_ORDER_SIZE)
-                name_order_index = 0;
-            if (elems[slot]->police && num_active + chlupac_count >= num_elems)
-            {
-                elems[slot] = NULL;
-                return true;
-            }
-            if (elems[slot]->mafia && num_active + mafian_count >= num_elems)
-            {
-                elems[slot] = NULL;
-                return true;
-            }
-        }
+        else if (!ChoosePooledCar(slot))
+            return true;
     }
     else
         slot = index;
@@ -664,372 +705,375 @@ bool C_traffic_car::ActivateElems(bool update, int index)
         if (!(crossing & NEARNODE_FLAG))
             crossing = roads->GetNodes()[node & NEARNODE_INDEX].conns[1];
     }
-    if (!ok)
+    if (ok)
     {
-        elems[slot] = NULL;
-        return true;
-    }
-    bool swapped = false;
-    if (index < 0)
-    {
-        if (rnd() > 0.65f)
-        {
-            ushort t = node;
-            node = crossing;
-            crossing = t;
-            swapped = true;
-        }
-    }
-    S_vector pa, pb, d, dir;
-    pa = roads->GetNodes()[node & NEARNODE_INDEX].pos;
-    pb = roads->GetNodes()[crossing & NEARNODE_INDEX].pos;
-    d = pa - pb;
-    dir = d;
-    if (index >= 0)
-    {
-        S_vector cd = elems[slot]->car->GetDir();
-        if (d.z * cd.z + d.y * cd.y + cd.x * d.x < 0.0f)
-        {
-            ushort t = node;
-            node = crossing;
-            crossing = t;
-            dir = -dir;
-        }
-    }
-    dir.Normalize();
-    elems[slot]->driver->GetPath().clear();
-    elems[slot]->driver->next_node = 1;
-    elems[slot]->driver->path_ending = false;
-    if (!roads->NPC_FindPathFromNodeToCross(crossing & NEARNODE_INDEX, dir, &elems[slot]->driver->GetPath()))
-    {
-        if (elems[slot]->external)
-            DeactivateElem(slot, false);
-        elems[slot] = NULL;
-        return false;
-    }
-    int num = 0;
-    {
-        S_road_lanes *rl = elems[slot]->driver->GetPath()[0].lanes;
-        int c;
-        for (c = 0; c < 4; c++)
-        {
-            if (rl->lane[c].type == LANE_TRAFFIC)
-                num++;
-        }
-    }
-    if (!num)
-    {
-        if (elems[slot]->external)
-            DeactivateElem(slot, false);
-        elems[slot] = NULL;
-        return false;
-    }
-    int lane_choice = rand() % num;
-    if (elems[slot]->driver->GetPath()[elems[slot]->driver->GetPath().size() - 1].road_node ==
-        roads->GetNodes()[node & NEARNODE_INDEX].cross0)
-        node = roads->GetNodes()[node & NEARNODE_INDEX].cross1;
-    else
-        node = roads->GetNodes()[node & NEARNODE_INDEX].cross0;
-    if (node == NEARNODE_NONE)
-    {
-        if (elems[slot]->external)
-            DeactivateElem(slot, false);
-        elems[slot] = NULL;
-        return false;
-    }
-    int lk;
-    for (lk = 0; lk < 4; lk++)
-    {
-        if (roads->crossings[node].lanes[lk].cross ==
-            elems[slot]->driver->path[elems[slot]->driver->path.size() - 1].road_node)
-            break;
-    }
-    if (index < 0 && roads->crossings[node].lanes[lk].count >= roads->crossings[node].lanes[lk].capacity)
-    {
-        if (elems[slot]->external)
-            DeactivateElem(slot, false);
-        elems[slot] = NULL;
-        return false;
-    }
-    elems[slot]->driver->road_conn = lk;
-    elems[slot]->driver->road_crossing = node;
-    elems[slot]->driver->path[0].priority = roads->crossings[node].lanes[lk].priority;
-    std::vector<S_car_node> *path = &elems[slot]->driver->path;
-    if (path)
-    {
-        C_roads *rn = act_mission->GetRoads();
-        uint i;
-        for (i = 0; i < path->size(); i++)
-        {
-            if ((*path)[i].road_node & NEARNODE_FLAG)
-                (*path)[i].speed = rn->nodes[(*path)[i].road_node & NEARNODE_INDEX].speed;
-            else
-                (*path)[i].speed = rn->crossings[(*path)[i].road_node].speed;
-            if ((*path)[i].road_node & NEARNODE_FLAG)
-                (*path)[i].reach_radius = 1.5f;
-            else
-                (*path)[i].reach_radius = 3.5f;
-            const S_vector *src;
-            if ((*path)[i].road_node & NEARNODE_FLAG)
-                src = &rn->nodes[(*path)[i].road_node & NEARNODE_INDEX].pos;
-            else
-                src = &rn->crossings[(*path)[i].road_node].pos;
-            (*path)[i].pos[0] = *src;
-            (*path)[i].pos[1] = (*path)[i].pos[0];
-            (*path)[i].pos[2] = (*path)[i].pos[0];
-            (*path)[i].pos[3] = (*path)[i].pos[0];
-        }
-        SetupLanes(path, rn, slot, lane_choice);
-    }
-    // Then the lane the car takes at the last crossing (the car isn't counted on its road yet), its place on the path
-    // (a new car: the first point of the path, out of the camera's sight), the railway, the chases and the bridges,
-    // then the car's setup
-    PrepareNextDir(slot, false);
-    {
-        // Every node of the path drives on the lane of the last but one
-        unsigned char lane0 = elems[slot]->driver->path[elems[slot]->driver->path.size() - 2].cur_lane;
-        for (uint k = elems[slot]->driver->path.size() - 2; k != 0; k--)
-            elems[slot]->driver->path[k - 1].cur_lane = lane0;
-        S_vector p0 = elems[slot]->driver->path[0].pos[lane0];
-        S_vector p1 = elems[slot]->driver->path[1].pos[lane0];
-        S_vector dir = p1 - p0;
-        S_vector pos;
+        bool swapped = false;
         if (index < 0)
         {
-            // A new car: a place along the first stretch of the path in sight of the camera, and not in anything
-            S_vector back = dir;
-            back.Normalize();
-            S_vector pa = elems[slot]->car->ai_point_front;
-            S_vector pb = elems[slot]->car->ai_point_back;
-            back = back * -pa.z;
-            float total = 0.0f;
-            for (uint k = 2; k < elems[slot]->driver->path.size() - 1; k++)
-                total += elems[slot]->driver->path[k].distance[lane0];
-            float len = dir.Magnitude();
-            if (len + total <= 5.0f)
+            if (rnd() > 0.65f)
             {
-                if (elems[slot]->external)
-                    DeactivateElem(slot, false);
-                elems[slot] = NULL;
-                return false;
-            }
-            dir.Normalize();
-            float step = len * 0.1f;
-            float t;
-            float range = reach;
-            for (t = 0.0f; t < len; t += step)
-            {
-                if (swapped)
-                    pos = p1 - dir * t + back;
-                else
-                    pos = p0 + dir * t + back;
-                S_vector to_camera = pos - cam_pos;
-                float dist = to_camera.Magnitude();
-                float ang = cam_dir.AngleTo(to_camera);
-                float scale;
-                if (ang < 1.571f)
-                    scale = (float)((1.0 - sin(ang)) * 0.3f + 0.7f);
-                else
-                    scale = 0.7f;
-                if (dist < range * scale)
-                    break;
-            }
-            bool blocked = t > len;
-            if (!blocked)
-            {
-                S_vector rest = pos - p1;
-                float rest_len = rest.Magnitude();
-                if (pa.z + 3.0f > total + rest_len)
-                    blocked = true;
-                else
-                {
-                    // Another car of the traffic near the place
-                    float clear = pa.z > -pb.z ? pa.z : -pb.z;
-                    clear += 5.0f;
-                    float clear_2 = clear * clear;
-                    int k;
-                    for (k = v_elems.size() - 1; k >= 0; k--)
-                    {
-                        if (v_elems[k]->active && v_elems[k]->frame)
-                        {
-                            S_vector off = pos - v_elems[k]->frame->GetPos();
-                            if (off.Magnitude2() <= clear_2)
-                            {
-                                S_vector local;
-                                if (update)
-                                    local = pos * v_elems[k]->car->GetInvModelMatrix(true);
-                                else
-                                    local = pos * v_elems[k]->car->GetInvModelMatrix(false);
-                                if ((local.x < 3.0f && local.x > -2.0f) || (local.z < 7.0f && local.z > -7.0f))
-                                    break;
-                            }
-                        }
-                    }
-                    blocked = k >= 0;
-                }
-            }
-            if (blocked)
-            {
-                if (elems[slot]->external)
-                    DeactivateElem(slot, false);
-                elems[slot] = NULL;
-                return false;
-            }
-            {
-                // The railway's vehicles, the chases' cars and the bridges
-                std::vector<C_railway *> rails = C_railway::rlws;
-                int k;
-                for (k = rails.size() - 1; k >= 0; k--)
-                {
-                    S_vector off = pos - rails[k]->pos;
-                    if (off.Magnitude2() < 49.0f)
-                        break;
-                }
-                if (k >= 0)
-                {
-                    if (elems[slot]->external)
-                        DeactivateElem(slot, false);
-                    elems[slot] = NULL;
-                    return false;
-                }
-                C_game *game = act_mission->GetGame();
-                for (k = game->sledovacka.elements.size() - 1; k >= 0; k--)
-                {
-                    S_vector off = pos - game->sledovacka.elements[k].car->pos;
-                    if (off.Magnitude2() < 49.0f)
-                        break;
-                }
-                if (k >= 0)
-                {
-                    if (elems[slot]->external)
-                        DeactivateElem(slot, false);
-                    elems[slot] = NULL;
-                    return false;
-                }
-                for (k = v_bridges.size() - 1; k >= 0; k--)
-                {
-                    if (((C_bridge *)v_bridges[k].bridge)->GetState())
-                    {
-                        S_road_node &nd = roads->nodes[elems[slot]->driver->path[0].road_node &
-                            NEARNODE_INDEX];
-                        if (v_bridges[k].node == nd.cross0 || v_bridges[k].node == nd.cross1)
-                        {
-                            S_vector bridge_pos = v_bridges[k].bridge->GetWorldPos();
-                            S_vector to_bridge = bridge_pos - elems[slot]->driver->path[0].pos[0];
-                            S_vector along = elems[slot]->driver->path[1].pos[0] -
-                                elems[slot]->driver->path[0].pos[0];
-                            if (to_bridge.Dot(along) < 0.0f)
-                            {
-                                if (elems[slot]->external)
-                                    DeactivateElem(slot, false);
-                                elems[slot] = NULL;
-                                return false;
-                            }
-                        }
-                    }
-                }
+                ushort t = node;
+                node = crossing;
+                crossing = t;
+                swapped = true;
             }
         }
-        // The car comes alive
-        elems[slot]->active = true;
-        uint driver_flags = elems[slot]->driver->state & (DRIVER_STATE_TURN_LEFT | DRIVER_STATE_TURN_RIGHT);
-        elems[slot]->picked = 1;
-        elems[slot]->frame->SetOn(true);
-        if (index < 0)
+        S_vector pa, pb, pos, dir;
+        pa = roads->GetNodes()[node & NEARNODE_INDEX].pos;
+        pb = roads->GetNodes()[crossing & NEARNODE_INDEX].pos;
+        dir = pa - pb;
+        if (index >= 0)
         {
-            num_active++;
-            I3D_frame *frm = elems[slot]->frame;
-            frm->SetPos(pos);
-            frm->SetDir(dir, 0.0f);
-            I3D_frame *fr = elems[slot]->frame;
-            act_mission->GetScene()->SetFrameSectorPos(fr, fr->GetWorldPos());
-            elems[slot]->frame->Update();
+            S_vector cd = elems[slot]->car->GetDir();
+            if (dir.z * cd.z + dir.y * cd.y + cd.x * dir.x < 0.0f)
+            {
+                ushort t = node;
+                node = crossing;
+                crossing = t;
+                dir = -dir;
+            }
         }
-        if (!elems[slot]->external)
+        dir.NormalizeStepwise();
+        elems[slot]->driver->GetPath().clear();
+        elems[slot]->driver->next_node = 1;
+        elems[slot]->driver->path_ending = false;
+        if (!roads->NPC_FindPathFromNodeToCross(crossing & NEARNODE_INDEX, dir, &elems[slot]->driver->GetPath()))
         {
+            if (elems[slot]->external)
+                DeactivateElem(slot, false);
+            elems[slot] = NULL;
+            return false;
+        }
+        int num = 0;
+        {
+            S_road_lanes *rl = elems[slot]->driver->GetPath()[0].lanes;
+            int c;
+            for (c = 0; c < 4; c++)
+            {
+                if (rl->lane[c].type == LANE_TRAFFIC)
+                    num++;
+            }
+        }
+        if (!num)
+        {
+            if (elems[slot]->external)
+                DeactivateElem(slot, false);
+            elems[slot] = NULL;
+            return false;
+        }
+        int lane_choice = rand() % num;
+        if (elems[slot]->driver->GetPath()[elems[slot]->driver->GetPath().size() - 1].road_node ==
+            roads->GetNodes()[node & NEARNODE_INDEX].cross0)
+            node = roads->GetNodes()[node & NEARNODE_INDEX].cross1;
+        else
+            node = roads->GetNodes()[node & NEARNODE_INDEX].cross0;
+        if (node == NEARNODE_NONE)
+        {
+            if (elems[slot]->external)
+                DeactivateElem(slot, false);
+            elems[slot] = NULL;
+            return false;
+        }
+        int lk;
+        for (lk = 0; lk < 4; lk++)
+        {
+            if (roads->crossings[node].lanes[lk].cross ==
+                elems[slot]->driver->path[elems[slot]->driver->path.size() - 1].road_node)
+                break;
+        }
+        if (index < 0 && roads->crossings[node].lanes[lk].count >= roads->crossings[node].lanes[lk].capacity)
+        {
+            if (elems[slot]->external)
+                DeactivateElem(slot, false);
+            elems[slot] = NULL;
+            return false;
+        }
+        elems[slot]->driver->road_conn = lk;
+        elems[slot]->driver->road_crossing = node;
+        elems[slot]->driver->path[0].priority = roads->crossings[node].lanes[lk].priority;
+        std::vector<S_car_node> *path = &elems[slot]->driver->path;
+        if (path)
+        {
+            C_roads *rn = act_mission->GetRoads();
+            SetupLanes(path, rn, slot, lane_choice);
+        }
+        // Then the lane the car takes at the last crossing (the car isn't counted on its road yet), its place on the path
+        // (a new car: the first point of the path, out of the camera's sight), the railway, the chases and the bridges,
+        // then the car's setup
+        PrepareNextDir(slot, false);
+        {
+            // Every node of the path drives on the lane of the last but one
+            unsigned char lane0 = elems[slot]->driver->path[elems[slot]->driver->path.size() - 2].cur_lane;
+            for (uint k = elems[slot]->driver->path.size() - 2; k != 0; k--)
+                elems[slot]->driver->path[k - 1].cur_lane = lane0;
+            S_vector segment[2];
+            segment[0] = elems[slot]->driver->path[0].pos[lane0];
+            segment[1] = elems[slot]->driver->path[1].pos[lane0];
+            // Keep the segment separate so VC6 uses the unrounded reciprocal for X (0x4adf99).
+            S_vector diff = segment[1] - segment[0];
+            dir = S_vector(diff.x, diff.y, diff.z);
             if (index < 0)
             {
-                elems[slot]->car->DeactivateCar(0);
-                elems[slot]->car->Reset(8.0f, true);
+                // A new car: a place along the first stretch of the path in sight of the camera, and not in anything
+                // Both unit vectors sum the squared components in X, Y, Z order.
+                S_vector back = dir;
+                back.NormalizeStepwise();
+                S_vector front = elems[slot]->car->ai_point_front;
+                pb = elems[slot]->car->ai_point_back;
+                back *= -front.z;
+                float total = 0.0f;
+                for (uint k = 2; k < elems[slot]->driver->path.size() - 1; k++)
+                    total += elems[slot]->driver->path[k].distance[lane0];
+                float len = dir.MagnitudeXYZ();
+                if (len + total > 5.0f)
+                {
+                    dir.NormalizeStepwise();
+                    float step = len * 0.1f;
+                    float t;
+                    for (t = 0.0f; t < len; t += step)
+                    {
+                        if (swapped)
+                            pos = segment[1] - dir * t + back;
+                        else
+                            pos = segment[0] + dir * t + back;
+                        // Round each step before checking visibility at the same precision as the original.
+                        if (IsInReach(pos, reach))
+                            break;
+                    }
+                    // A negative index means every car in the list was checked without an obstruction.
+                    int k;
+                    if (t > len)
+                        k = 0;
+                    else
+                    {
+                        float rest_len = (pos - segment[1]).Magnitude();
+                        if (total + rest_len < front.z + 3.0f)
+                            k = 0;
+                        else
+                        {
+                            // Another car of the traffic near the place
+                            float clear = front.z > -pb.z ? front.z : -pb.z;
+                            clear += 5.0f;
+                            float clear_2 = clear * clear;
+                            for (k = v_elems.size(); k-- != 0;)
+                            {
+                                if (v_elems[k]->active && v_elems[k]->frame)
+                                {
+                                    S_vector off = pos - v_elems[k]->frame->GetPos();
+                                    if (off.Magnitude2ZYX() <= clear_2)
+                                    {
+                                        S_vector local;
+                                        // The update and cached paths each transform the point (0x4ae5da, 0x4ae613).
+                                        if (update)
+                                        {
+                                            S_vector point = pos * v_elems[k]->car->GetInvModelMatrix(true);
+                                            local = point;
+                                        }
+                                        else
+                                            local = pos * v_elems[k]->car->GetInvModelMatrix(false);
+                                        if ((local.x < 3.0f && local.x > -2.0f) || (local.z < 7.0f && local.z > -7.0f))
+                                            break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (k >= 0)
+                    {
+                        if (elems[slot]->external)
+                            DeactivateElem(slot, false);
+                        elems[slot] = NULL;
+                        return false;
+                    }
+                    {
+                        // The railway's vehicles, the chases' cars and the bridges
+                        std::vector<C_railway *> rails = C_railway::rlws;
+                        int k;
+                        for (k = rails.size(); k-- != 0;)
+                        {
+                            S_vector off = pos - rails[k]->GetPos();
+                            if (off.Magnitude2ZYX() < 49.0f)
+                                break;
+                        }
+                        if (k >= 0)
+                        {
+                            if (elems[slot]->external)
+                                DeactivateElem(slot, false);
+                            elems[slot] = NULL;
+                            return false;
+                        }
+                        C_game *game = act_mission->GetGame();
+                        for (k = game->sledovacka.elements.size(); k-- != 0;)
+                        {
+                            S_vector chase = game->sledovacka.elements[k].car->GetPos();
+                            S_vector off;
+                            off.z = pos.z - chase.z;
+                            off.y = pos.y - chase.y;
+                            off.x = pos.x - chase.x;
+                            if (off.Magnitude2() < 49.0f)
+                                break;
+                        }
+                        if (k >= 0)
+                        {
+                            if (elems[slot]->external)
+                                DeactivateElem(slot, false);
+                            elems[slot] = NULL;
+                            return false;
+                        }
+                        for (k = v_bridges.size(); k-- != 0;)
+                        {
+                            if (((C_bridge *)v_bridges[k].bridge)->GetState())
+                            {
+                                if (v_bridges[k].node ==
+                                        roads->nodes[elems[slot]->driver->path[0].road_node & NEARNODE_INDEX].cross0 ||
+                                    v_bridges[k].node ==
+                                        roads->nodes[elems[slot]->driver->path[0].road_node & NEARNODE_INDEX].cross1)
+                                {
+                                    // VC6 takes the first point before GetWorldPos and reads the path again afterwards.
+                                    S_vector to_bridge =
+                                        v_bridges[k].bridge->GetWorldPos() - elems[slot]->driver->path[0].pos[0];
+                                    C_driver *driver = elems[slot]->driver;
+                                    S_vector along = driver->path[1].pos[0] - driver->path.begin()[0].pos[0];
+                                    if (to_bridge.Dot(along) < 0.0f)
+                                    {
+                                        if (elems[slot]->external)
+                                            DeactivateElem(slot, false);
+                                        elems[slot] = NULL;
+                                        return false;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    if (elems[slot]->external)
+                        DeactivateElem(slot, false);
+                    elems[slot] = NULL;
+                    return false;
+                }
             }
-        }
-        else
-        {
-            v_elems.push_back(elems[slot]);
-            num_active++;
-        }
-        elems[slot]->car->SetDriver(true);
-        elems[slot]->car->SetEngineOn(true, true);
-        if (!elems[slot]->external)
-        {
-            elems[slot]->car->SetOwner(NULL, 0, 0.0f);
-            elems[slot]->car->SetDriver(true);
-        }
-        elems[slot]->car->SetEnterProtect(false);
-        if (index < 0)
-        {
-            if (!elems[slot]->police && !elems[slot]->mafia)
-                elems[slot]->passenger_model = NULL;
-            elems[slot]->getting_in = false;
-        }
-        elems[slot]->driver->speed_factor_period = (float)(rand() % 8000 + 3000);
-        elems[slot]->driver->Reset();
-        if (elems[slot]->driver->road_conn < 4)
-            roads->crossings[elems[slot]->driver->road_crossing].lanes[elems[slot]->driver->road_conn].count++;
-        {
-            std::vector<S_car_node> &np = elems[slot]->driver->path;
-            roads->crossings[np[np.size() - 1].road_node].lanes[elems[slot]->driver->end_conn].count++;
-        }
-        elems[slot]->driver->state |= driver_flags >> 16;
-        if (index < 0)
-        {
-            // The three-argument insert, not push_back: the original's budget there
-            v_elems.insert(v_elems.end(), 1, elems[slot]);
-            C_game *game = act_mission->game;
-            C_car *car = elems[slot]->car;
-            game->AddFrameForShadow(elems[slot]->frame, (E_shadow_type)1, (E_shadow_type)4, car->shadow_frame,
-                (char *)mafiaCarDatabase.GetShadowByModel(car->model_name));
-            if (elems[slot]->driver_model)
+            // The car comes alive
+            elems[slot]->active = true;
+            uint driver_flags = elems[slot]->driver->state & (DRIVER_STATE_TURN_LEFT | DRIVER_STATE_TURN_RIGHT);
+            elems[slot]->picked = 1;
+            elems[slot]->frame->SetOn(true);
+            if (index < 0)
             {
-                elems[slot]->driver_model->SetOn(true);
-                elems[slot]->driver_model->Update();
+                num_active++;
+                I3D_frame *frm = elems[slot]->frame;
+                frm->SetPos(pos);
+                frm->SetDir(dir, 0.0f);
+                I3D_frame *fr = elems[slot]->frame;
+                act_mission->scene->SetFrameSectorPos(fr, fr->GetWorldPos());
+                elems[slot]->frame->Update();
             }
-            elems[slot]->door_anim_on = false;
-            elems[slot]->driver_out = false;
-            elems[slot]->car->OpenDoor(0, 0.0f, false);
-            act_mission->game->AddDriverMan(elems[slot]->driver_model, elems[slot]->car, 0, false);
-            elems[slot]->car->analog_steer = true;
-            elems[slot]->car->analog_power = true;
-            elems[slot]->car->analog_brake = true;
-            elems[slot]->car->analog_clutch = true;
-            elems[slot]->car->SetSteer(0.0f);
+            if (!elems[slot]->external)
+            {
+                if (index < 0)
+                {
+                    elems[slot]->car->DeactivateCar(0);
+                    elems[slot]->car->Reset(8.0f, true);
+                }
+            }
+            else
+            {
+                // The external car uses the single-element overload (0x4aec9c).
+                std::vector<S_ELEMENT *>::iterator tail = v_elems.end();
+                S_ELEMENT *&selected = elems[slot];
+#if defined(_MSC_VER) && _MSC_VER == 1200
+#pragma inline_depth(0)
+#endif
+                v_elems.insert(tail, selected);
+#if defined(_MSC_VER) && _MSC_VER == 1200
+#pragma inline_depth()
+#endif
+                num_active++;
+            }
+            elems[slot]->car->SetDriver(true);
+            elems[slot]->car->SetEngineOn(true, true);
+            if (!elems[slot]->external)
+            {
+                elems[slot]->car->SetOwner(NULL, 0, 0.0f);
+                elems[slot]->car->SetDriver(true);
+            }
+            elems[slot]->car->SetEnterProtect(false);
+            if (index < 0)
+            {
+                if (!elems[slot]->police && !elems[slot]->mafia)
+                    elems[slot]->passenger_model = NULL;
+                elems[slot]->getting_in = false;
+            }
+            elems[slot]->driver->speed_factor_period = (float)(rand() % 8000 + 3000);
+            elems[slot]->driver->Reset();
+            if (elems[slot]->driver->road_conn < 4)
+                roads->crossings[elems[slot]->driver->road_crossing].lanes[elems[slot]->driver->road_conn].count++;
+            {
+                std::vector<S_car_node> &np = elems[slot]->driver->path;
+                roads->crossings[np[np.size() - 1].road_node].lanes[elems[slot]->driver->end_conn].count++;
+            }
+            elems[slot]->driver->state |= driver_flags >> 16;
+            if (index < 0)
+            {
+                // The second insertion uses the three-argument overload at 0x4aee84.
+                std::vector<S_ELEMENT *>::iterator tail = v_elems.end();
+                S_ELEMENT *&selected = elems[slot];
+#if defined(_MSC_VER) && _MSC_VER == 1200
+#pragma inline_depth(0)
+#endif
+                v_elems.insert(tail, 1, selected);
+#if defined(_MSC_VER) && _MSC_VER == 1200
+#pragma inline_depth()
+#endif
+                C_game *game = act_mission->GetGame();
+                C_car *car = elems[slot]->car;
+                game->AddFrameForShadow(elems[slot]->frame, (E_shadow_type)1, (E_shadow_type)4, car->shadow_frame,
+                    (char *)mafiaCarDatabase.GetShadowByModel(car->model_name));
+                if (elems[slot]->driver_model)
+                {
+                    elems[slot]->driver_model->SetOn(true);
+                    elems[slot]->driver_model->Update();
+                }
+                elems[slot]->door_anim_on = false;
+                elems[slot]->driver_out = false;
+                elems[slot]->car->OpenDoor(0, 0.0f, false);
+                act_mission->GetGame()->AddDriverMan(elems[slot]->driver_model, elems[slot]->car, 0, false);
+                elems[slot]->car->analog_steer = true;
+                elems[slot]->car->analog_power = true;
+                elems[slot]->car->analog_brake = true;
+                elems[slot]->car->analog_clutch = true;
+                elems[slot]->car->SetSteer(0.0f);
+            }
+            elems[slot]->car->must_steal = true;
+            elems[slot]->car->SetUnbreakable(VEHDETAIL_SLAIF | VEHDETAIL_PROJECTOR_LIGHTS);
+            elems[slot]->driver->SetStopNode(-1);
+            if (act_mission->GetGame()->night_mission)
+            {
+                elems[slot]->car->lights |= VLIGHT_MAIN;
+                if (elems[slot]->car->wake_up)
+                    elems[slot]->car->wake_up(elems[slot]->car->callback_context);
+            }
+            elems[slot]->car->SetSeatMass(0, 10.0f);
+            if (elems[slot]->passenger_model)
+                elems[slot]->car->SetSeatMass(1, 10.0f);
+            elems[slot]->car->entry_pos = S_vector(0.0f, -900000.0f, 0.0f);
+            S_CARINIT init;
+            elems[slot]->car->GetInit(&init);
+            init.steer_speed_slow = 160.0f;
+            init.steer_speed_fast = 160.0f;
+            init.steer_back_speed_slow = 260.0f;
+            init.steer_back_speed_fast = 260.0f;
+            init.brake_pct_left[0] = 90.0f;
+            init.brake_pct_right[0] = 90.0f;
+            init.stability_control = true;
+            elems[slot]->car->InitCar(&init, 0);
+            elems[slot]->car->SetDynamicCollsOn(true, elems[slot]->car->GetUpperCollOn());
+            elems[slot]->car->SetFuel(elems[slot]->car->GetTankSize());
         }
-        elems[slot]->car->must_steal = true;
-        elems[slot]->car->SetUnbreakable(VEHDETAIL_SLAIF | VEHDETAIL_PROJECTOR_LIGHTS);
-        elems[slot]->driver->SetStopNode(-1);
-        if (act_mission->game->night_mission)
-        {
-            elems[slot]->car->lights |= VLIGHT_MAIN;
-            if (elems[slot]->car->wake_up)
-                elems[slot]->car->wake_up(elems[slot]->car->callback_context);
-        }
-        elems[slot]->car->SetSeatMass(0, 10.0f);
-        if (elems[slot]->passenger_model)
-            elems[slot]->car->SetSeatMass(1, 10.0f);
-        elems[slot]->car->entry_pos = S_vector(0.0f, -900000.0f, 0.0f);
-        S_CARINIT init;
-        elems[slot]->car->GetInit(&init);
-        init.steer_speed_slow = 160.0f;
-        init.steer_speed_fast = 160.0f;
-        init.steer_back_speed_slow = 260.0f;
-        init.steer_back_speed_fast = 260.0f;
-        init.brake_pct_left[0] = 90.0f;
-        init.brake_pct_right[0] = 90.0f;
-        init.stability_control = true;
-        elems[slot]->car->InitCar(&init, 0);
-        elems[slot]->car->SetDynamicCollsOn(true, elems[slot]->car->GetUpperCollOn());
-        elems[slot]->car->SetFuel(elems[slot]->car->GetTankSize());
     }
+    else
+        elems[slot] = NULL;
     return true;
 }
 
@@ -1122,6 +1166,17 @@ bool C_traffic_car::GetNewPosInfo(ushort &node, ushort &crossing)
     return FindNodesIndex(node, crossing, dir);
 }
 
+// This copy of IsInReach adds X and Z first at 0x4afb44. The order can
+// change which crossing is just outside the camera radius.
+static __forceinline bool CrossingInReach(const S_vector &pos, float radius, const S_vector &cam_pos,
+    const S_vector &cam_dir)
+{
+    S_vector diff = pos - cam_pos;
+    float dist = diff.MagnitudeXZY();
+    float angle = cam_dir.AngleTo(diff);
+    return radius * (angle < 1.571f ? (float)((1.0f - sin(angle)) * 0.3f + 0.7f) : 0.7f) > (double)dist;
+}
+
 // Walks the road web from a crossing away from the heading, one crossing at a time, until it is out of reach of the
 // camera: crossing becomes the last one and dir the road it was entered by, false for none (PS2 name and parameters;
 // PS2's returns void and counts 300 turns)
@@ -1131,65 +1186,74 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
     std::vector<ushort> visited;
     // insert, not push_back: the original has only insert's copies (push_back adds more)
     visited.insert(visited.end(), crossing);
-    S_vector pos = roads->GetCrossings()[crossing].pos;
+    ushort cand_cross[4];
+    // The fourth candidate overwrites pos after its last read. A new pos is
+    // assigned below before the distance check and the next iteration.
+    S_vector cand[4];
+    S_vector &pos = cand[3];
+    pos = roads->GetCrossings()[crossing].pos;
     for (;;)
     {
-        float best = 3.14159f, second = 3.14159f;
-        ushort cross[4];
-        S_vector to[3];
-        int count = 0;
-        if (roads->GetCrossings()[crossing].lanes[0].cross != NEARNODE_NONE)
+        float best_angle = 3.14159f;
+        float second_angle = 3.14159f;
+        int n = 0;
+        ushort c;
+        if ((c = roads->GetCrossings()[crossing].lanes[0].cross) != NEARNODE_NONE)
         {
-            cross[count] = roads->GetCrossings()[crossing].lanes[0].cross;
-            to[count++] = roads->GetCrossings()[roads->GetCrossings()[crossing].lanes[0].cross].pos - pos;
+            cand[n] = roads->GetCrossings()[c].pos - pos;
+            cand_cross[n] = c;
+            n++;
         }
-        if (roads->GetCrossings()[crossing].lanes[1].cross != NEARNODE_NONE)
+        if ((c = roads->GetCrossings()[crossing].lanes[1].cross) != NEARNODE_NONE)
         {
-            cross[count] = roads->GetCrossings()[crossing].lanes[1].cross;
-            to[count++] = roads->GetCrossings()[roads->GetCrossings()[crossing].lanes[1].cross].pos - pos;
+            cand[n] = roads->GetCrossings()[c].pos - pos;
+            cand_cross[n] = c;
+            n++;
         }
-        if (roads->GetCrossings()[crossing].lanes[2].cross != NEARNODE_NONE)
+        if ((c = roads->GetCrossings()[crossing].lanes[2].cross) != NEARNODE_NONE)
         {
-            cross[count] = roads->GetCrossings()[crossing].lanes[2].cross;
-            to[count++] = roads->GetCrossings()[roads->GetCrossings()[crossing].lanes[2].cross].pos - pos;
+            cand[n] = roads->GetCrossings()[c].pos - pos;
+            cand_cross[n] = c;
+            n++;
         }
-        if (roads->GetCrossings()[crossing].lanes[3].cross != NEARNODE_NONE)
+        if ((c = roads->GetCrossings()[crossing].lanes[3].cross) != NEARNODE_NONE)
         {
-            cross[count] = roads->GetCrossings()[crossing].lanes[3].cross;
-            to[count++] = roads->GetCrossings()[roads->GetCrossings()[crossing].lanes[3].cross].pos - pos;
+            cand[n] = roads->GetCrossings()[c].pos - pos;
+            cand_cross[n] = c;
+            n++;
         }
-        if (!count)
+        if (n == 0)
             return false;
-        int first_dir = -1, second_dir = -1;
-        int i = count;
+        int first_dir = -1;
+        int second_dir = -1;
+        // Keep the four crossing IDs at the original stack offset for the visited checks.
+        const ushort *const &ids = cand_cross;
+        int i = n;
         do
         {
-            i--;
-            float angle = cam_dir.AngleTo(to[i]);
-            if (angle < best)
+            --i;
+            float angle = cand[i].AngleTo(cam_dir);
+            int j;
+            if (angle < best_angle)
             {
-                int j;
-                for (j = visited.size(); j--;)
-                    if (visited[j] == cross[i])
+                for (j = (int)visited.size(); j--;)
+                    if (visited[j] == ids[i])
                         break;
-                if (j < 0)
-                {
-                    second_dir = first_dir;
-                    first_dir = i;
-                    best = angle;
-                }
+                if (j >= 0)
+                    continue;
+                second_dir = first_dir;
+                first_dir = i;
+                best_angle = angle;
             }
-            else if (angle < second)
+            else if (angle < second_angle)
             {
-                int j;
-                for (j = visited.size(); j--;)
-                    if (visited[j] == cross[i])
+                for (j = (int)visited.size(); j--;)
+                    if (visited[j] == ids[i])
                         break;
-                if (j < 0)
-                {
-                    second = angle;
-                    second_dir = i;
-                }
+                if (j >= 0)
+                    continue;
+                second_dir = i;
+                second_angle = angle;
             }
         } while (i);
         if (first_dir < 0)
@@ -1197,22 +1261,25 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
         if (second_dir >= 0 && rnd() > 0.65f)
             first_dir = second_dir;
         ushort old = crossing;
-        ushort next = cross[first_dir];
-        int k = 4;
-        while (k--)
-            if (roads->GetCrossings()[next].lanes[k].cross == old)
+        ushort next = cand_cross[first_dir];
+        // The original stores the lane inside the matching iteration (0x4afa8b je -> 0x4afaaa store)
+        // and leaves dir untouched on the no-match return.
+        int lane;
+        for (lane = 4; lane--; )
+            if (roads->GetCrossings()[next].lanes[lane].cross == old)
+            {
+                dir = lane;
                 break;
-        dir = k;
-        if (dir < 0)
+            }
+        if (lane < 0)
             return false;
         crossing = next;
         visited.insert(visited.end(), crossing);
         pos = roads->GetCrossings()[crossing].pos;
-        if (!IsInReach(pos, reach))
+        if (!CrossingInReach(pos, reach, cam_pos, cam_dir))
             return true;
     }
 }
-
 // GLOBAL: GAME 0x63d87c
 static int effects_level;
 
@@ -1221,15 +1288,17 @@ static int effects_level;
 // direction). AI's, in the driving branch and the arriving one (the name is a guess).
 inline bool C_traffic_car::CheckCameraDistance(int index, const S_vector &pos)
 {
-    S_vector d(pos.x - cam_pos.x, pos.y - cam_pos.y, pos.z - cam_pos.z);
+    // The driving check calls S_vector's constructor and Magnitude (0x4b0904 and 0x4b0910).
+    // The arrival check inlines both, adding the squared Z and Y components first.
     float max_dist = remove_dist;
+    S_vector d = pos - cam_pos;
     float dist = d.Magnitude();
     if (index > -1)
         elems[index]->camera_dist = dist;
     float angle = cam_dir.AngleTo(d);
     float factor;
     if (angle < 1.571f)
-        factor = (1.0 - sin(angle)) * 0.3 + 0.7;
+        factor = (1.0 - sin(angle)) * 0.3f + 0.7f;
     else
         factor = 0.7f;
     // The negated compare is the original's (its x87 test)
@@ -1245,13 +1314,13 @@ inline bool C_traffic_car::CheckCameraDistance(int index, const S_vector &pos)
 // last crossing's semaphore and the distances, as C_sledovacka::RecompilePath does for the chases (the name is ours).
 // A function of its own, as the original's AI calls size(), the S_vector and S_vector2 operators and Magnitude out of
 // line in it. Not the same helper as ActivateElems' SetupLanes (see there).
-static inline void RecompilePath(C_driver *drv)
+inline void C_traffic_car::RecompilePath(int slot)
 {
-    int lane = drv->GetEndLane();
-    std::vector<S_car_node> *path = &drv->path;
+    int lane = elems[slot]->driver->GetEndLane();
+    std::vector<S_car_node> *path = &elems[slot]->driver->path;
     if (path)
     {
-        C_roads *roads = act_mission->GetRoads();
+        C_roads *network = act_mission->GetRoads();
         bool found = false;
         int n;
         for (n = 0; n < path->size(); n++)
@@ -1262,14 +1331,14 @@ static inline void RecompilePath(C_driver *drv)
             else if (!found)
                 continue;
             if (rn & NEARNODE_FLAG)
-                (*path)[n].speed = roads->nodes[rn & NEARNODE_INDEX].speed;
+                (*path)[n].speed = network->nodes[rn & NEARNODE_INDEX].speed;
             else
-                (*path)[n].speed = roads->crossings[rn].speed;
+                (*path)[n].speed = network->crossings[rn].speed;
             if ((*path)[n].road_node & NEARNODE_FLAG)
                 (*path)[n].reach_radius = 1.5f;
             else
                 (*path)[n].reach_radius = 3.5f;
-            (*path)[n].pos[0] = roads->GetPos((*path)[n].road_node);
+            (*path)[n].pos[0] = network->GetPos((*path)[n].road_node);
             (*path)[n].pos[1] = (*path)[n].pos[0];
             (*path)[n].pos[2] = (*path)[n].pos[0];
             (*path)[n].pos[3] = (*path)[n].pos[0];
@@ -1291,7 +1360,7 @@ static inline void RecompilePath(C_driver *drv)
             if (n > 0 && !((*path)[n - 1].road_node & NEARNODE_FLAG))
             {
                 ushort to = (*path)[n].road_node;
-                S_road_crossing &cross = roads->crossings[(*path)[n - 1].road_node];
+                S_road_crossing &cross = network->crossings[(*path)[n - 1].road_node];
                 int k;
                 for (k = 0; k < 4; k++)
                 {
@@ -1329,19 +1398,23 @@ static inline void RecompilePath(C_driver *drv)
             {
                 ushort prev = (*path)[n - 1].road_node & NEARNODE_INDEX;
                 ushort nb =
-                    roads->nodes[prev].conns[0] == (*path)[n].road_node ?
-                    roads->nodes[prev].conns[1] : roads->nodes[prev].conns[0];
-                S_vector d = roads->nodes[prev].pos - roads->nodes[nb & NEARNODE_INDEX].pos;
+                    network->nodes[prev].conns[0] == (*path)[n].road_node ?
+                    network->nodes[prev].conns[1] : network->nodes[prev].conns[0];
+                S_vector d = network->nodes[prev].pos - network->nodes[nb & NEARNODE_INDEX].pos;
                 heading = S_vector2(d.x, d.z);
             }
-            S_vector2 pts[2];
+            // AI constructs both endpoints and looks up their positions inline.
+            S_vector2 pts[2] = {S_vector2(), S_vector2()};
             int k;
             for (k = 0; k < 2; k++)
             {
-                S_vector p = roads->GetPos((*path)[ends[k]].road_node);
+                ushort idx = (*path)[ends[k]].road_node;
+                const S_vector &p = (idx & NEARNODE_FLAG) ?
+                    network->nodes[idx & NEARNODE_INDEX].pos : network->crossings[idx].pos;
                 pts[k] = S_vector2(p.x, p.z);
             }
-            S_vector2 dir = pts[1] - pts[0];
+            S_vector2 dir;
+            dir = pts[1] - pts[0];
             S_vector2 nrm(dir.y, -dir.x);
             nrm.Normalize();
             S_road_lanes *lanes = (*path)[n].lanes;
@@ -1352,11 +1425,13 @@ static inline void RecompilePath(C_driver *drv)
             {
                 if (lanes->lane[k].type == LANE_TRAFFIC || lanes->lane[k].type == LANE_SIDE)
                 {
-                    S_vector2 off = nrm * (lanes->lane[k].width * 0.5f + offset);
+                    // Round the centre at the scale call, then add the second half for the next lane.
+                    offset += lanes->lane[k].width * 0.5f;
+                    S_vector2 off = nrm * offset;
                     (*path)[n].pos[num].x += off.x;
                     (*path)[n].pos[num].z += off.y;
                     (*path)[n].lane[num++] = k;
-                    offset = lanes->lane[k].width * 0.5f + (lanes->lane[k].width * 0.5f + offset);
+                    offset += lanes->lane[k].width * 0.5f;
                     if (lanes->lane[k].type == LANE_TRAFFIC)
                         num2++;
                 }
@@ -1372,12 +1447,14 @@ static inline void RecompilePath(C_driver *drv)
             if (!(*path)[n].fixed && n < path->size() - 2)
             {
                 S_vector2 v[5];
-                S_vector p = (*path)[n - 1].pos[(*path)[n - 1].cur_lane];
+                S_vector p =
+                    elems[slot]->driver->path[n - 1].pos[elems[slot]->driver->path[n - 1].cur_lane];
                 v[0] = S_vector2(p.x, p.z);
-                v[1] = S_vector2(drv->GetEndDir().x, drv->end_dir.y);
-                for (int k = 0; k < (*path)[n + 1].num_lanes; k++)
+                // The two words of the saved heading are copied directly at 0x4b28d5.
+                v[1] = S_vector2(elems[slot]->driver->end_dir);
+                for (int k = 0; k < elems[slot]->driver->path[n + 1].num_lanes; k++)
                 {
-                    p = (*path)[n + 1].pos[k];
+                    p = elems[slot]->driver->path[n + 1].pos[k];
                     v[2] = S_vector2(p.x, p.z);
                     p = (*path)[n + 1].pos[k] - (*path)[n + 2].pos[k];
                     v[3] = S_vector2(p.x, p.z);
@@ -1403,15 +1480,16 @@ static inline void RecompilePath(C_driver *drv)
                     }
                 }
                 (*path)[n].fixed = true;
+                break;  // 0x4b2ba1 marks just the first eligible crossing.
             }
         }
-        drv->end_dir = heading;
+        elems[slot]->driver->end_dir = heading;
         int j = path->size();
         if (j > 1)
         {
             j -= 2;
             if ((*path)[j].road_node & NEARNODE_FLAG &&
-                roads->crossings[(*path)[j + 1].road_node].semaphore)
+                network->crossings[(*path)[j + 1].road_node].semaphore)
             {
                 int b;
                 for (b = C_traffic_car::v_bridges.size(); b--;)
@@ -1455,6 +1533,7 @@ inline void C_traffic_car::UpdateLockCrosses(int i, S_ELEMENT *elem, C_driver *d
     std::vector<S_car_node> &path = drv->path;
     ushort locks[6];
     int count;
+    int idx;
     if (first < 0)
         first = 0;
     if (first > path.size() - 1)
@@ -1472,18 +1551,18 @@ inline void C_traffic_car::UpdateLockCrosses(int i, S_ELEMENT *elem, C_driver *d
         int num_cross;
         if (path[first].priority)
         {
-            for (int j = next; j <= limit; j++)
+            for (; next <= limit; next++)
             {
-                if (!(path[j].road_node & NEARNODE_FLAG))
+                if (!(path[next].road_node & NEARNODE_FLAG))
                 {
-                    S_road_crossing *cr = &roads->crossings[path[j].road_node];
-                    if (path.size() == j + 1)
+                    S_road_crossing *cr = &roads->crossings[path[next].road_node];
+                    if (path.size() == next + 1)
                         lane = drv->end_conn;
                     else
                     {
                         for (lane = 4; lane--;)
                         {
-                            if (cr->conns[lane] == path[j + 1].road_node)
+                            if (cr->conns[lane] == path[next + 1].road_node)
                                 break;
                         }
                         if (lane < 0)
@@ -1491,7 +1570,7 @@ inline void C_traffic_car::UpdateLockCrosses(int i, S_ELEMENT *elem, C_driver *d
                     }
                     if (lane < 4 && lane >= 0)
                     {
-                        if (j > path.size() - 1)
+                        if (next > path.size() - 1)
                             return;
                         if (cr->lanes[lane].priority)
                         {
@@ -1504,7 +1583,7 @@ inline void C_traffic_car::UpdateLockCrosses(int i, S_ELEMENT *elem, C_driver *d
                             int in;
                             for (in = 4; in--;)
                             {
-                                if (cr->conns[in] == path[j - 1].road_node)
+                                if (cr->conns[in] == path[next - 1].road_node)
                                     break;
                             }
                             if (e == 2)
@@ -1524,7 +1603,7 @@ inline void C_traffic_car::UpdateLockCrosses(int i, S_ELEMENT *elem, C_driver *d
                                     int a;
                                     for (a = 0; a < 4; a++)
                                     {
-                                        if (cr2->lanes[a].cross == path[j].road_node)
+                                        if (cr2->lanes[a].cross == path[next].road_node)
                                             break;
                                     }
                                     if (!cr2->lanes[a].priority)
@@ -1546,7 +1625,7 @@ inline void C_traffic_car::UpdateLockCrosses(int i, S_ELEMENT *elem, C_driver *d
                                     int a;
                                     for (a = 0; a < 4; a++)
                                     {
-                                        if (cr2->lanes[a].cross == path[j].road_node)
+                                        if (cr2->lanes[a].cross == path[next].road_node)
                                             break;
                                     }
                                     if (!cr2->lanes[a].priority)
@@ -1581,7 +1660,7 @@ inline void C_traffic_car::UpdateLockCrosses(int i, S_ELEMENT *elem, C_driver *d
                                     int a;
                                     for (a = 0; a < 4; a++)
                                     {
-                                        if (cr2->lanes[a].cross == path[j].road_node)
+                                        if (cr2->lanes[a].cross == path[next].road_node)
                                             break;
                                     }
                                     if (cr2->lanes[a].priority)
@@ -1598,7 +1677,7 @@ inline void C_traffic_car::UpdateLockCrosses(int i, S_ELEMENT *elem, C_driver *d
                                     int a;
                                     for (a = 0; a < 4; a++)
                                     {
-                                        if (cr2->lanes[a].cross == path[j].road_node)
+                                        if (cr2->lanes[a].cross == path[next].road_node)
                                             break;
                                     }
                                     if (cr2->lanes[a].priority)
@@ -1611,7 +1690,7 @@ inline void C_traffic_car::UpdateLockCrosses(int i, S_ELEMENT *elem, C_driver *d
                                         cr2 = &roads->crossings[cr->lanes[others[1]].cross];
                                         for (a = 0; a < 4; a++)
                                         {
-                                            if (cr2->lanes[a].cross == path[j].road_node)
+                                            if (cr2->lanes[a].cross == path[next].road_node)
                                                 break;
                                         }
                                         lane = 0;
@@ -1645,7 +1724,7 @@ inline void C_traffic_car::UpdateLockCrosses(int i, S_ELEMENT *elem, C_driver *d
             continue;
         if (!(path[k].road_node & NEARNODE_FLAG))
         {
-            int idx = elems[i]->driver->lock_crosses.size();
+            idx = elems[i]->driver->lock_crosses.size();
             while (idx--)
             {
                 if (path[k].road_node == elems[i]->driver->lock_crosses[idx].crossing)
@@ -1678,7 +1757,7 @@ inline void C_traffic_car::UpdateLockCrosses(int i, S_ELEMENT *elem, C_driver *d
                 if (!(nn & NEARNODE_FLAG) && path[k].priority && next_flag &&
                     (!path[k + 1].semaphore_phase || (*path[k + 1].semaphore_phase & 4)))
                 {
-                    int idx = elems[i]->driver->lock_crosses.size();
+                    idx = elems[i]->driver->lock_crosses.size();
                     while (idx--)
                     {
                         if (nn == elems[i]->driver->lock_crosses[idx].crossing)
@@ -1719,8 +1798,9 @@ void C_traffic_car::AI(uint time)
     float range = 3600.0f;
     if (spawn_enabled)
     {
-        cam_pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
-        cam_dir = act_mission->GetScene()->GetActiveCamera()->GetWorldDir();
+        cam_pos = act_mission->scene->GetActiveCamera()->GetWorldPos();
+        const S_vector heading = act_mission->scene->GetActiveCamera()->GetWorldDirYZX();
+        cam_dir = heading;
         spawn_timer += time;
         if (spawn_timer >= 350)
         {
@@ -1773,11 +1853,11 @@ void C_traffic_car::AI(uint time)
     if (!spawn_enabled)
     {
         cam_pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
-        cam_dir = act_mission->GetScene()->GetActiveCamera()->GetWorldDir();
+        cam_dir = act_mission->GetScene()->GetActiveCamera()->GetWorldDirYZX();
     }
     S_vector player_pos(0.0f, 0.0f, 0.0f);
     if (!player)
-        player = act_mission->GetGame()->GetPlayer();
+        player = act_mission->game->GetPlayer();
     if (player)
         player_pos = player->GetWorldPos();
     lane_change_timer += time;
@@ -1807,7 +1887,7 @@ void C_traffic_car::AI(uint time)
                         elems[i]->door_anim_on = false;
                         elems[i]->car->OpenDoor(0, 0.0f, false);
                         elems[i]->passenger_model->LinkTo(elems[i]->frame, 1);
-                        act_mission->GetGame()->AddDriverMan(elems[i]->passenger_model, elems[i]->car, 0, false);
+                        act_mission->game->AddDriverMan(elems[i]->passenger_model, elems[i]->car, 0, false);
                         elems[i]->car->SetEngineOn(true, false);
                         elems[i]->car->SetEnterProtect1(0, true);
                         elems[i]->car->LockVehicle(false);
@@ -1835,14 +1915,17 @@ void C_traffic_car::AI(uint time)
                     S_vector pos = elems[i]->frame->GetPos();
                     const S_vector &pivot = elems[i]->car->GetVehiclePivotPos(false);
                     const S_vector &size = elems[i]->car->GetVehicleSize(false);
-                    S_vector d = size - pivot;
-                    pos += elems[i]->car->GetModelDir() * (d.z + 1.2f);
-                    S_vector right = pos;
-                    pos -= elems[i]->car->GetModelRight() * 1.7f;
-                    right += elems[i]->car->GetModelRight() * 1.7f;
+                    // The Z clearance goes through the same vector as the right exit (0x4b052b).
+                    S_vector right;
+                    right = size - pivot;
+                    pos += elems[i]->car->GetModelDir() * (right.z + 1.2f);
+                    right = pos;
+                    const float exit_offset = 1.7f;
+                    pos -= elems[i]->car->GetModelRight() * exit_offset;
+                    right += elems[i]->car->GetModelRight() * exit_offset;
                     C_traffic_generator::AddFreePersonFromCar(elems[i]->anims.GetModel(), elems[i]->car, pos, right);
                     elems[i]->car->SetOwner(NULL, 0, 0.0f);
-                    act_mission->GetGame()->DelDriverMan(elems[i]->driver_model);
+                    act_mission->game->DelDriverMan(elems[i]->driver_model);
                     elems[i]->car->SetTimeParking();
                     v_elems_parking.push_back(elems[i]);
                     elems[i]->car->SetEnterProtect1(0, true);
@@ -1864,11 +1947,14 @@ void C_traffic_car::AI(uint time)
                 }
                 continue;
             }
-            elems[i]->car->entry_pos = S_vector(0.0f, -900000.0f, 0.0f);
+            S_vector off_map;
+            off_map = S_vector(0.0f, -900000.0f, 0.0f);
+            elems[i]->car->entry_pos = off_map;
             int car_flags = 0;
             if (elems[i]->car->IsVehicleUnstable())
                 car_flags = VEHDETAIL_BODY_COLLS;
-            S_vector car_pos = elems[i]->frame->GetPos();
+            S_vector car_pos;
+            car_pos = elems[i]->frame->GetPos();
             if (elems[i]->driver->stop_node < 0)
             {
                 if (!CheckCameraDistance(i, car_pos))
@@ -1931,13 +2017,14 @@ void C_traffic_car::AI(uint time)
                     human->Duplicate(elems[i]->driver_model);
                     human->m_UserData = 0;
                     human->SetPos(elems[i]->driver_model->GetPos());
-                    human->SetDir(elems[i]->driver_model->GetDir(), 0.0f);
+                    const S_vector direction = elems[i]->driver_model->GetDirYZX();
+                    human->SetDir(direction, 0.0f);
                     human->LinkTo(elems[i]->driver_model->GetParent(), 0);
                     human->Update();
                     C_actor::DebustizeFrame(human);
                     C_human::HideLegs(human, false);
                     elems[i]->driver_model->SetOn(false);
-                    human->LinkTo(act_mission->GetScene()->GetPrimarySector(), 1);
+                    human->LinkTo(act_mission->scene->GetPrimarySector(), 1);
                     human->SetOn(true);
                     elems[i]->anims.Init(human);
                     bool s1, s2, s3, s4;
@@ -1975,8 +2062,8 @@ void C_traffic_car::AI(uint time)
                             node->cur_lane < node->num_lanes - 1 &&
                             node->lanes->lane[node->lane[node->cur_lane + 1]].type == 3)
                         {
-                            S_vector d(node->pos[node->cur_lane].x - car_pos.x, node->pos[node->cur_lane].y - car_pos.y,
-                                node->pos[node->cur_lane].z - car_pos.z);
+                            const S_vector &d = S_vector(node->pos[node->cur_lane].x - car_pos.x,
+                                node->pos[node->cur_lane].y - car_pos.y, node->pos[node->cur_lane].z - car_pos.z);
                             float dist = d.Magnitude();
                             if (dist > 25.0f)
                             {
@@ -2010,7 +2097,7 @@ void C_traffic_car::AI(uint time)
                     roads->crossings[elems[i]->driver->road_crossing].lanes[elems[i]->driver->road_conn].count--;
                 int k = 0;
                 C_driver *drv = elems[i]->driver;
-                ushort from = drv->path[drv->next_node - 2].road_node;
+                const ushort &from = drv->path[drv->next_node - 2].road_node;
                 ushort to = drv->path[drv->next_node - 1].road_node;
                 for (k = 0; k < 4; k++)
                 {
@@ -2057,7 +2144,7 @@ void C_traffic_car::AI(uint time)
                     bool passed = drv->next_node > 0;
                     if (passed)
                         drv->next_node--;
-                    int count = elems[i]->driver->path.size() - elems[i]->driver->next_node;
+                    int count = elems[i]->driver->GetPath().size() - elems[i]->driver->next_node;
                     int j;
                     for (j = 0; j < count; j++)
                         elems[i]->driver->path[j] = elems[i]->driver->path[elems[i]->driver->next_node + j];
@@ -2067,11 +2154,12 @@ void C_traffic_car::AI(uint time)
                     if (passed)
                         elems[i]->driver->next_node++;
                 }
-                if (!(last_node & NEARNODE_FLAG) && (prev_node & NEARNODE_FLAG) &&
+                const uint node_mask = NEARNODE_FLAG;
+                if (!(last_node & node_mask) && (prev_node & node_mask) &&
                     act_mission->GetRoads()->NPC_FindPathToNextCross1(last_node, elems[i]->driver->end_conn,
                         &elems[i]->driver->path))
                 {
-                    RecompilePath(elems[i]->driver);
+                    RecompilePath(i);
                     PrepareNextDir(i, true);
                 }
                 else
@@ -2126,22 +2214,24 @@ inline bool C_traffic_car::PrepareNextDir(int index, bool count_road)
     ushort prev = path0[path0.size() - 2].road_node;
     ushort prev_idx;
     ushort conn_idx[4];
-    ushort order[3];
-    ushort ins;
+    ushort order[4];
     float angle[4];
-    S_vector2 dir;
-    S_vector2 v;
     float ratio[4];
     S_road_node *pn = &roads->GetNodes()[prev & NEARNODE_INDEX];
-    dir = S_vector2(roads->GetCrossings()[cross].pos.x - pn->pos.x, roads->GetCrossings()[cross].pos.z - pn->pos.z);
+    S_vector delta = roads->GetCrossings()[cross].pos - pn->pos;
+    S_vector2 heading[2];
+    heading[0] = S_vector2(delta.x, delta.z);
     int n = 0;
-    for (int i = 0; i < 4; i++)
+    int lane;
+    int j;
+    int i;
+    for (i = 0; i < 4; i++)
     {
         if (roads->GetCrossings()[cross].lanes[i].cross != NEARNODE_NONE &&
             roads->GetCrossings()[cross].conns[i] != prev && roads->GetCrossings()[cross].conns[i] != NEARNODE_NONE)
         {
             int count = 0;
-            for (int j = 0; j < 4; j++)
+            for (j = 0; j < 4; j++)
             {
                 if (roads->GetCrossings()[cross].lanes[i].lane[j].type == LANE_TRAFFIC)
                     count++;
@@ -2149,30 +2239,28 @@ inline bool C_traffic_car::PrepareNextDir(int index, bool count_road)
             if (count)
             {
                 conn_idx[n] = i;
-                v = S_vector2(
-                    roads->GetNodes()[roads->GetCrossings()[cross].conns[i] & NEARNODE_INDEX].pos.x -
-                        roads->GetCrossings()[cross].pos.x,
-                    roads->GetNodes()[roads->GetCrossings()[cross].conns[i] & NEARNODE_INDEX].pos.z -
-                        roads->GetCrossings()[cross].pos.z);
-                angle[n] = AngleTo2(v, dir);
-                int used = roads->GetCrossings()[cross].lanes[i].count + 1;
-                int capacity = roads->GetCrossings()[cross].lanes[i].capacity;
-                if (used > capacity)
-                    ratio[n] = (float)used / capacity;
+                delta = roads->GetNodes()[roads->GetCrossings()[cross].conns[i] & NEARNODE_INDEX].pos -
+                        roads->GetCrossings()[cross].pos;
+                heading[1] = S_vector2(delta.x, delta.z);
+                angle[n] = AngleTo2(heading[1], heading[0]);
+                S_road_lanes &exit_lanes = roads->GetCrossings()[cross].lanes[i];
+                if (exit_lanes.count + 1 > exit_lanes.capacity)
+                    ratio[n] = (float)(exit_lanes.count + 1) / exit_lanes.capacity;
                 else
                     ratio[n] = 0.0f;
                 if (i > 0)
                 {
-                    int j;
-                    for (j = n; j--;)
+                        for (j = n; j--;)
                     {
                         if (ratio[order[j]] <= ratio[n])
                             break;
                     }
-                    ins = j + 1;
-                    for (int k = n; k > ins; k--)
+                    // The incoming road leaves at most three exits. The fourth slot holds the insertion index.
+                    ushort &insert_at = order[3];
+                    insert_at = j + 1;
+                    for (int k = n; k > insert_at; k--)
                         order[k] = order[k - 1];
-                    order[ins] = n;
+                    order[insert_at] = n;
                 }
                 else
                     order[0] = 0;
@@ -2184,17 +2272,16 @@ inline bool C_traffic_car::PrepareNextDir(int index, bool count_road)
     }
     if (n == 0)
     {
-        int k;
-        for (k = 4; k--;)
+        for (i = 4; i--;)
         {
-            if (roads->GetCrossings()[cross].conns[k] == prev)
+            if (roads->GetCrossings()[cross].conns[i] == prev)
                 break;
         }
         int count = 0;
-        elems[index]->driver->SetEndConn(k);
-        int lane = elems[index]->driver->path[elems[index]->driver->GetPath().size() - 1].cur_lane;
-        S_road_lanes &rl = roads->GetCrossings()[cross].lanes[k];
-        for (int j = 0; j < 4; j++)
+        elems[index]->driver->SetEndConn(i);
+        lane = elems[index]->driver->path[elems[index]->driver->GetPath().size() - 1].cur_lane;
+        S_road_lanes &rl = roads->GetCrossings()[cross].lanes[i];
+        for (j = 0; j < 4; j++)
         {
             if (rl.lane[j].type == LANE_TRAFFIC)
                 count++;
@@ -2212,18 +2299,17 @@ inline bool C_traffic_car::PrepareNextDir(int index, bool count_road)
         if (ratio[order[z]] > 0.0f)
             break;
     }
-    int choice;
     if (z == 0)
-        choice = order[0];
+        i = order[0];
     else
-        choice = order[rand() % z];
-    ushort conn = conn_idx[choice];
-    int count = 0;
+        i = order[rand() % z];
+    ushort conn = conn_idx[i];
     elems[index]->driver->end_conn = conn;
-    int lane = elems[index]->driver->path[elems[index]->driver->GetPath().size() - 1].cur_lane;
+    int count = 0;
+    lane = elems[index]->driver->GetPath()[elems[index]->driver->GetPath().size() - 1].cur_lane;
     int lane_list[4];
     S_road_lanes &rl2 = roads->GetCrossings()[cross].lanes[conn];
-    for (int j = 0; j < 4; j++)
+    for (j = 0; j < 4; j++)
     {
         if (rl2.lane[j].type == LANE_TRAFFIC)
             lane_list[count++] = j;
@@ -2231,24 +2317,24 @@ inline bool C_traffic_car::PrepareNextDir(int index, bool count_road)
     int score = 0;
     if (n == 3)
     {
-        for (int j = n; j--;)
+        for (j = n; j--;)
         {
-            if (j != choice)
+            if (j != i)
             {
-                if (angle[choice] <= angle[j])
+                if (angle[i] <= angle[j])
                     score--;
-                if (angle[choice] >= angle[j])
+                if (angle[i] >= angle[j])
                     score++;
             }
         }
     }
     else if (n == 2)
     {
-        int other = 1 - choice;
-        if (fabs(angle[choice]) > fabs(angle[other]))
-            score = angle[choice] > angle[other] ? 1 : -1;
-        else if (fabs(fabs(angle[choice]) - fabs(angle[other])) < 0.35f)
-            score = angle[choice] > 0.0f ? 1 : -1;
+        int other = 1 - i;
+        if (fabs(angle[i]) > fabs(angle[other]))
+            score = angle[i] > angle[other] ? 1 : -1;
+        else if (fabs(fabs(angle[i]) - fabs(angle[other])) < 0.35f)
+            score = angle[i] > 0.0f ? 1 : -1;
     }
     if (score > 0)
     {
@@ -2337,14 +2423,12 @@ inline void C_traffic_car::ClearBlocking(int index, int i)
     }
 }
 
-// The lanes of a road of a crossing that lead to the crossing (the name is ours): their indices into list, and how
-// many. A road without a crossing at its end counts all four lanes. An inline function with the road by reference:
-// the original's LockCrossing keeps the roads it passes (to, p) in memory, each assignment stored at once, and a
-// macro's or a value parameter's code is far from it.
-static inline int GetRoadLanes(C_roads *roads, S_road_crossing *crossing, const S_LOCKCROSS &lock, const int &road,
-    int *list)
+// Append the lane indices leading to the crossing, from the opposite end of the road. A road without a
+// crossing at its other end contributes all four lanes. The caller resets n before each group of alternatives.
+// Passing roads by reference makes VC6 reload the crossing table after writes to lane counters.
+static inline void AppendRoadLanes(C_roads *const &roads, S_road_crossing *crossing, const S_LOCKCROSS &lock,
+    int road, int *list, int &n)
 {
-    int n = 0;
     ushort other = crossing->lanes[road].cross;
     if (other == NEARNODE_NONE)
     {
@@ -2360,29 +2444,39 @@ static inline int GetRoadLanes(C_roads *roads, S_road_crossing *crossing, const 
             if (back->lanes[j].cross == lock.crossing)
                 break;
         }
+        S_road_lanes *row = &back->lanes[j];
         for (int l = 0; l < 4; l++)
         {
-            if (back->lanes[j].lane[l].type == LANE_TRAFFIC)
+            if (row->lane[l].type == LANE_TRAFFIC)
                 list[n++] = l;
         }
     }
-    return n;
 }
 
-// The lanes of the crossing at a node of the car's path that the car holds while it drives through (PS2 name and
-// parameters: the element and the node's index in its driver's path): counted in the crossing's lanes and kept as a
-// lock of the driver, which ClearBlocking puts back. Only for crossings of three or four roads. The locks' two
-// statements are written at each site: as inline helpers they take the budget GetRoadLanes' 17 calls need. Open: the
-// original stores to and p to their homes at every assignment and reads n from its home in the loops (ours keeps
-// them in registers), and reaches the crossings' array through the value it loaded at the start.
+static inline void ReserveFirstLane(S_road_crossing *crossing, S_LOCKCROSS &lock, const int &road, const int &lane)
+{
+    crossing->lanes[road].lane[lane].count[1]++;
+    lock.first[road][lane] = true;
+}
+
+static inline void ReserveSecondLane(S_road_crossing *crossing, S_LOCKCROSS &lock, const int &road, const int &lane)
+{
+    lock.second[road][lane] = true;
+    crossing->lanes[road].lane[lane].count[0]++;
+}
+
+// Count the lanes held at a three- or four-way crossing and record them in the driver's lock for ClearBlocking.
+// The PS2 parameters are the element and the node's index in its driver's path. Keeping the two writes explicit
+// in the other branches leaves room for VC6 to inline all 17 calls to AppendRoadLanes. The original still spills
+// more of the road indices and lane counts.
 // FUNCTION: GAME 0x4b3ea0
 void C_traffic_car::LockCrossing(int index, int i)
 {
     C_driver *driver = elems[index]->driver;
     int num_lanes = 0;
-    S_car_node *node = &driver->GetPath()[i];
-    ushort cross = node->road_node;
-    S_road_crossing *crossing = &roads->GetCrossings()[cross];
+    S_car_node *const node = &driver->GetPath()[i];
+    const ushort &cross = node->road_node;
+    S_road_crossing *const crossing = &roads->GetCrossings()[cross];
     S_LOCKCROSS lock;
     int lanes[4];
     int j;
@@ -2405,11 +2499,16 @@ void C_traffic_car::LockCrossing(int index, int i)
     }
     else
     {
-        for (to = 4; to--;)
+        for (j = 4; j--;)
         {
-            if (crossing->conns[to] == node[1].road_node)
-                break;
+            if (crossing->conns[j] == node[1].road_node)
+            {
+                to = j;
+                goto found_connection;
+            }
         }
+        to = -1;
+    found_connection:
         next_lane = node[1].cur_lane;
     }
     for (int l = 0; l < 4; l++)
@@ -2426,15 +2525,18 @@ void C_traffic_car::LockCrossing(int index, int i)
             if (crossing->conns[from] == node[-1].road_node)
                 break;
         }
-        int next = from + 1;
+        // Keep one side-road index for both turns. VC6 reuses its slot for others[0] at four-way crossings.
+        int p = from + 1;
+        int next = p;
         if (next > 2)
             next = 0;
         if (next == to)
         {
-            int p = from - 1;
+            p = from - 1;
             if (p < 0)
                 p = 2;
-            n = GetRoadLanes(roads, crossing, lock, p, lanes);
+            n = 0;
+            AppendRoadLanes(roads, crossing, lock, p, lanes, n);
             if (fabs(crossing->lanes[p].angle + crossing->lanes[to].angle - PI) < 0.35f)
             {
                 for (j = 0; j < n; j++)
@@ -2487,9 +2589,12 @@ void C_traffic_car::LockCrossing(int index, int i)
                     }
                 }
             }
+            // When the remaining road makes a straight pair, the outgoing road also takes every first lock
+            // and all but the last second lock (0x4b4348 through 0x4b4423).
+            n = 0;
             if (fabs(crossing->lanes[p].angle + crossing->lanes[to].angle - PI) < 0.35f)
             {
-                n = GetRoadLanes(roads, crossing, lock, to, lanes);
+                AppendRoadLanes(roads, crossing, lock, to, lanes, n);
                 for (j = 0; j < n; j++)
                 {
                     crossing->lanes[to].lane[lanes[j]].count[1]++;
@@ -2503,77 +2608,71 @@ void C_traffic_car::LockCrossing(int index, int i)
             }
             else if (fabs(crossing->lanes[p].angle - PI) < 0.35f)
             {
-                n = GetRoadLanes(roads, crossing, lock, to, lanes);
-                if (n != 0)
-                {
-                    lock.second[to][lanes[0]] = true;
-                    crossing->lanes[to].lane[lanes[0]].count[0]++;
-                }
-            }
-            else if (fabs(crossing->lanes[to].angle - PI) < 0.35f)
-            {
-                n = GetRoadLanes(roads, crossing, lock, to, lanes);
-                if (n != 0)
-                {
-                    lock.second[to][lanes[0]] = true;
-                    crossing->lanes[to].lane[lanes[0]].count[0]++;
-                }
-            }
-            else
-            {
-                n = GetRoadLanes(roads, crossing, lock, to, lanes);
-                if (n != 0)
-                {
-                    lock.second[to][lanes[0]] = true;
-                    crossing->lanes[to].lane[lanes[0]].count[0]++;
-                }
-            }
-        }
-        else
-        {
-            int p = from + 1;
-            if (p > 2)
-                p = 0;
-            if (fabs(crossing->lanes[p].angle + crossing->lanes[to].angle - PI) < 0.35f)
-            {
-                n = GetRoadLanes(roads, crossing, lock, p, lanes);
+                AppendRoadLanes(roads, crossing, lock, to, lanes, n);
                 for (j = 0; j < n; j++)
                 {
-                    crossing->lanes[p].lane[lanes[j]].count[1]++;
-                    lock.first[p][lanes[j]] = true;
-                    if (j < n - 1 && next_lane == 0)
+                    crossing->lanes[to].lane[lanes[j]].count[1]++;
+                    lock.first[to][lanes[j]] = true;
+                    if (j < n - 1)
                     {
-                        lock.second[p][lanes[j]] = true;
-                        crossing->lanes[p].lane[lanes[j]].count[0]++;
+                        lock.second[to][lanes[j]] = true;
+                        crossing->lanes[to].lane[lanes[j]].count[0]++;
                     }
                 }
             }
             else if (fabs(crossing->lanes[to].angle - PI) < 0.35f)
             {
-                n = GetRoadLanes(roads, crossing, lock, p, lanes);
+                AppendRoadLanes(roads, crossing, lock, to, lanes, n);
                 if (n != 0)
                 {
-                    crossing->lanes[p].lane[lanes[n - 1]].count[1]++;
-                    lock.first[p][lanes[n - 1]] = true;
-                }
-            }
-            else if (fabs(crossing->lanes[p].angle - PI) < 0.35f)
-            {
-                n = GetRoadLanes(roads, crossing, lock, p, lanes);
-                if (n != 0 && num_lanes < 2)
-                {
-                    lock.second[p][lanes[0]] = true;
-                    crossing->lanes[p].lane[lanes[0]].count[0]++;
+                    crossing->lanes[to].lane[lanes[0]].count[0]++;
+                    lock.second[to][lanes[0]] = true;
                 }
             }
             else
             {
-                n = GetRoadLanes(roads, crossing, lock, p, lanes);
-                if (n != 0 && num_lanes < 2)
+                AppendRoadLanes(roads, crossing, lock, to, lanes, n);
+                if (n != 0)
                 {
-                    lock.second[p][lanes[0]] = true;
-                    crossing->lanes[p].lane[lanes[0]].count[0]++;
+                    crossing->lanes[to].lane[lanes[0]].count[0]++;
+                    lock.second[to][lanes[0]] = true;
                 }
+            }
+        }
+        else
+        {
+            if (p > 2)
+                p = 0;
+            n = 0;
+            if (fabs(crossing->lanes[p].angle + crossing->lanes[to].angle - PI) < 0.35f)
+            {
+                AppendRoadLanes(roads, crossing, lock, p, lanes, n);
+                for (j = 0; j < n; j++)
+                {
+                    ReserveFirstLane(crossing, lock, p, lanes[j]);
+                    if (j < n - 1 && next_lane == 0)
+                        ReserveSecondLane(crossing, lock, p, lanes[j]);
+                }
+            }
+            else if (fabs(crossing->lanes[to].angle - PI) < 0.35f)
+            {
+                AppendRoadLanes(roads, crossing, lock, p, lanes, n);
+                if (n != 0)
+                {
+                    ReserveFirstLane(crossing, lock, p, lanes[n - 1]);
+                }
+            }
+            else if (fabs(crossing->lanes[p].angle - PI) < 0.35f)
+            {
+                AppendRoadLanes(roads, crossing, lock, p, lanes, n);
+                if (n != 0 && num_lanes < 2)
+                    ReserveSecondLane(crossing, lock, p, lanes[0]);
+            }
+            else
+            {
+                AppendRoadLanes(roads, crossing, lock, p, lanes, n);
+                if (n != 0 && num_lanes < 2)
+                    ReserveSecondLane(crossing, lock, p, lanes[0]);
             }
         }
     }
@@ -2600,7 +2699,8 @@ void C_traffic_car::LockCrossing(int index, int i)
         }
         if (((from - 1) & 3) == to)
         {
-            n = GetRoadLanes(roads, crossing, lock, others[0], lanes);
+            n = 0;
+            AppendRoadLanes(roads, crossing, lock, others[0], lanes, n);
             if (num_lanes > 1)
             {
                 if (n != 0)
@@ -2617,16 +2717,18 @@ void C_traffic_car::LockCrossing(int index, int i)
                     lock.first[others[0]][lanes[j]] = true;
                 }
             }
-            n = GetRoadLanes(roads, crossing, lock, others[1], lanes);
+            n = 0;
+            AppendRoadLanes(roads, crossing, lock, others[1], lanes, n);
             if (num_lanes < 2 && n != 0)
             {
-                lock.second[others[1]][lanes[0]] = true;
                 crossing->lanes[others[1]].lane[lanes[0]].count[0]++;
+                lock.second[others[1]][lanes[0]] = true;
             }
         }
         else if (((from + 1) & 3) == to)
         {
-            n = GetRoadLanes(roads, crossing, lock, others[0], lanes);
+            n = 0;
+            AppendRoadLanes(roads, crossing, lock, others[0], lanes, n);
             if (num_lanes < 2)
             {
                 for (j = 0; j < n; j++)
@@ -2650,15 +2752,16 @@ void C_traffic_car::LockCrossing(int index, int i)
                     }
                 }
             }
-            n = GetRoadLanes(roads, crossing, lock, others[1], lanes);
+            n = 0;
+            AppendRoadLanes(roads, crossing, lock, others[1], lanes, n);
             if (num_lanes > 1)
             {
                 if (n != 0)
                 {
                     crossing->lanes[others[1]].lane[lanes[0]].count[1]++;
                     lock.first[others[1]][lanes[0]] = true;
-                    lock.second[others[1]][lanes[0]] = true;
                     crossing->lanes[others[1]].lane[lanes[0]].count[0]++;
+                    lock.second[others[1]][lanes[0]] = true;
                 }
             }
             else
@@ -2669,52 +2772,60 @@ void C_traffic_car::LockCrossing(int index, int i)
                     lock.first[others[1]][lanes[j]] = true;
                     if (j == 0)
                     {
-                        lock.second[others[1]][lanes[0]] = true;
                         crossing->lanes[others[1]].lane[lanes[0]].count[0]++;
+                        lock.second[others[1]][lanes[0]] = true;
                     }
                 }
             }
-            n = GetRoadLanes(roads, crossing, lock, to, lanes);
+            n = 0;
+            AppendRoadLanes(roads, crossing, lock, to, lanes, n);
             for (j = 0; j < n; j++)
             {
-                crossing->lanes[to].lane[lanes[j]].count[1]++;
-                lock.first[to][lanes[j]] = true;
+                int lane = lanes[j];
+                crossing->lanes[to].lane[lane].count[1]++;
+                lock.first[to][lane] = true;
                 if (j == 0)
                 {
-                    lock.second[to][lanes[0]] = true;
                     crossing->lanes[to].lane[lanes[0]].count[0]++;
+                    lock.second[to][lanes[0]] = true;
                 }
             }
         }
         else
         {
-            n = GetRoadLanes(roads, crossing, lock, others[0], lanes);
+            n = 0;
+            AppendRoadLanes(roads, crossing, lock, others[0], lanes, n);
             for (j = 0; j < n; j++)
             {
                 crossing->lanes[others[0]].lane[lanes[j]].count[1]++;
                 lock.first[others[0]][lanes[j]] = true;
                 if (j == 0 && next_lane == 0)
                 {
+                    S_road_lanes &row = crossing->lanes[others[0]];
+                    row.lane[lanes[0]].count[0]++;
                     lock.second[others[0]][lanes[0]] = true;
-                    crossing->lanes[others[0]].lane[lanes[0]].count[0]++;
                 }
             }
-            n = GetRoadLanes(roads, crossing, lock, others[1], lanes);
+            n = 0;
+            AppendRoadLanes(roads, crossing, lock, others[1], lanes, n);
             for (j = 0; j < n; j++)
             {
                 crossing->lanes[others[1]].lane[lanes[j]].count[1]++;
                 lock.first[others[1]][lanes[j]] = true;
                 if (j < n - 1 || next_lane == num_lanes - 1)
                 {
+                    S_road_lanes &row = crossing->lanes[others[1]];
+                    row.lane[lanes[j]].count[0]++;
                     lock.second[others[1]][lanes[j]] = true;
-                    crossing->lanes[others[1]].lane[lanes[j]].count[0]++;
                 }
             }
-            n = GetRoadLanes(roads, crossing, lock, to, lanes);
+            n = 0;
+            AppendRoadLanes(roads, crossing, lock, to, lanes, n);
             if (n != 0)
             {
-                lock.second[to][lanes[0]] = true;
-                crossing->lanes[to].lane[lanes[0]].count[0]++;
+                int lane = lanes[0];
+                crossing->lanes[to].lane[lane].count[0]++;
+                lock.second[to][lane] = true;
             }
         }
     }
@@ -2774,6 +2885,7 @@ void C_traffic_car::Update(uint time)
 // FUNCTION: GAME 0x4b54a0
 void C_traffic_car::GameInit()
 {
+    int slot;
     spawn_enabled = true;
     C_actor::GameInit();
     elems = NULL;
@@ -2802,7 +2914,8 @@ void C_traffic_car::GameInit()
         else
             total += names[n].weight;
     }
-    if (total == 0.0f)
+    const bool &no_weight = total == 0.0f;
+    if (no_weight)
         return;
     num_elems = (int)(data_num_elems * elems_coefff);
     if (elems_coefff > 0.05f && !num_elems)
@@ -2822,15 +2935,17 @@ void C_traffic_car::GameInit()
     {
         float scale = 1.0f / total;
         int k = 0;
-        int m = 0;
-        while (m < TRAFFIC_NAME_ORDER_SIZE)
+        slot = 0;
+        for (;;)
         {
             float x = scale * names[k].weight;
             if (names[k].police)
                 x *= police_coefff;
             else if (names[k].mafia)
                 x *= mafian_coefff;
-            acc[k] += x;
+            // VC6 must round the accumulator to float before the threshold test.
+            float &weight = acc[k];
+            weight += x;
             // The negated compare is the original's (its x87 test)
             if (!(acc[k] >= 1.0f))
             {
@@ -2839,10 +2954,11 @@ void C_traffic_car::GameInit()
                 continue;
             }
             acc[k] -= 1.0f;
-            name_order[m] = k;
+            name_order[slot] = k;
             if (++k >= num_names)
                 k = 0;
-            m++;
+            if (++slot >= TRAFFIC_NAME_ORDER_SIZE)
+                break;
         }
     }
     pool_sizes = new int[num_names];
@@ -2872,13 +2988,12 @@ void C_traffic_car::GameInit()
         int ncolors = mafiaCarDatabase.GetCarMaxColor(mafiaCarDatabase.GetIDByModel(names[i].name, 0, 0) & 0xffff) + 1;
         for (int k2 = ncolors; k2--;)
             colors[k2] = true;
-        int last;
-        for (last = 10; last--;)
+        for (slot = 10; slot--;)
         {
-            if (colors[last])
+            if (colors[slot])
                 break;
         }
-        if (last < 0)
+        if (slot < 0)
         {
             if (as1)
                 as1->Release();
@@ -2891,13 +3006,17 @@ void C_traffic_car::GameInit()
             GameDone();
             return;
         }
-        if (ncolors > names[i].max_colors)
+        const int max_colors = names[i].max_colors;
+        if (ncolors > max_colors)
         {
             if (i % 2)
-                memset(colors + names[i].max_colors, 0, 10 - names[i].max_colors);
+            {
+                for (int c = max_colors; c < 10; c++)
+                    colors[c] = false;
+            }
             else
             {
-                for (int k3 = 0; k3 < ncolors - names[i].max_colors; k3++)
+                for (int k3 = ncolors - max_colors; k3--;)
                     colors[k3] = false;
             }
         }
@@ -2925,7 +3044,7 @@ void C_traffic_car::GameInit()
             else
             {
                 pools[i][j].frame = driver->CreateFrame(FRAME_MODEL);
-                model_cache.Open((I3D_model *)pools[i][j].frame, buff, 0, NULL, NULL, NULL);
+                model_cache.OpenTrafficModel((I3D_model *)pools[i][j].frame, buff, 0, NULL, NULL, NULL);
                 created = true;
             }
             pools[i][j].police = names[i].police;
@@ -2965,7 +3084,7 @@ void C_traffic_car::GameInit()
                 pools[i][j].car->SetPoliceCar(true);
                 pools[i][j].driver_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
                 // STRING: GAME 0x634a64
-                if (model_cache.Open(pools[i][j].driver_model, "pol01.i3d", 0, NULL, NULL, NULL) == I3D_OK)
+                if (model_cache.OpenTrafficModel(pools[i][j].driver_model, "pol01.i3d", 0, NULL, NULL, NULL) == I3D_OK)
                 {
                     C_actor::DebustizeFrame(pools[i][j].driver_model);
                     C_actor::NoShadowFrame(pools[i][j].driver_model);
@@ -2991,7 +3110,8 @@ void C_traffic_car::GameInit()
                 if (pools[i][j].car->GetNumSeats() > 1)
                 {
                     pools[i][j].passenger_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-                    if (model_cache.Open(pools[i][j].passenger_model, "pol11.i3d", 0, NULL, NULL, NULL) == I3D_OK)
+                    if (model_cache.OpenTrafficModel(
+                            pools[i][j].passenger_model, "pol11.i3d", 0, NULL, NULL, NULL) == I3D_OK)
                     {
                         C_actor::DebustizeFrame(pools[i][j].passenger_model);
                         C_actor::NoShadowFrame(pools[i][j].passenger_model);
@@ -3028,7 +3148,8 @@ void C_traffic_car::GameInit()
                     model_name = models[rand() % num_models];
                 else
                     model_name = "czena06.i3d";
-                if (model_cache.Open(pools[i][j].driver_model, model_name, 0, NULL, NULL, NULL) == I3D_OK)
+                if (model_cache.OpenTrafficDriver(
+                        pools[i][j].driver_model, model_name, 0, NULL, NULL, NULL) == I3D_OK)
                 {
                     C_actor::DebustizeFrame(pools[i][j].driver_model);
                     C_actor::NoShadowFrame(pools[i][j].driver_model);
@@ -3053,12 +3174,14 @@ void C_traffic_car::GameInit()
                 }
                 if (pools[i][j].car->GetNumSeats() > 1)
                 {
-                    pools[i][j].passenger_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+                    // Pick the passenger before CreateFrame, as at 0x4b7271.
                     if (num_models)
                         model_name = models[rand() % num_models];
                     else
                         model_name = "czena06.i3d";
-                    if (model_cache.Open(pools[i][j].passenger_model, model_name, 0, NULL, NULL, NULL) == I3D_OK)
+                    pools[i][j].passenger_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+                    if (model_cache.OpenTrafficModel(
+                            pools[i][j].passenger_model, model_name, 0, NULL, NULL, NULL) == I3D_OK)
                     {
                         C_actor::DebustizeFrame(pools[i][j].passenger_model);
                         C_actor::NoShadowFrame(pools[i][j].passenger_model);
@@ -3086,15 +3209,16 @@ void C_traffic_car::GameInit()
             {
                 pools[i][j].driver_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
                 std::vector<char *> models;
-                mafiaCarDatabase.GetPlayersByCivilMask(
-                    mafiaCarDatabase.GetCivilMaskByModel(pools[i][j].car->GetModelName()), &models);
+                const uint civil_mask = mafiaCarDatabase.GetCivilMaskByModel(pools[i][j].car->GetModelName());
+                mafiaCarDatabase.GetPlayersByCivilMask(civil_mask, &models);
                 int num_models = models.size();
                 const char *model_name;
                 if (num_models)
                     model_name = models[rand() % num_models];
                 else
                     model_name = "czena06.i3d";
-                if (model_cache.Open(pools[i][j].driver_model, model_name, 0, NULL, NULL, NULL) == I3D_OK)
+                if (model_cache.OpenTrafficDriver(
+                        pools[i][j].driver_model, model_name, 0, NULL, NULL, NULL) == I3D_OK)
                 {
                     C_actor::DebustizeFrame(pools[i][j].driver_model);
                     C_actor::NoShadowFrame(pools[i][j].driver_model);
@@ -3150,28 +3274,37 @@ void C_traffic_car::GameInit()
         std::vector<C_actor *> &all = act_mission->GetActors();
         for (int n2 = all.size(); n2--;)
         {
-            if (all[n2]->GetType() != ACTOR_BRIDGE)
-                continue;
-            ushort node = roads->GetNearNode(all[n2]->GetWorldPos()) & NEARNODE_INDEX;
-            S_vector d0 = roads->crossings[roads->nodes[node].cross0].pos - all[n2]->GetWorldPos();
-            S_vector d1 = roads->crossings[roads->nodes[node].cross1].pos - all[n2]->GetWorldPos();
-            S_BRIDGE bridge;
-            bridge.bridge = all[n2];
-            if (d0.x * d0.x + d0.z * d0.z + d0.y * d0.y < d1.x * d1.x + d1.z * d1.z + d1.y * d1.y)
-                bridge.node = roads->nodes[node].cross0;
-            else
-                bridge.node = roads->nodes[node].cross1;
-            v_bridges.push_back(bridge);
+            if (all[n2]->GetType() == ACTOR_BRIDGE)
+            {
+                S_BRIDGE bridge;
+                C_actor *const *list = all.begin();
+                bridge.bridge = list[n2];
+                ushort node = roads->GetNearNode(list[n2]->GetWorldPos()) & NEARNODE_INDEX;
+                // Reload the actors after GetNearNode. Keep a reference to the crossing so
+                // GetWorldPos runs before its coordinates are read (0x4b7de1).
+                list = all.begin();
+                const S_vector &point = roads->crossings[roads->nodes[node].cross0].pos;
+                const S_vector d0 = point - list[n2]->GetWorldPos();
+                const S_vector d1 = roads->crossings[roads->nodes[node].cross1].pos - all[n2]->GetWorldPos();
+                // Group X with Z before adding Y (0x4b7e4d). The nearer crossing can change on a tie.
+                if ((d0.z * d0.z + d0.x * d0.x) + d0.y * d0.y <
+                    (d1.z * d1.z + d1.x * d1.x) + d1.y * d1.y)
+                    bridge.node = roads->nodes[node & NEARNODE_INDEX].cross0;
+                else
+                    bridge.node = roads->nodes[node & NEARNODE_INDEX].cross1;
+                v_bridges.push_back(bridge);
+            }
         }
     }
     for (int n3 = C_actor::GetGlobalActors().size(); n3--;)
     {
-        if (C_actor::GetGlobalActors()[n3]->GetType() == ACTOR_CAR)
+        std::vector<C_actor *> &roster = C_actor::GetGlobalActors();
+        if (roster[n3]->GetType() == ACTOR_CAR)
         {
             // STRING: GAME 0x634a1c
-            if (!strncmp("Corle auto", C_actor::GetGlobalActors()[n3]->GetFrame()->GetName(), 10))
+            if (!strncmp("Corle auto", roster[n3]->GetFrame()->GetName(), 10))
             {
-                int v = atoi(C_actor::GetGlobalActors()[n3]->GetFrame()->GetName() + 10);
+                const int &v = atoi(C_actor::GetGlobalActors()[n3]->GetFrame()->GetName() + 10);
                 if (v > cores_count)
                     cores_count = v + 1;
             }
@@ -3429,24 +3562,25 @@ void C_traffic_car::HulaaaaaMuf(C_actor *act, std::vector<C_car *> &cars, int ma
             if (in_front)
             {
                 S_vector p = v_elems[index]->car->GetPos();
-                S_vector w = act->GetWorldPos();
-                S_vector d = w - p;
-                if (d.Magnitude2() > range_sq)
+                const S_vector &d = act->GetWorldPos() - p;
+                float distance_sq = d.Magnitude2();
+                if (distance_sq > range_sq)
                     continue;
-                if (d.y * v_elems[index]->car->model_dir.y + d.z * v_elems[index]->car->model_dir.z +
-                    d.x * v_elems[index]->car->model_dir.x < 0.0f)
+                const S_vector &dir = v_elems[index]->car->GetModelDir();
+                if ((d.y * dir.y + d.z * dir.z) + d.x * dir.x < 0.0f)
                     continue;
-                if (gifCollision.TestLineHStatic(v_elems[index]->car->world_pos, d, NULL, NULL, 0))
+                // Keep the front vector constructor at 0x4b8a54 out of line without splitting cars.push_back.
+                VC6_LIMIT_INLINING(1);
+                if (gifCollision.TestLineHStatic(v_elems[index]->car->GetVehiclePos(), d, NULL, NULL, 0))
                     continue;
             }
             else
             {
                 S_vector p = v_elems[index]->car->GetPos();
-                S_vector w = act->GetWorldPos();
-                S_vector d = w - p;
+                const S_vector &d = act->GetWorldPos() - p;
                 if (d.Magnitude2() > range_sq)
                     continue;
-                if (gifCollision.TestLineHStatic(v_elems[index]->car->world_pos, d, NULL, NULL, 0))
+                if (gifCollision.TestLineHStatic(v_elems[index]->car->GetVehiclePos(), d, NULL, NULL, 0))
                     continue;
             }
         }
@@ -3513,7 +3647,7 @@ void C_traffic_car::HulaaaaaMuf(C_actor *act, std::vector<C_car *> &cars, int ma
             new_car->Reset(0.0f, true);
             new_car->SetFuel(new_car->GetTankSize());
             new_car->SetVelocity(v_elems[index]->car->GetVelocityRef());
-            new_car->SetAngularVelocity(v_elems[index]->car->angular_velocity);
+            new_car->SetAngularVelocity(v_elems[index]->car->GetAngularVelocity());
             new_car->reset_at_rest = false;
             new_car->SetEngineOn(true, true);
             v_elems[index]->taken_over = true;
@@ -3598,9 +3732,9 @@ void C_traffic_car::Krles(C_actor *act1, C_actor *act2)
 {
     for (int i = v_elems.size(); i--;)
     {
-        if (v_elems[i]->car != act1)
+        if (v_elems.begin()[i]->car != act1)
             continue;
-        if (v_elems[i]->car->IsDriverKilled())
+        if (v_elems.begin()[i]->car->IsDriverKilled())
             return;
         C_car *car = new C_car;
         if (car)
@@ -3609,8 +3743,8 @@ void C_traffic_car::Krles(C_actor *act1, C_actor *act2)
             if (model)
             {
                 char model_file[128];
-                sprintf(model_file, "%s0%d.i3d", v_elems[i]->car->GetModelName(), v_elems[i]->car->GetColor());
-                if (model_cache.Open(model, model_file, 0, NULL, NULL, NULL) == I3D_OK)
+                sprintf(model_file, "%s0%d.i3d", v_elems.begin()[i]->car->GetModelName(), v_elems.begin()[i]->car->GetColor());
+                if (model_cache.OpenForTakeover(model, model_file, 0, NULL, NULL, NULL) == I3D_OK)
                 {
                     char car_name[128];
                     // STRING: GAME 0x634ab8
@@ -3624,22 +3758,22 @@ void C_traffic_car::Krles(C_actor *act1, C_actor *act2)
                     }
                     model->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
                     car->DeactivateCar(0);
-                    model->SetPos(v_elems[i]->frame->GetWorldPos());
-                    model->SetRot(v_elems[i]->frame->GetWorldRot());
+                    model->SetPos(v_elems.begin()[i]->frame->GetWorldPos());
+                    model->SetRot(v_elems.begin()[i]->frame->GetWorldRot());
                     act_mission->GetGame()->AddTemporaryActor(car);
                     car->not_saved = true;
                     car->temporary = true;
                     car->Reset(0.0f, true);
                     float fuel = car->tank_size;
                     car->SetFuel(fuel);
-                    car->SetVelocity(v_elems[i]->car->velocity);
-                    car->SetAngularVelocity(v_elems[i]->car->angular_velocity);
+                    car->SetVelocity(v_elems.begin()[i]->car->velocity);
+                    car->SetAngularVelocity(v_elems.begin()[i]->car->angular_velocity);
                     car->reset_at_rest = false;
                     car->SetEngineOn(true, true);
                     car->mafia_car = true;
-                    v_elems[i]->taken_over = true;
-                    v_elems[i]->car->SetDynamicCollsOff(true);
-                    v_elems[i]->car->SetMainLights(false);
+                    v_elems.begin()[i]->taken_over = true;
+                    v_elems.begin()[i]->car->SetDynamicCollsOff(true);
+                    v_elems.begin()[i]->car->SetMainLights(false);
                     S_MAFIAN mafian;
                     mafian.car = car;
                     S_GameItem item;
@@ -3651,7 +3785,7 @@ void C_traffic_car::Krles(C_actor *act1, C_actor *act2)
                         attacker = act2;
                     float damage = 1000.0f;
                     I3D_model *human_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-                    human_model->Duplicate(v_elems[i]->driver_model);
+                    human_model->Duplicate(v_elems.begin()[i]->driver_model);
                     // STRING: GAME 0x634ab0
                     human_model->SetName("mafian0");
                     human_model->SetOn(true);
@@ -3712,10 +3846,10 @@ void C_traffic_car::Krles(C_actor *act1, C_actor *act2)
                     mafian.human1 = human;
                     human->score_bonus = true;
                     human->Event(attacker, ENTITY_EVENT_UNDER_ATTACK, &damage);
-                    if (v_elems[i]->passenger_model)
+                    if (v_elems.begin()[i]->passenger_model)
                     {
                         human_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-                        human_model->Duplicate(v_elems[i]->passenger_model);
+                        human_model->Duplicate(v_elems.begin()[i]->passenger_model);
                         // STRING: GAME 0x634aa8
                         human_model->SetName("mafian1");
                         human_model->SetOn(true);
@@ -3820,7 +3954,7 @@ C_car *C_traffic_car::SebraliMiKaaaruSvine(C_car *car)
             {
                 char name[128];
                 sprintf(name, "%s0%d.i3d", v_elems[i]->car->GetModelName(), v_elems[i]->car->GetColor());
-                if (model_cache.Open(model, name, 0, NULL, NULL, NULL) == I3D_OK)
+                if (model_cache.OpenFrame(model, name, 0, NULL, NULL, NULL) == I3D_OK)
                 {
                     char model_name[128];
                     // STRING: GAME 0x634ac8
@@ -3886,6 +4020,11 @@ int C_traffic_car::GetBridgeCarCount(C_actor *bridge)
     }
     return count;
 }
+
+// The final jump at 0x4ba926 returns to the shared epilogue at 0x4ba39a.
+// Five alignment bytes separate the 0x62b-byte body from GetBridgeCarCount.
+// GLOBAL: GAME 0x4ba92b
+// C_traffic_car_SebraliMiKaaaruSvine_unknown_4ba92b
 
 // FUNCTION: GAME 0x4ba9c0
 bool C_traffic_car::IsPossibleColl(C_actor *act, S_vector v1, S_vector v2, float f, float &dist, C_actor **coll)
@@ -4267,6 +4406,9 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
+// SYNTHETIC: GAME 0x4aa4b0
+// $E70
+
 // SYNTHETIC: GAME 0x4aa4d0
 // $E73
 
@@ -4304,7 +4446,7 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 // $E97
 
 // SYNTHETIC: GAME 0x4bc330
-// $E109
+// $E115
 
 // SYNTHETIC: GAME 0x4bc350
-// $E108
+// $E114

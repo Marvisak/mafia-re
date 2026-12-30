@@ -118,6 +118,59 @@ public:
     virtual void SetCacheSize(int size);
     virtual LS3D_RESULT Open(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
         void *reserved);
+#ifdef GAME_HOLE_MODELS
+    LS3D_RESULT OpenHole(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
+        void *reserved);
+#endif
+    LS3D_RESULT OpenFrame(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
+        void *reserved);
+#ifdef GAME_DRIVER_SOUND
+    LS3D_RESULT OpenDriverSound(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
+        void *reserved);
+#endif
+#ifdef GAME_WRECK_CACHE
+    LS3D_RESULT OpenWreck(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
+        void *reserved);
+#if defined(_MSC_VER) && _MSC_VER == 1200
+    // Read the start of the vector by reference so VC6 loads it before forming the temporary name.
+    struct S_entries : std::vector<S_itm>
+    {
+        static S_itm *const &Read(const std::vector<S_itm> &list)
+        {
+            return list.*(&S_entries::_First);
+        }
+    };
+#endif
+    static const char *GetFileName(const C_str &path) { return path; }
+#endif
+#ifdef GAME_TRAFFIC_TAKEOVER
+    // GameInit reuses the cache search index for the directory search in all six model lookups.
+    LS3D_RESULT OpenTrafficModel(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
+        void *reserved);
+    LS3D_RESULT OpenTrafficDriver(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
+        void *reserved);
+#if defined(_MSC_VER) && _MSC_VER == 1200
+    // The two driver lookups load the vector end here (0x4b6e3b, 0x4b7794) and again
+    // when erasing an entry. Keep VC6 from carrying the first read in EBX.
+    struct S_traffic_entries : std::vector<S_itm>
+    {
+        static uint Size(const std::vector<S_itm> &list)
+        {
+            const S_itm *first = list.begin();
+            S_itm *const volatile &last = list.*(&S_traffic_entries::_Last);
+            return first == 0 ? 0 : (uint)(last - first);
+        }
+    };
+#endif
+    LS3D_RESULT OpenForTakeover(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
+        void *reserved);
+    LS3D_RESULT OpenRaceFallback(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
+        void *reserved);
+    void EraseCachedItem(int i)
+    {
+        items.erase(items.begin() + i);
+    }
+#endif
     virtual LS3D_RESULT Create(const char *name, T **obj, I3D_CACHE_CB_PROC *cb, void *context);
 
     // Releases every object, the last loaded first (PS2's, whose names are char arrays it frees here too)
@@ -200,16 +253,11 @@ void C_I3D_cache<T>::SetCacheSize(int size)
 // them, C_traffic_car::HulaaaaaMuf and C_railway::GameInit further, whose other differences still move their
 // registers (the original builds Match's temporary from a register in some copies and pushes the name first in
 // others, which is the code generator's choice of register, not the source's).
-// Open: the model and the sound caches' copies match; the anim cache's still differs in registers and in which later
-// calls it inlines (its second erase copies through S_itm's assignment and calls _Destroy, the original calls
-// std::copy and destroys through ??_G). No one budget level gives that pair: three statements spent before the
-// erase, or an inline call after it, put the copy out of line, but _Destroy stays out too; the anim set's own
-// AddRef() and a getter for its count change nothing.
-// Open: where Open or Create is inlined, the original keeps an unwind state for Match's C_str temporary in some objects
-// and not in others: Match declared throw() drops it everywhere, which gives C_car::CarExplosion (67 -> 93%) but costs
-// C_mission::OpenBin, C_rail_generator::GameInit and C_player::AI_walk (11 to 16 points each). So it is per object,
-// most likely whether VC6 already knows Match's out-of-line callees can't throw there (their copies compiled before
-// the caller, which /YX decides).
+// Animation cache eviction uses the out-of-line copy in C_actor.cpp, leaving room for VC6 to inline the
+// destruction of the last item. The range erase in Clear still uses the ordinary mutable iterators.
+// C_car::CarExplosion omits the unwind state for the Match temporary. LoadParticles in the same file needs it.
+// Only the car translation unit tells VC6 Match cannot throw. OpenWreck calls Match directly there, while the
+// ordinary cache goes through a member pointer so VC6 keeps the cleanup in the particle loader.
 // The errors that end the search are a switch, as Insanity3D's Open has them: the original's copies send both to the
 // caller's test of the result, where an if chain lets VC6 thread one of them past it and a return per case both
 // (OpenModel, CreateCrashActors, HulaaaaaMuf, CreatePodium, CarExplosion, C_pumper::GameInit, SaveGameLoad).
@@ -221,63 +269,43 @@ void C_I3D_cache<T>::SetCacheSize(int size)
 // new one); the game is built with NDEBUG, so they would compile out. Not it: Insanity3D's success block and
 // aggregate context, the unused parameter ((void)reserved moves other decisions), a default case, casts, the match
 // loop's and flags' locals. CarExplosion's difference isn't the budget.
-template<class T>
-LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE_CB_PROC *cb, void *context,
-    void *reserved)
-{
-    int i = items.size();
-    while (i--) {
-        if (items[i].obj == obj)
-            break;
-    }
-    if (i != -1)
-        items.erase(items.begin() + i);
-    for (uint j = 0; j < items.size(); j++) {
-        const char *nm = name;
-        if (!items[j].name.Match(nm))
-            continue;
-        Duplicate(obj, items[j].obj);
-        return I3D_OK;
-    }
-    LS3D_RESULT ret = I3DERR_NOFILE;
-    S_cache_cb_context c;
-    c.cb = cb;
-    c.context = context;
-    uint fl = flags | I3DLOAD_BUILD_SECTORS;
-    if (cb)
-        fl |= I3DLOAD_ERRORS;
-    for (uint k = 0; k < dirs.size(); k++) {
-        ret = obj->Open(dirs[k] + name, fl, LoadCallback, &c);
-        switch (ret) {
-        case I3DERR_NOFILE:
-            continue;
-        case I3DERR_OUTOFMEM:
-        case I3DERR_FILECORRUPTED:
-            return ret;
-        }
-        if (ret < I3D_OK)
-            continue;
-        if (items.size() >= (uint)cache_size) {
-            for (uint m = 0; m < items.size(); m++) {
-                if (GetRefCount(items[m].obj) == 1) {
-                    items[m].obj->Release();
-                    items.erase(items.begin() + m);
-                    break;
-                }
-            }
-        }
-        items.push_back(S_itm());
-        items.back().name = name;
-        T *copy = CreateNew();
-        Duplicate(copy, obj);
-        items.back().obj = copy;
-        return ret;
-    }
-    if (cb)
-        // STRING: GAME 0x632248
-        cb(C_fstr("Failed to open file: %s", name), context);
-    return ret;
-}
+#include "I3D_cache_open.h"
+#ifdef GAME_WRECK_CACHE
+#define GAME_CACHE_WRECK
+#include "I3D_cache_open.h"
+#undef GAME_CACHE_WRECK
+#endif
+#define GAME_CACHE_DIRECT_REF
+#include "I3D_cache_open.h"
+#undef GAME_CACHE_DIRECT_REF
+#ifdef GAME_HOLE_MODELS
+#define GAME_CACHE_HOLE
+#define GAME_CACHE_SHARE_INDEX
+#include "I3D_cache_open.h"
+#undef GAME_CACHE_SHARE_INDEX
+#undef GAME_CACHE_HOLE
+#endif
+#ifdef GAME_DRIVER_SOUND
+#define GAME_CACHE_DRIVER_SOUND
+#include "I3D_cache_open.h"
+#undef GAME_CACHE_DRIVER_SOUND
+#endif
+#ifdef GAME_TRAFFIC_TAKEOVER
+#define GAME_CACHE_SHARE_INDEX
+#define GAME_CACHE_TRAFFIC_MODEL
+#include "I3D_cache_open.h"
+#undef GAME_CACHE_TRAFFIC_MODEL
+#define GAME_CACHE_TRAFFIC_DRIVER
+#include "I3D_cache_open.h"
+#undef GAME_CACHE_TRAFFIC_DRIVER
+#undef GAME_CACHE_SHARE_INDEX
+#define GAME_CACHE_ERASE_CALL
+#include "I3D_cache_open.h"
+#undef GAME_CACHE_ERASE_CALL
+#define GAME_CACHE_RACE_FALLBACK
+#include "I3D_cache_open.h"
+#undef GAME_CACHE_RACE_FALLBACK
+#endif
 
 // The cached object of a name, or a new one loaded from the first folder that has the file, which the cache then keeps
 // (after releasing the first object nobody else holds if the cache is full): a reference for the caller either way.
@@ -412,6 +440,9 @@ public:
 class C_I3D_sound_cache : public C_I3D_cache<I3D_sound>
 {
 public:
+#ifdef GAME_CACHE_DERIVED_DTORS
+    virtual ~C_I3D_sound_cache() {}
+#endif
     // The source's file opened again, with its flags
     // FUNCTION: GAME 0x5c23f0
     virtual void Duplicate(I3D_sound *dst, I3D_sound *src)
@@ -435,6 +466,9 @@ public:
 class C_I3D_anim_cache : public C_I3D_cache<I3D_animation_set>
 {
 public:
+#ifdef GAME_CACHE_DERIVED_DTORS
+    virtual ~C_I3D_anim_cache() {}
+#endif
     // FUNCTION: GAME 0x5c2440
     virtual I3D_animation_set *CreateNew() const
     {
@@ -449,13 +483,33 @@ extern C_I3D_model_cache model_cache;
 extern C_I3D_sound_cache sound_cache;
 extern C_I3D_anim_cache anim_cache;
 
+#if defined(_MSC_VER) && _MSC_VER == 1200
+// Use a const input range for single-item eviction so its copy can be
+// instantiated separately from the range erase used by Clear.
+typedef C_I3D_cache<I3D_animation_set>::S_itm AnimationCacheItem;
+namespace std {
+#if defined(GAME_ANIMATION_CACHE_EXTERN_COPY)
+extern template AnimationCacheItem *copy(const AnimationCacheItem *, const AnimationCacheItem *, AnimationCacheItem *);
+#endif
+
+template<> inline AnimationCacheItem *vector<AnimationCacheItem>::erase(AnimationCacheItem *where)
+{
+    std::copy(static_cast<const AnimationCacheItem *>(where + 1), static_cast<const AnimationCacheItem *>(end()),
+        where);
+    _Destroy(_Last - 1, _Last);
+    --_Last;
+    return where;
+}
+}
+#endif
+
 // The items' helpers, which CloseSystem's inlined Clear calls. The linker folded the three caches' copies of each; the
 // original kept the first file's (Main.cpp's for the assignment).
 // SYNTHETIC: GAME 0x5c2540
-// ??4S_itm@?$C_I3D_cache@VI3D_animation_set@@@@QAEAAU01@ABU01@@Z
+// ??4S_itm@?$C_I3D_cache@VI3D_sound@@@@QAEAAU01@ABU01@@Z
 
 // SYNTHETIC: GAME 0x410c30
-// ??1S_itm@?$C_I3D_cache@VI3D_model@@@@QAE@XZ
+// ??1S_itm@?$C_I3D_cache@VI3D_animation_set@@@@QAE@XZ
 
 // The scalar deleting destructor through which the anim cache's Create and Open destroy the erased items (with 0; see
 // Open's comment): C_animations.cpp's copy
@@ -466,14 +520,14 @@ extern C_I3D_anim_cache anim_cache;
 // ?_Destroy@?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@IAEXPAUS_itm@?$C_I3D_cache@VI3D_model@@@@0@Z
 
 // TEMPLATE: GAME 0x409260
-// ?copy@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@PAU23@00@Z
+// ?copy@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU23@00@Z
 
 // The items' insert's helpers, C_actor.cpp's copies too: copy_backward and the copy constructor's _Construct
 // TEMPLATE: GAME 0x4092c0
 // ?copy_backward@std@@YIPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU23@00@Z
 
 // TEMPLATE: GAME 0x409320
-// ?_Construct@std@@YIXPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@ABU23@@Z
+// ?_Construct@std@@YIXPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@ABU23@@Z
 
 // The items' erase, which C_mission::UnInit's inlined Clear calls out of line (CloseSystem's inlines it); the original
 // kept Mission.cpp's copy.
@@ -527,21 +581,21 @@ extern C_I3D_anim_cache anim_cache;
 
 // The loader's callback, the three caches' folded into one
 // TEMPLATE: GAME 0x410c50
-// ?LoadCallback@?$C_I3D_cache@VI3D_animation_set@@@@CGXW4LS3D_CALLBACK_MESSAGE@@IIPAX@Z
+// ?LoadCallback@?$C_I3D_cache@VI3D_sound@@@@CGXW4LS3D_CALLBACK_MESSAGE@@IIPAX@Z
 
 // The model cache's items' helpers that LoadParticles' inlined Open calls (vehicles/C_car.cpp), folded with the other
 // caches': the default constructor, size, erase of one item and push_back's insert(P, x)
 // SYNTHETIC: GAME 0x403730
-// ??0S_itm@?$C_I3D_cache@VI3D_animation_set@@@@QAE@XZ
+// ??0S_itm@?$C_I3D_cache@VI3D_sound@@@@QAE@XZ
 
 // TEMPLATE: GAME 0x47bbb0
-// ?size@?$vector@US_BRIDGE@C_traffic_car@@V?$allocator@US_BRIDGE@C_traffic_car@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_BRIDGE@C_sledovacka@@V?$allocator@US_BRIDGE@C_sledovacka@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x481890
-// ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU34@@Z
+// ?erase@?$vector@US_itm@?$C_I3D_cache@VI3D_sound@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_sound@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_sound@@@@PAU34@@Z
 
 // TEMPLATE: GAME 0x410e80
-// ?insert@?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_model@@@@PAU34@ABU34@@Z
+// ?insert@?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAEPAUS_itm@?$C_I3D_cache@VI3D_animation_set@@@@PAU34@ABU34@@Z
 
 // The items' vector's _Ufill, which its insert calls; the original's first copy is C_animations.cpp's
 // TEMPLATE: GAME 0x4110f0
@@ -558,7 +612,7 @@ extern C_I3D_anim_cache anim_cache;
 // ?Create@?$C_I3D_cache@VI3D_animation_set@@@@UAE?AW4LS3D_RESULT@@PBDPAPAVI3D_animation_set@@P6IX0PAX@Z2@Z
 
 // TEMPLATE: GAME 0x5c1050
-// ?Clear@?$C_I3D_cache@VI3D_model@@@@UAEXXZ
+// ?Clear@?$C_I3D_cache@VI3D_animation_set@@@@UAEXXZ
 
 // The folders' functions, the three caches' folded but MakeRelative's
 // TEMPLATE: GAME 0x5c08f0
@@ -568,7 +622,7 @@ extern C_I3D_anim_cache anim_cache;
 // ?GetDir@?$C_I3D_cache@VI3D_model@@@@UBEPBDH@Z
 
 // TEMPLATE: GAME 0x5c12f0
-// ?ClearDirs@?$C_I3D_cache@VI3D_model@@@@UAEXXZ
+// ?ClearDirs@?$C_I3D_cache@VI3D_animation_set@@@@UAEXXZ
 
 // TEMPLATE: GAME 0x5c1660
 // ?SetCacheSize@?$C_I3D_cache@VI3D_model@@@@UAEXH@Z
@@ -597,7 +651,7 @@ extern C_I3D_anim_cache anim_cache;
 // ??1?$vector@VC_str@@V?$allocator@VC_str@@@std@@@std@@QAE@XZ
 
 // TEMPLATE: GAME 0x5c24b0
-// ??1?$vector@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_animation_set@@@@@std@@@std@@QAE@XZ
+// ??1?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAE@XZ
 
 // The abstract base's vtables, which the caches' constructors store first, and its scalar deleting destructors
 // VTABLE: GAME 0x625c90

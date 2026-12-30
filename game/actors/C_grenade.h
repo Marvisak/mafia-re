@@ -73,6 +73,12 @@ public:
     }
 
 private:
+    void SetFuse(int time)
+    {
+        timer = true;
+        fuse_time = time;
+    }
+
     // The fuse (the names are ours): AI counts fuse_time (ms) down while timer is set, and sets the grenade off below 0
     bool timer;                         // 0x138
     int fuse_time;                      // 0x13c

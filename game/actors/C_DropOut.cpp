@@ -238,33 +238,36 @@ bool C_DropOut::AddToCutscene()
 }
 
 // Records the frame at the time; a part at rest only every DROPOUT_REC_REST_TIME ms, where it stays as the last
-// record has it: the record's type, -1 for none
+// record has it: the record's type, -1 for none. An empty arena jumps straight into the record block: the original's
+// `test ebp,ebp; je 0x444397` (0x444318-0x444339), not a store of `add = true` and a second test.
 // FUNCTION: GAME 0x4442c0
 int C_DropOut::RecordKey(int time)
 {
-    bool add = false;
-    S_dropout_record *last = (S_dropout_record *)records->GetCur();
+    volatile bool force = false;
+    S_dropout_record *cur = (S_dropout_record *)records->GetCur();
     S_vector pos = frame->GetPos();
     S_quat rot = frame->GetRot();
-    if (last)
+    if (!cur)
+        goto record;
     {
         if (act_state != ACTSTATE_INACTIVE || time - records->GetLastKeyTime() >= DROPOUT_REC_REST_TIME)
-            add = true;
+            force = true;
         if (act_state == ACTSTATE_INACTIVE)
         {
-            pos = last->pos;
-            rot = last->rot;
+            pos = cur->pos;
+            rot = cur->rot;
         }
     }
-    else
-        add = true;
-    if (add)
+    if (force)
     {
+record:
         S_dropout_record *rec = (S_dropout_record *)AddRecord(records, DROPOUT_REC_TYPE);
         rec->time = time;
         rec->type = DROPOUT_REC_TYPE;
         rec->pos = pos;
-        rec->rot = rot;
+        // Keep the four rotation words together on the stack. VC6 holds pos.x and time across AddRecord.
+        const S_quat *const &saved = &rot;
+        rec->rot = *saved;
         return DROPOUT_REC_TYPE;
     }
     return -1;
@@ -281,7 +284,7 @@ void C_DropOut::PlayRecord(int time)
 // $E29
 
 // SYNTHETIC: GAME 0x444400
-// $E29
+// $E30
 
 // SYNTHETIC: GAME 0x444420
-// $E28
+// $E29

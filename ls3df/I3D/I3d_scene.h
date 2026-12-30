@@ -508,13 +508,12 @@ inline I3D_camera *const &I3D_scene::GetActiveCamera() const
 // GLOBAL: LS3DF11 0x101b1f50
 // CamOldPos
 
-// The guard of I3D_scene's constructor's static bigBox (I3d_scene.cpp), the only $S26 among our function statics
-// (the buffer headers' <list> takes a number in the file)
+// The guard of the constructor's static bigBox (I3d_scene.cpp). DrawLink's S26 comes first in both builds.
 // GLOBAL: LS3DF 0x101b4e5e
 // GLOBAL: LS3DF11 0x101b1f7e
-// $S26
+// S26
 
 // The guard of I3D_scene::m_UpdateWeatherSystem's static LastUpdateTime (I3d_scene.cpp), as our PDB names it
 // GLOBAL: LS3DF 0x101b4e5d
 // GLOBAL: LS3DF11 0x101b1f7d
-// $S29
+// S29

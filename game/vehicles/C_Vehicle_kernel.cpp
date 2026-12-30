@@ -2,10 +2,31 @@
 // docs/game-files.md, whose functions are PS2's from Tick to BodyCollision, in PS2's order). The wheels are
 // S_wheel's, the engine's curve and clutch are the vehicle's own members.
 
+// Move sums the wheel contact normal at 0x4e4777 and the collision displacement at 0x4e5ed3 in Z, Y, X order.
+#define GAME_S_VECTOR_NORMALIZE_CORNER
+#define GAME_S_VECTOR_COLLISION_ZYX
+#define GAME_S_VECTOR_LENGTH_XZY
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
+#define GAME_S_VECTOR_NORMALIZE_TANGENT
+#define GAME_S_VECTOR_NORMALIZE_STEPWISE
+#define GAME_S_VECTOR_NORMALIZE_WHEEL
+#define GAME_S_VECTOR_DOT_ODOMETER
 #include "vehicles/C_Vehicle.h"
+#include "vc6_inlining.h"
 
 #include <math.h>
 #include <stdlib.h>
+
+// BodyCollision's two scratch vectors, whose original addresses are the function-local statics' 16-byte objects
+// (allocator byte at +0, _First/_Last/_End at +4/+8/+0xc). Written here at file scope as the original addresses'
+// names: the function-scope marker form cannot pair the object, because BodyCollision is a line function with no
+// symbol for match_static_variables, so the original's +4/+8/+0xc operands stay unnamed. Pairing the object by name
+// lets reccmp resolve them from the recompiled 16-byte PDB type; the declarations themselves stay in the function.
+// GLOBAL: GAME 0x63d9fc
+// sorted_heads
+
+// GLOBAL: GAME 0x63d9ec
+// sorted_emitors
 
 // FUNCTION: GAME 0x4df9a0
 void C_Vehicle::Tick(uint time)
@@ -13,7 +34,6 @@ void C_Vehicle::Tick(uint time)
     float force_f;
     float dt;
     float force_r;
-    float value;
     int i;
     bool can_shift;
     int j;
@@ -88,8 +108,8 @@ void C_Vehicle::Tick(uint time)
         else
             handbrake_snd_played = false;
     }
-    value = power_forward;
-    power_forward_applied = value;
+    float throttle = power_forward;
+    power_forward_applied = throttle;
     power_reverse_applied = power_reverse;
     if (analog_clutch)
         clutch_smoothed = clutch_value;
@@ -121,14 +141,14 @@ void C_Vehicle::Tick(uint time)
         }
     }
     i = gear + 1;
-    if ((!(detail_flags & VEHDETAIL_DAMAGE) || gearbox_energy > 0.0f) && engine_on && auto_gearing && has_driver &&
-        !(vehicle_flags & VEHF_AUTO_BRAKE) && (clutch_engagement > 0.9f || (gear_flags & GEARF_IDLE)) &&
-                gear != 0 &&
+    if ((((detail_flags & VEHDETAIL_DAMAGE) && gearbox_energy > 0.0f) || !(detail_flags & VEHDETAIL_DAMAGE)) &&
+        engine_on && auto_gearing && has_driver && !(vehicle_flags & VEHF_AUTO_BRAKE) &&
+        (clutch_engagement > 0.9f || (gear_flags & GEARF_IDLE)) && gear != 0 &&
         (drive_wheel_grounded || has_strips) && !(gear_flags & ~(GEARF_IDLE | GEARF_CLUTCH_ON)))
     {
         if (gear > 0)
         {
-            if (velocity_angle > PI / 2 && value < 0.3f && !(vehicle_flags & VEHF_GEAR_HOLD) &&
+            if (velocity_angle > PI / 2 && throttle < 0.3f && !(vehicle_flags & VEHF_GEAR_HOLD) &&
                 (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING) &&
                 speed > 1.0f)
             {
@@ -142,10 +162,11 @@ void C_Vehicle::Tick(uint time)
                 {
                     S_vector v = model_dir;
                     v.y = 0.0f;
-                    force_r = sin(model_dir.AngleTo(v)) * mass * gravity;
-                    _GetMaxMomentByRot(downshift_rotations[i] * 60.0f, &value, gear + 1, false);
-                    value = value / drive_wheel_radius;
-                    if (value > force_r)
+                    float slope_force = sin(model_dir.AngleTo(v)) * mass * gravity;
+                    float moment;
+                    _GetMaxMomentByRot(downshift_rotations[i] * 60.0f, &moment, gear + 1, false);
+                    moment = moment / drive_wheel_radius;
+                    if (moment > slope_force)
                         SetGear(gear + 1);
                 }
                 else
@@ -156,11 +177,11 @@ void C_Vehicle::Tick(uint time)
                 j = 2;
                 if (i > 2)
                 {
-                    value = 1.0f / gear_ratios[i - 1];
+                    float ratio = 1.0f / gear_ratios[i - 1];
                     do
                     {
-                        if ((value * gear_ratios[j - 1]) * rotations >= downshift_rotations[j - 1] &&
-                            (value * gear_ratios[j - 1]) * rotations < upshift_rotations[j - 1])
+                        if ((ratio * gear_ratios[j - 1]) * rotations >= downshift_rotations[j - 1] &&
+                            (ratio * gear_ratios[j - 1]) * rotations < upshift_rotations[j - 1])
                             break;
                         j++;
                     } while (j < i);
@@ -169,7 +190,7 @@ void C_Vehicle::Tick(uint time)
             }
             else if (gear > 1 && upshift_rotations[gear - 1] -
                      (upshift_rotations[gear - 1] - downshift_rotations[gear - 1]) * 0.25f > rotations &&
-                     value > 0.3f && prev_power_forward < 0.3f &&
+                     throttle > 0.3f && prev_power_forward < 0.3f &&
                      (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING))
                 SetGear(gear - 1);
             else if (min_rotations + 0.01f >= rotations &&
@@ -183,7 +204,7 @@ void C_Vehicle::Tick(uint time)
         }
         else if (gear < 0)
         {
-            if (velocity_angle < PI / 2 && value < 0.3f && !(vehicle_flags & (VEHF_AT_REST | VEHF_GEAR_HOLD)) &&
+            if (velocity_angle < PI / 2 && throttle < 0.3f && !(vehicle_flags & (VEHF_AT_REST | VEHF_GEAR_HOLD)) &&
                 speed > 1.0f)
             {
                 gear = 1;
@@ -203,16 +224,18 @@ void C_Vehicle::Tick(uint time)
     prev_power_reverse = power_reverse_applied;
     if (control_mode == VEHCONTROL_NORMAL || control_mode == VEHCONTROL_FIXED_STEERING)
     {
-        force_r = MotorForce(dt, power_forward_applied) * 0.5f;
-        force_f = force_r;
+        force_f = MotorForce(dt, power_forward_applied) * 0.5f;
+        force_r = force_f;
         if (auto_gearing && (gear_flags & (GEARF_ENGAGING | GEARF_DISENGAGING)) && !(gear_flags & GEARF_SLIPPING))
         {
+            float twice = force_f * 2;
             float limit = gear_ratios[gear] * clutch_engagement * clutch_moment * power_boost;
-            if ((force_f * 2 > limit && !(gear_flags & GEARF_ENGAGING)) || force_f * 2 * 0.8f > limit)
+            if ((twice > limit && !(gear_flags & GEARF_ENGAGING)) || twice * 0.8f > limit)
             {
-                float k = limit / (force_f * 2);
-                force_f *= k;
-                force_r *= k;
+                // Keep the rear force in the FPU through both multiplications (0x4e02bf).
+                float factor = limit / twice;
+                force_f *= factor;
+                force_r *= factor;
             }
         }
     }
@@ -267,7 +290,7 @@ void C_Vehicle::Tick(uint time)
     {
         if (gear != 0)
         {
-            value = speed / drive_wheel_circumference * gear_ratios[gear];
+            float drive_rotations = speed / drive_wheel_circumference * gear_ratios[gear];
             gear_flags &= ~GEARF_IDLE;
             if (rotations <= min_rotations)
             {
@@ -276,12 +299,13 @@ void C_Vehicle::Tick(uint time)
                 if (power_forward_applied > idle_throttle)
                 {
                     if (auto_gearing && !(gear_flags & (GEARF_ENGAGING | GEARF_DISENGAGING)) &&
-                        value < downshift_rotations[gear] && gear > 1)
+                        drive_rotations < downshift_rotations[gear] && gear > 1)
                     {
                         j = gear;
                         do
                         {
-                            if (1.0f / gear_ratios[gear] * gear_ratios[j - 1] * value >= downshift_rotations[j - 1] &&
+                            if (1.0f / gear_ratios[gear] * gear_ratios[j - 1] * drive_rotations >=
+                                    downshift_rotations[j - 1] &&
                                 rotations / gear_ratios[i - 1] * gear_ratios[j - 1] < upshift_rotations[j - 1])
                                 break;
                             j--;
@@ -314,7 +338,7 @@ void C_Vehicle::Tick(uint time)
             {
                 if (gear_flags & GEARF_SLIPPING)
                 {
-                    if (value < clutch_full_rotations)
+                    if (drive_rotations < clutch_full_rotations)
                     {
                         gear_flags &= ~GEARF_ENGAGING;
                         if (rotations < clutch_full_rotations && slip_engagement < 0.0f)
@@ -344,8 +368,9 @@ void C_Vehicle::Tick(uint time)
                                     gear_flags |= GEARF_SLIP_HOLD;
                                     slip_engagement = -1.0f;
                                 }
-                                else if (value > clutch_bite_rotations)
-                                    clutch_engagement = (1.0f - (clutch_full_rotations - value) / (clutch_full_rotations - clutch_bite_rotations)) *
+                                else if (drive_rotations > clutch_bite_rotations)
+                                    clutch_engagement = (1.0f - (clutch_full_rotations - drive_rotations) /
+                                            (clutch_full_rotations - clutch_bite_rotations)) *
                                                       (1.0f - slip_engagement) +
                                                   slip_engagement;
                                 else
@@ -394,9 +419,9 @@ void C_Vehicle::Tick(uint time)
             gear_flags |= GEARF_ENGAGING;
         }
     }
-    prev_roll_speed = roll_speed;
     prev_rotations = rotations;
     prev_speed = speed;
+    prev_roll_speed = roll_speed;
     if (!(vehicle_flags & VEHF_LOCKED))
         Engine(dt, force_f, force_r);
     if (engine_stalled)
@@ -504,7 +529,7 @@ int C_Vehicle::Update(uint time)
         lightness = scene->GetLightness(world_pos, NULL, 0, NULL);
     }
     if (num_wheels > 0)
-        odometer += velocity_dir.Dot(wheels[0]->roll_dir) * step_distance;
+        odometer += velocity_dir.DotOdometer(wheels[0]->roll_dir) * step_distance;
     DoDoors(dt);
     DoWindows(dt);
     if (detail_flags & VEHDETAIL_SLAIF) {
@@ -538,7 +563,8 @@ int C_Vehicle::Update(uint time)
             S_wheel *w = wheels[i];
             if (!(w->flags & WHEELF_DROPPED_OUT)) {
                 if (bump_factor != 0.0f) {
-                    float limit = w->bump.y + w->bump.x;
+                    float limit = w->bump.y;
+                    limit += w->bump.x;
                     if (own_bumps) {
                         if (w->bump_distance > limit) {
                             w->bump.z = 0.0f;
@@ -571,16 +597,16 @@ int C_Vehicle::Update(uint time)
                                     w->bump.z = w->bump_height;
                             }
                             w->bump_distance = 0.0f;
-                            int mi = s_material_conv_tbl[w->material];
-                            w->bump.x = ((rand() % 100) * 0.01f) *
-                                    (v_materials[mi].bump_flat_max - v_materials[mi].bump_flat_min) +
-                                             v_materials[mi].bump_flat_min;
-                            int mi2 = s_material_conv_tbl[w->material];
-                            w->bump.y = ((rand() % 100) * 0.01f) *
-                                    (v_materials[mi2].bump_len_max - v_materials[mi2].bump_len_min) +
-                                             v_materials[mi2].bump_len_min;
+                            w->bump.x = v_materials[s_material_conv_tbl[w->material]].bump_flat_min +
+                                    (v_materials[s_material_conv_tbl[w->material]].bump_flat_max -
+                                     v_materials[s_material_conv_tbl[w->material]].bump_flat_min) *
+                                    ((rand() % 100) * 0.01f);
+                            w->bump.y = v_materials[s_material_conv_tbl[w->material]].bump_len_min +
+                                    (v_materials[s_material_conv_tbl[w->material]].bump_len_max -
+                                     v_materials[s_material_conv_tbl[w->material]].bump_len_min) *
+                                    ((rand() % 100) * 0.01f);
                             w->bump_height = ((rand() % 200 - 100) * 0.01f) *
-                                    v_materials[s_material_conv_tbl[w->material]].bump_height_max;
+                                    v_materials.begin()[s_material_conv_tbl[w->material]].bump_height_max;
                             float half = v_materials[s_material_conv_tbl[w->material]].bump_height_max * 0.5f;
                             if (fabs(w->bump_height) < half) {
                                 if (w->bump_height > 0.0f)
@@ -669,7 +695,8 @@ int C_Vehicle::Update(uint time)
         if (!(brake_value > 0.9f && power_forward_applied > 0.0f))
             skip_gear = true;
     }
-    if (!skip_gear && (!(detail_flags & VEHDETAIL_DAMAGE) || gearbox_energy > 0.0f)) {
+    if (!skip_gear && (((detail_flags & VEHDETAIL_DAMAGE) && gearbox_energy > 0.0f) ||
+            !(detail_flags & VEHDETAIL_DAMAGE))) {
         if (engine_on && auto_gearing && gear && (drive_wheel_grounded || has_strips) && wanted_gear > 0) {
             float r = speed / drive_wheel_circumference * gear_ratios[gear];
             if (num_gears > 1 && r < downshift_rotations[2])
@@ -692,8 +719,9 @@ float C_Vehicle::MotorForce(float dt, float throttle)
     if (throttle < idle_throttle)
         throttle = idle_throttle;
     vehicle_flags &= ~VEHF_GEAR_HOLD;
+    float moment;
     if (engine_on) {
-        float moment = ComputeMoment(rotations, throttle * motor_power_factor);
+        moment = ComputeMoment(rotations, throttle * motor_power_factor);
         float t = 0.0f;
         if (moment > load_moment_min) { // the inner test repeats the outer one (the original's code)
             if (moment > load_moment_min)
@@ -701,13 +729,14 @@ float C_Vehicle::MotorForce(float dt, float throttle)
             else
                 t = (moment - load_moment_min) / (load_moment_max - load_moment_min);
         }
+        // Repeat the products on assignment so VC6 reloads each rounded step after the comparison.
         float step = dt * load_rise_rate;
         if (t > engine_load + step)
-            engine_load += step;
+            engine_load += dt * load_rise_rate;
         else {
             step = dt * load_fall_rate;
             if (t < engine_load - step)
-                engine_load -= step;
+                engine_load -= dt * load_fall_rate;
             else
                 engine_load = t;
         }
@@ -724,11 +753,18 @@ float C_Vehicle::MotorForce(float dt, float throttle)
             if (clutch_engagement > 0.9f && gear && speed < 0.5f)
                 vehicle_flags |= VEHF_GEAR_HOLD;
         }
-        return moment;
+    } else {
+        moment = 0.0f;
+        float z = velocity.z;
+        float y = velocity.y;
+        float x = velocity.x;
+        float sq = x * x + y * y + z * z;
+        if (IsMrgZeroLess(sq) || (!(fabs(sq - 1.0f) < MRG_ZERO) && (float)sqrt(sq) < 0.5f)) {
+            if (gear != 0)
+                vehicle_flags |= VEHF_GEAR_HOLD;
+        }
     }
-    if (velocity.Magnitude() < 0.5f && gear)
-        vehicle_flags |= VEHF_GEAR_HOLD;
-    return 0.0f;
+    return moment;
 }
 
 // The moment the engine gives at rot revolutions and the throttle (PS2 ComputeMoment: a curve through the points
@@ -928,7 +964,8 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
 {
     float max_force = 0.0f;
     S_vector max_dir(0.0f, 0.0f, 0.0f);
-    S_vector down = -model_up;
+    S_vector down;
+    down = -model_up;
     step_index++;
     S_vector force(0.0f, 0.0f, 0.0f);
     S_vector torque(0.0f, 0.0f, 0.0f);
@@ -936,8 +973,9 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     float drive_speed = rotations / gear_ratios[gear] * drive_wheel_circumference;
     float sum_b = 0.0f;
     float sum_a = 0.0f;
+    // The volatile reads keep the original operand order for speed and grip in VC6.
     int i = num_wheels;
-    if (i != 0)
+    if (num_wheels != 0)
     {
         do
         {
@@ -951,7 +989,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                         if (w->flags & WHEELF_SPINNING)
                         {
                             float t;
-                            if (speed + w->spin_speed < drive_speed)
+                            if ((const volatile float &)speed + w->spin_speed < drive_speed)
                                 t = 1.0f;
                             else
                             {
@@ -973,8 +1011,8 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                         }
                         if ((w->flags & WHEELF_HARD_SLIP) || (w->flags & WHEELF_LOCKED))
                         {
-                            w->grip_long *= w->flat_skid_factor;
-                            w->grip_lat *= w->flat_skid_factor;
+                            w->grip_long = (const volatile float &)w->grip_long * w->flat_skid_factor;
+                            w->grip_lat = (const volatile float &)w->grip_lat * w->flat_skid_factor;
                         }
                     }
                     else
@@ -982,7 +1020,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                         if (w->flags & WHEELF_SPINNING)
                         {
                             float t;
-                            if (speed + w->spin_speed < drive_speed)
+                            if ((const volatile float &)speed + w->spin_speed < drive_speed)
                                 t = 1.0f;
                             else
                             {
@@ -1004,8 +1042,8 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                         }
                         if ((w->flags & WHEELF_HARD_SLIP) || (w->flags & WHEELF_LOCKED))
                         {
-                            w->grip_long *= w->skid_factor;
-                            w->grip_lat *= w->skid_factor;
+                            w->grip_long = (const volatile float &)w->grip_long * w->skid_factor;
+                            w->grip_lat = (const volatile float &)w->grip_lat * w->skid_factor;
                         }
                     }
                 }
@@ -1016,7 +1054,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                         if (w->flags & WHEELF_SPINNING)
                         {
                             float t;
-                            if (speed + w->spin_speed < drive_speed)
+                            if ((const volatile float &)speed + w->spin_speed < drive_speed)
                                 t = 1.0f;
                             else
                             {
@@ -1055,7 +1093,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                         if (w->flags & WHEELF_SPINNING)
                         {
                             float t;
-                            if (speed + w->spin_speed < drive_speed)
+                            if ((const volatile float &)speed + w->spin_speed < drive_speed)
                                 t = 1.0f;
                             else
                             {
@@ -1090,8 +1128,8 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                         }
                     }
                 }
-                w->grip_long += grip_bonus;
-                w->grip_lat += grip_bonus;
+                w->grip_long = (const volatile float &)w->grip_long + grip_bonus;
+                w->grip_lat = (const volatile float &)w->grip_lat + grip_bonus;
                 w->support_force = w->ground_normal * w->spring_force;
                 float dot = model_up.Dot(w->ground_normal);
                 if (dot < 0.5f)
@@ -1147,19 +1185,29 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     }
     if (detail_flags & VEHDETAIL_DOWNFORCE)
     {
-        S_vector pos_1;
-        pos_1 = downforce_front_pos * model_matrix;
-        force = down * downforce_front;
-        torque = force.Cross(pos_1 - world_pos);
-        S_vector pos_2;
-        pos_2 = downforce_rear_pos * model_matrix;
-        S_vector push_2 = down * downforce_rear;
-        force += push_2;
-        torque += push_2.Cross(pos_2 - world_pos);
+        S_vector downforce_pos = downforce_front_pos * model_matrix;
+        // The front cross product uses the X force still on the x87 stack. Its Y and Z
+        // components have already been stored as floats. The rear force uses three floats.
+        double front_x = (double)down.x * downforce_front;
+        force.x = (float)front_x;
+        force.y = down.y * downforce_front;
+        force.z = down.z * downforce_front;
+        downforce_pos -= world_pos;
+        S_vector moment(force.y * downforce_pos.z - force.z * downforce_pos.y,
+                        (float)(force.z * downforce_pos.x - front_x * downforce_pos.z),
+                        (float)(front_x * downforce_pos.y - force.y * downforce_pos.x));
+        torque = moment;
+        downforce_pos = downforce_rear_pos * model_matrix;
+        S_vector rear_force;
+        rear_force = down * downforce_rear;
+        force += rear_force;
+        torque += rear_force.Cross(downforce_pos - world_pos);
     }
     float neg_drag = -drag_force;
-    S_vector normal_sum(0.0f, 0.0f, 0.0f);
-    S_vector drag = velocity_dir * neg_drag;
+    S_vector normal_sum;
+    normal_sum.z = normal_sum.y = normal_sum.x = 0.0f;
+    S_vector drag;
+    drag = velocity_dir * neg_drag;
     float drive_f = force_f;
     force += drag;
     float max_drive = gear_ratios[gear] * clutch_engagement * clutch_moment * power_boost * 0.5f;
@@ -1242,9 +1290,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     inv(3).z = 0.0f;
     S_vector local_angvel = angular_velocity * inv;
     S_vector dir;
-    float len;
     S_vector hold_force;
-    S_vector step;
     int j;
     float sum_up = 0.0f;
     drive_wheel_grounded = false;
@@ -1288,7 +1334,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                 }
             }
             dir *= w->grip_lat;
-            len = dir.Magnitude();
+            float len = dir.Magnitude();
             S_vector t = w->roll_dir;
             float rolling;
             if (w->tyre == 0)
@@ -1300,7 +1346,12 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
             rolling = rolling / w->radius * w->spring_force;
             if (w->flags & WHEELF_ROLLING_FORWARD)
                 rolling = -rolling;
-            dir += t * rolling;
+            // At 0x4e34ba X uses the running product. Y and Z reload the float.
+            float rounded = rolling;
+            t.x *= rolling;
+            t.y *= (const volatile float &)rounded;
+            t.z *= (const volatile float &)rounded;
+            dir += t;
             if (handbrake_value > 0.0f && (w->flags & WHEELF_HANDBRAKE)) {
                 if (handbrake_lock) {
                     dir = w->ground_velocity * -w->grip_long;
@@ -1429,7 +1480,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                 w->unknown_180 = (float)cos(ang) * px;
             }
             brake_force_max += w->grip_long < w->brake_force ? w->grip_long : w->brake_force;
-            side_force_max += w->grip_lat;
+            side_force_max += (const volatile float &)w->grip_lat;
             w->tyre_force = dir;
             if (w->flags & (WHEELF_DRIVE | WHEELF_STRIP)) {
                 drive_wheel_grounded = true;
@@ -1457,16 +1508,16 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
         im(3).Zero();
         S_vector vb(0.0f, 0.0f, 0.0f);
         float sum_a0 = 0.0f;
-        len = 0.0f;
-        for (j = num_wheels; j != 0;) {
-            S_wheel *w = wheels[--j];
+        float len = 0.0f;
+        for (i = num_wheels; i != 0;) {
+            S_wheel *w = wheels[--i];
             if ((w->flags & WHEELF_COLLISION) && !(w->flags & WHEELF_DROPPED_OUT)) {
                 vb += w->support_force;
-                sum_a0 += wheels[j]->grip_long;
-                len += wheels[j]->grip_lat;
+                sum_a0 += wheels[i]->grip_long;
+                len += wheels[i]->grip_lat;
             }
         }
-        sum_up = sum_a0 - sum_up;
+        float remaining = sum_a0 - sum_up;
         vb = vb * im;
         S_vector step = weight_force * im;
         step.x += vb.x;
@@ -1483,11 +1534,11 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
                     break;
             }
             if (j < 0) {
-                if (fabs(step.z) > sum_up) {
+                if (fabs(step.z) > remaining) {
                     if (step.z > 0.0f)
-                        step.z = sum_up;
+                        step.z = remaining;
                     else
-                        step.z = -sum_up;
+                        step.z = -remaining;
                 }
                 hold_force.z = -((1.0f - speed * 0.5f) * step.z);
             }
@@ -1498,13 +1549,12 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
         force += hold_force;
     }
     force += weight_force;
-    S_vector &vel = velocity;
     velocity += force * (dt / mass);
     velocity_dir = velocity;
     velocity_dir.Normalize();
     if ((vehicle_flags & VEHF_GEAR_HOLD) && drive_wheel_grounded && !wake_request) {
         if (drive_r + drive_f < 0.0f) {
-            normal_sum.Normalize();
+            normal_sum.NormalizeStepwiseZYX();
             if (normal_sum.Dot(model_up) > 0.98f) {
                 velocity.Zero();
                 velocity_dir.Zero();
@@ -1516,17 +1566,24 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     tq *= inv_inertia;
     tq *= model_rot_matrix;
     angular_velocity += tq * dt;
-    step = S_vector(dt * vel.x, dt * vel.y, dt * vel.z);
+    S_vector step = velocity * dt;
     step_distance += step.Magnitude();
-    S_vector old_pos, old_dir, old_up, old_right;
-    old_pos = model_pos;
+    S_vector old_up;
+    // The torque and force accumulators are dead here. VC6 reuses their slots
+    // for the two axes that may need restoring after BodyCollision.
+    S_vector &old_dir = torque;
+    S_vector &old_right = force;
+    S_vector old_pos = model_pos;
     old_dir = model_dir;
     old_up = model_up;
     old_right = model_right;
+    // Keep the cross products in both quaternion updates out of line in VC6.
+    VC6_LIMIT_INLINING(5);
     S_quat q, t;
+    S_vector turn, spin;
+    S_matrix t_to, t_from;
     {
-        S_vector turn, spin;
-        turn = S_vector(dt * angular_velocity.x, dt * angular_velocity.y, dt * angular_velocity.z);
+        turn = angular_velocity * dt;
         spin = turn * inv;
         t.Make(model_right, spin.x);
         q = t;
@@ -1537,7 +1594,6 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
         inv = q.RotationMatrix();
         model_dir *= inv;
         model_up *= inv;
-        S_matrix t_to, t_from;
         t_to.Identity();
         t_from.Identity();
         t_to(3).x = world_pos.x;
@@ -1549,15 +1605,15 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
         inv = t_from * inv;
         inv = inv * t_to;
     }
-    model_right = model_up.Cross(model_dir);
-    model_up = model_dir.Cross(model_right);
+    model_right = GetModelUp().Cross(GetModelDir());
+    model_up = GetModelDir().Cross(GetModelRight());
     model_right.Normalize();
     model_up.Normalize();
     model_dir.Normalize();
     model_pos *= inv;
     model_pos += step;
     model_frame->SetPos(model_pos);
-    model_frame->SetDir1(model_dir, model_up);
+    model_frame->SetDir1(GetModelDir(), GetModelUp());
     bool old_body_hit = body_hit;
     body_hit = false;
     if (detail_flags & VEHDETAIL_BODY_COLLS) {
@@ -1585,33 +1641,30 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
             model_right = old_right;
             model_frame->SetPos(model_pos);
             model_frame->SetDir1(model_dir, model_up);
-            S_vector disp2(dt * vel.x, dt * vel.y, dt * vel.z);
-            S_vector turn2;
-            turn2 = S_vector(dt * angular_velocity.x, dt * angular_velocity.y, dt * angular_velocity.z);
+            S_vector disp2(dt * velocity.x, dt * velocity.y, dt * velocity.z);
+            turn = S_vector(dt * angular_velocity.x, dt * angular_velocity.y, dt * angular_velocity.z);
             S_matrix rm = start_inv_matrix;
             rm(3).x = rm(3).y = rm(3).z = 0.0f;
-            S_vector spin2;
-            spin2 = turn2 * rm;
-            t.Make(model_right, spin2.x);
+            spin = turn * rm;
+            t.Make(model_right, spin.x);
             q = t;
-            t.Make(model_up, spin2.y);
+            t.Make(model_up, spin.y);
             q *= t;
-            t.Make(model_dir, spin2.z);
+            t.Make(model_dir, spin.z);
             q *= t;
             rm = q.RotationMatrix();
             model_dir *= rm;
             model_up *= rm;
-            S_matrix t_to2, t_from2;
-            t_to2.Identity();
-            t_from2.Identity();
-            t_to2(3).x = world_pos.x;
-            t_to2(3).y = world_pos.y;
-            t_to2(3).z = world_pos.z;
-            t_from2(3).x = -world_pos.x;
-            t_from2(3).y = -world_pos.y;
-            t_from2(3).z = -world_pos.z;
-            rm = t_from2 * rm;
-            rm = rm * t_to2;
+            t_to.Identity();
+            t_from.Identity();
+            t_to(3).x = world_pos.x;
+            t_to(3).y = world_pos.y;
+            t_to(3).z = world_pos.z;
+            t_from(3).x = -world_pos.x;
+            t_from(3).y = -world_pos.y;
+            t_from(3).z = -world_pos.z;
+            rm = t_from * rm;
+            rm = rm * t_to;
             model_right = model_up.Cross(model_dir);
             model_up = model_dir.Cross(model_right);
             model_right.Normalize();
@@ -1621,11 +1674,13 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
             model_pos += disp2;
             if (old_body_hit) {
                 bool moved = false;
-                if (normal_sum.Magnitude2() > 0.0025f) {
+                if (normal_sum.Magnitude2ZYX() > 0.0025f) {
                     model_pos += normal_sum;
                     moved = true;
                 }
-                if (actor_push.Magnitude2() > 0.0025f && !moved)
+                float push_sq = (actor_push.z * actor_push.z + actor_push.x * actor_push.x +
+                                 actor_push.y * actor_push.y);
+                if (push_sq > 0.0025f && !moved)
                     model_pos += actor_push;
             }
             model_frame->SetPos(model_pos);
@@ -1663,14 +1718,16 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
         SetSteer(steer);
         UpdateSteeringWheels(dt * 1000.0f);
     }
+    S_vector roll_dir;
     roll_speed = 0;
     if (!(velocity.Magnitude() > 0.01f) && !(angular_velocity.Magnitude() > 0.015f) && drive_wheel_grounded && !wake_request) {
         velocity_dir = velocity;
         velocity_dir.Normalize();
         speed = velocity.Magnitude();
-        S_vector roll_dir = DoWheelsCollision(dt, down, true);
-        if (roll_dir.Magnitude2() > 0.5f) {
-            roll_dir.Normalize();
+        roll_dir = DoWheelsCollision(dt, down, true);
+        // At rest the size test and normalization add X last (0x4e65ef).
+        if (roll_dir.Magnitude2YZX() > 0.5f) {
+            roll_dir.NormalizeTangent();
             roll_speed = fabs(roll_dir.Dot(velocity_dir)) * speed;
         } else
             roll_speed = speed;
@@ -1685,7 +1742,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
         velocity_dir = velocity;
         velocity_dir.Normalize();
         speed = velocity.Magnitude();
-        S_vector roll_dir = DoWheelsCollision(dt, down, true);
+        roll_dir = DoWheelsCollision(dt, down, true);
         if (roll_dir.Magnitude2() > 0.5f) {
             roll_dir.Normalize();
             roll_speed = fabs(roll_dir.Dot(velocity_dir)) * speed;
@@ -1704,31 +1761,39 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
 
 // Where the line from a wheel's hub along dir meets the plane of normal n and distance d: false for a line parallel to
 // it (the name is ours). A helper the original inlines at each wheel loop's three planes, its nested calls starved
-static inline bool RayPlane(const S_vector &from, const S_vector &dir, const S_vector &n, float d, S_vector &p)
+static inline bool RayPlane(const S_vector &from, const S_vector &dir, const S_plane &plane, S_vector &p)
 {
-    float t = dir.Dot(n);
+    float t = dir.Dot(plane.normal);
     if (fabs(t) < MRG_ZERO)
         return false;
-    t = -((n.Dot(from) + d) / t);
+    t = -((plane.normal.Dot(from) + plane.d) / t);
     p = from + dir * t;
     return true;
 }
 
-// The wheels on the ground: the vehicle's two rays (from its front and back points, down along gravity) find the
-// planes below it, then each wheel finds its contact with its own ray, or at rest with the plane it stood on. The
-// contact moves the wheel (its frame follows the suspension) and sets the spring's force; a wheel pressed to its
-// suspension's end (settle: Move's, not C_car::UpdateFromRecord's) bumps the vehicle's velocity and angular velocity
-// by dvel_sum and dang_sum, and the damage and the sound of a hard stop follow. Returns the sum of the touching
-// wheels' rolling directions
+// Two rays along gravity find the planes below the front and back axles. Each wheel tests its own ray
+// against the terrain or, at rest, its previous contact plane. Contact sets the wheel position and spring force.
+// Move sets settle so that a bottomed wheel adds to the linear and angular velocity changes in delta.
+// C_car::UpdateFromRecord leaves settle off. A hard stop can damage the vehicle and play a sound.
+// Returns the sum of the rolling directions of the wheels on the ground.
 // FUNCTION: GAME 0x4e6af0
 S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool settle)
 {
+    uint flags;
     int front_hit = 0;
     int back_hit = 0;
     S_vector result(0.0f, 0.0f, 0.0f);
     bool resting = false;
-    S_vector dir, from, p, lp, impuls, nrm, front_normal, back_normal, dvel_sum, dang_sum, r;
-    float front_d, back_d;
+    S_vector p, nrm, r;
+    struct S_wheel_ray
+    {
+        S_vector dir, from;
+    } ray;
+    S_plane front, back;
+    struct S_wheel_change
+    {
+        S_vector angular, linear;
+    } delta;
     int i, count;
     if (num_wheels && !(vehicle_flags & VEHF_ON_BRIDGE))
     {
@@ -1755,26 +1820,30 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                     continue;
                 if (!(w->flags & WHEELF_COLLISION))
                     continue;
-                S_vector n = w->ground_normal;
-                float d = -n.Dot(w->contact_pos);
-                from = (S_vector(1.0f, 0.0f, 0.0f) * w->cam_offset + w->pos) * model_matrix;
+                // Resting wheels use their own contact planes instead of the two shared axle planes.
+                front.normal = w->ground_normal;
+                front.d = -front.normal.Dot(w->contact_pos);
+                r = S_vector(1.0f, 0.0f, 0.0f);
+                ray.from = (r * w->cam_offset + w->pos) * model_matrix;
                 if (w->flags & WHEELF_PUNCTURED)
-                    dir = gravity * (w->radius_2 + w->spring_length + w->bump.z);
+                    ray.dir = gravity * (w->radius_2 + w->spring_length + w->bump.z);
                 else
-                    dir = gravity * (w->radius + w->spring_length + w->bump.z);
-                if (!RayPlane(from, dir, n, d, p))
+                    ray.dir = gravity * (w->radius + w->spring_length + w->bump.z);
+                if (!RayPlane(ray.from, ray.dir, front, p))
                     continue;
-                S_vector diff = p - from;
-                if (diff.Magnitude2() > dir.Magnitude2())
+                S_vector diff = p - ray.from;
+                // An unordered distance also fails the reach test at 0x4e6e79.
+                if (!(diff.Magnitude2() <= ray.dir.Magnitude2()))
                     continue;
                 w->flags |= WHEELF_RESTING;
                 w->contact_pos = p;
-                r = p - from;
+                r = p - ray.from;
                 if (w->flags & WHEELF_PUNCTURED)
-                    r = model_up * (w->radius_2 + w->bump.z) + r;
+                    r += model_up * (w->radius_2 + w->bump.z);
                 else
-                    r = model_up * (w->radius + w->bump.z) + r;
-                r = from + r;
+                    r += model_up * (w->radius + w->bump.z);
+                // The resting-wheel update loads r.z before the ray origin at 0x4e6fc3.
+                r.AddWithSavedZ(ray.from);
                 w->roll_travel += r - w->world_pos;
                 w->rest_travel += r - w->world_pos;
                 w->world_pos = r;
@@ -1782,15 +1851,15 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         }
         else if (!(detail_flags & VEHDETAIL_WHEEL_RAYS))
         {
-            dir = gravity * 3.0f;
-            from = front_axle_pos * model_matrix;
-            front_hit = gifCollision.TestLineV(from, dir, &p, &front_normal, wheel_coll_flags, wheel_coll_flags2);
+            ray.dir = gravity * 3.0f;
+            ray.from = front_axle_pos * model_matrix;
+            front_hit = gifCollision.TestLineV(ray.from, ray.dir, &p, &front.normal, wheel_coll_flags, wheel_coll_flags2);
             if (front_hit)
-                front_d = -(p.Dot(front_normal));
-            from = rear_axle_pos * model_matrix;
-            back_hit = gifCollision.TestLineV(from, dir, &p, &back_normal, wheel_coll_flags, wheel_coll_flags2);
+                front.d = -(p.Dot(front.normal));
+            ray.from = rear_axle_pos * model_matrix;
+            back_hit = gifCollision.TestLineV(ray.from, ray.dir, &p, &back.normal, wheel_coll_flags, wheel_coll_flags2);
             if (back_hit)
-                back_d = -(p.Dot(back_normal));
+                back.d = -(p.Dot(back.normal));
         }
     }
 
@@ -1802,10 +1871,10 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         if (w->flags & WHEELF_RESTING && !(vehicle_flags & VEHF_ON_BRIDGE))
             continue;
         if (w->flags & WHEELF_PUNCTURED)
-            dir = gravity * (w->radius_2 + w->spring_length + w->bump.z);
+            ray.dir = gravity * (w->radius_2 + w->spring_length + w->bump.z);
         else
-            dir = gravity * (w->radius + w->spring_length + w->bump.z);
-        from = (S_vector(1.0f, 0.0f, 0.0f) * w->cam_offset + w->pos) * model_matrix;
+            ray.dir = gravity * (w->radius + w->spring_length + w->bump.z);
+        ray.from = (S_vector(1.0f, 0.0f, 0.0f) * w->cam_offset + w->pos) * model_matrix;
         int hit;
         if (!(detail_flags & VEHDETAIL_WHEEL_RAYS) && !resting)
         {
@@ -1814,15 +1883,15 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                 hit = front_hit;
                 if (hit)
                 {
-                    if (!RayPlane(from, dir, front_normal, front_d, p))
+                    if (!RayPlane(ray.from, ray.dir, front, p))
                         hit = 0;
                     else
                     {
-                        S_vector diff = p - from;
-                        if (diff.Magnitude2() > dir.Magnitude2())
+                        r = p - ray.from;
+                        if (r.Magnitude2() > ray.dir.Magnitude2())
                             hit = 0;
                         else
-                            nrm = front_normal;
+                            nrm = front.normal;
                     }
                 }
             }
@@ -1831,21 +1900,21 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                 hit = back_hit;
                 if (hit)
                 {
-                    if (!RayPlane(from, dir, back_normal, back_d, p))
+                    if (!RayPlane(ray.from, ray.dir, back, p))
                         hit = 0;
                     else
                     {
-                        S_vector diff = p - from;
-                        if (diff.Magnitude2() > dir.Magnitude2())
+                        r = p - ray.from;
+                        if (r.Magnitude2() > ray.dir.Magnitude2())
                             hit = 0;
                         else
-                            nrm = back_normal;
+                            nrm = back.normal;
                     }
                 }
             }
         }
         else
-            hit = gifCollision.TestLineV(from, dir, &p, &nrm, wheel_coll_flags, wheel_coll_flags2);
+            hit = gifCollision.TestLineV(ray.from, ray.dir, &p, &nrm, wheel_coll_flags, wheel_coll_flags2);
         w->ground_coll = (g_collision_header *)hit;
         if (callback_CFW && hit)
             hit = (int)callback_CFW(callback_context, (const void *)hit, i);
@@ -1853,13 +1922,13 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         {
             w->ground_normal = nrm;
             w->contact_pos = p;
-            r = p - from;
+            r = p - ray.from;
             if (w->flags & WHEELF_PUNCTURED)
-                r = model_up * (w->radius_2 + w->bump.z) + r;
+                r += model_up * (w->radius_2 + w->bump.z);
             else
-                r = model_up * (w->radius + w->bump.z) + r;
-            uint flags = w->flags | WHEELF_COLLISION;
-            w->flags = flags;
+                r += model_up * (w->radius + w->bump.z);
+            w->flags |= WHEELF_COLLISION;
+            flags = w->flags;
             int material = ((g_collision_header *)hit)->material;
             if (w->material != material)
             {
@@ -1877,46 +1946,56 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
             }
             if (w->tyre > 0 && w->surface < 0)
             {
-                w->contact_pos = from + dir + model_up * w->bump.z;
+                w->contact_pos = ray.from + ray.dir + model_up * w->bump.z;
                 if (flags & WHEELF_PUNCTURED)
-                    r = model_up * (w->radius_2 + w->bump.z) + dir;
+                    r = model_up * (w->radius_2 + w->bump.z) + ray.dir;
                 else
-                    r = model_up * (w->radius + w->bump.z) + dir;
+                    r = model_up * (w->radius + w->bump.z) + ray.dir;
                 w->flags = flags & ~WHEELF_COLLISION;
             }
             w->material = material;
         }
         else
         {
-            uint flags = w->flags;
-            w->contact_pos = from + dir + model_up * w->bump.z;
+            // Keep the vector constructor calls at 0x4e7ab2, 0x4e7b05 and 0x4e7b40.
+            VC6_LIMIT_INLINING(5);
+            flags = w->flags;
+            const float &bump_z = w->bump.z;
+            w->contact_pos = ray.from + ray.dir + model_up * bump_z;
             if (flags & WHEELF_PUNCTURED)
-                r = model_up * (w->radius_2 + w->bump.z) + dir;
+                r = model_up * (w->radius_2 + w->bump.z) + ray.dir;
             else
-                r = model_up * (w->radius + w->bump.z) + dir;
+                r = model_up * (w->radius + w->bump.z) + ray.dir;
             w->flags = flags & ~WHEELF_COLLISION;
         }
-        r = from + r;
-        w->roll_travel += S_vector(r.x - w->world_pos.x, r.y - w->world_pos.y, r.z - w->world_pos.z);
+        // At 0x4e7b73 VC6 loads the ray origin before X and keeps Y on the x87 stack.
+        r.x = r.x + ray.from.x;
+        r.y += ray.from.y;
+        r.z = (const volatile float &)r.z + ray.from.z;
+        w->roll_travel += r - w->world_pos;
         w->world_pos = r;
-        w->rest_travel.x = w->rest_travel.y = w->rest_travel.z = 0.0f;
+        w->rest_travel.Zero();
     }
 
+    // The suspension rays are finished. Reuse their direction for the copies passed to Cross (0x4e875f, 0x4e8847).
+    S_vector &wheel_vector = ray.dir;
+    S_quat q;
     count = 0;
-    dvel_sum.Zero();
-    dang_sum.Zero();
+    delta.linear.Zero();
+    delta.angular.Zero();
     for (i = num_wheels; i--;)
     {
         S_wheel *w = wheels[i];
         if (!(w->flags & WHEELF_DROPPED_OUT))
         {
-        lp = w->world_pos * inv_model_matrix;
-        lp.x = w->pos.x;
-        lp.z = w->pos.z;
-        if (lp.y > w->pos.y)
-            lp.y = w->pos.y;
-        w->parent->SetPos(lp);
-        float comp = w->pos.y - lp.y;
+        // The original reuses the wheel offset for the clamped local position at 0x4e7cab.
+        r = w->world_pos * inv_model_matrix;
+        r.x = w->pos.x;
+        r.z = w->pos.z;
+        if (r.y > w->pos.y)
+            r.y = w->pos.y;
+        w->parent->SetPos(r);
+        float comp = w->pos.y - r.y;
         float vel = (w->compression - comp) / time;
         if (comp <= 0.0f && settle)
         {
@@ -1924,42 +2003,51 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
             if (!(w->flags & WHEELF_BOTTOMED))
             {
                 w->flags |= WHEELF_BOTTOMED;
+                S_vector arm;
+                arm = w->contact_pos - world_pos;
                 S_vector vp = velocity;
-                S_vector rel = w->contact_pos - world_pos;
-                vp -= angular_velocity.Cross(rel);
+                // The cross product at 0x4e7dc5 keeps its first two components in x87 registers.
+                vp -= S_vector(angular_velocity.y * arm.z - angular_velocity.z * arm.y,
+                               angular_velocity.z * arm.x - angular_velocity.x * arm.z,
+                               angular_velocity.x * arm.y - angular_velocity.y * arm.x);
                 if (vp.Dot(w->ground_normal) < 0.0f)
                 {
                     float closing = fabs(vp.Dot(w->ground_normal) * -1.0f);
-                    S_vector cr = rel.Cross(w->ground_normal);
+                    S_vector cr = arm.Cross(w->ground_normal);
                     cr *= inv_model_rot_matrix;
                     cr *= inv_inertia;
                     cr *= model_rot_matrix;
-                    float inv_mass = 1.0f / mass;
-                    float den = cr.Cross(rel).Dot(w->ground_normal) + inv_mass;
+                    const float projected = w->ground_normal.Dot(cr.Cross(arm));
+                    const float inv_mass = 1.0f / mass;
+                    float den = projected + inv_mass;
                     if (fabs(den) < 1e-6f)
                         den = 1e-6f;
-                    float j = closing / den;
-                    impuls = S_vector(j * w->ground_normal.x, j * w->ground_normal.y, j * w->ground_normal.z);
-                    dvel_sum += impuls * inv_mass;
-                    S_vector d;
-                    d = rel.Cross(impuls);
-                    d *= inv_model_rot_matrix;
-                    d *= inv_inertia;
-                    d *= model_rot_matrix;
-                    dang_sum -= d;
+                    const float j = closing / den;
+                    S_vector impulse;
+                    impulse = w->ground_normal * j;
+                    // At 0x4e80c2 the cross product uses a separate copy of the impulse passed to callback_WC.
+                    const S_vector impulse_for_rotation = impulse;
+                    const double scale = inv_mass;
+                    delta.linear += impulse * scale;
+
+                    cr = arm.Cross(impulse_for_rotation);
+                    cr *= inv_model_rot_matrix;
+                    cr *= inv_inertia;
+                    cr *= model_rot_matrix;
+                    delta.angular -= cr;
                     count++;
-                    float force = impuls.Magnitude();
+                    float force = impulse.MagnitudeXYZ();
                     if (detail_flags & VEHDETAIL_DEFORM)
                         Deform(w->world_pos, model_up,0.2f, force, 0, NULL);
                     if (detail_flags & VEHDETAIL_DAMAGE)
                     {
                         DamageVehicle(force);
                         if (callback_WC)
-                            callback_WC(callback_context, impuls, impuls, w->world_pos, 0.2f, vp, NULL, NULL, false);
+                            callback_WC(callback_context, impulse, impulse, w->world_pos, 0.2f, vp, NULL, NULL, false);
                     }
                     if (detail_flags & VEHDETAIL_PLAYER && sounds_enabled)
                     {
-                        if (impuls.Magnitude() * (1.0f / mass) > 1.4f)
+                        if (impulse.MagnitudeXYZ() * (1.0f / mass) > 1.4f)
                             WheelSnd();
                     }
                 }
@@ -1989,28 +2077,35 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
             if (w->flags & WHEELF_STEERED)
             {
                 S_vector axis = w->parent->GetMatrix()(2);
-                axis.Normalize();
-                w->roll_dir = model_up.Cross(axis).Cross(w->ground_normal);
+                axis.NormalizeWheelAxis();
+                wheel_vector = axis;
+                // The steered wheel calls Cross twice at 0x4e8787 and 0x4e878e.
+#pragma inline_depth(0)
+                w->roll_dir = model_up.Cross(wheel_vector).Cross(w->ground_normal);
             }
             else
                 w->roll_dir = model_right.Cross(w->ground_normal);
+#pragma inline_depth()
         }
         else
         {
-            S_vector rel = w->world_pos - world_pos;
-            w->ground_velocity = model_up.Cross((velocity - angular_velocity.Cross(rel)).Cross(model_up));
+            S_vector air = w->world_pos - world_pos;
+#pragma inline_depth(0)
+            wheel_vector = velocity - angular_velocity.Cross(air);
+            w->ground_velocity = model_up.Cross(wheel_vector.Cross(model_up));
             if (w->flags & WHEELF_STEERED)
                 w->roll_dir = w->parent->GetWorldDir();
             else
                 w->roll_dir = model_dir;
+#pragma inline_depth()
         }
         if (w->bend_angle > 0.0f)
         {
-            S_quat q;
             q.Make(model_up, cosf(w->roll_angle) * w->bend_angle);
             w->roll_dir *= q.RotationMatrix();
         }
         w->roll_dir.Normalize();
+#pragma inline_depth(0)
         if (w->roll_dir.Dot(w->ground_velocity) < 0.0f)
             w->flags &= ~WHEELF_ROLLING_FORWARD;
         else
@@ -2022,9 +2117,10 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
     }
     if (count)
     {
-        velocity += dvel_sum;
-        angular_velocity += dang_sum;
+        velocity += delta.linear;
+        angular_velocity += delta.angular;
     }
+#pragma inline_depth()
     return result;
 }
 
@@ -2042,6 +2138,31 @@ static inline float PlaneDistance(const S_vector &n, const S_vector &p, const S_
     return n.Dot(p) - w.Dot(n);
 }
 
+// The other body's inverse mass and both rotational terms of the two-body impulse denominator.
+// Keep the original accumulation order at 0x4e9949. Separate dot products change rounding at the 1e-6 clamp.
+// A single return expression for the X terms lets VC6 consume t2.x without duplicating it on the x87 stack.
+static __forceinline float ContactAngularTerms(const S_vector &normal, const S_vector &t1, const S_vector &t2, float m1)
+{
+    float den = 1.0f / m1;
+    den += normal.z * t2.z;
+    den += normal.y * t2.y;
+    den += normal.z * t1.z;
+    den += normal.y * t1.y;
+    return den + (normal.x * t2.x) + (normal.x * t1.x);
+}
+
+// The friction paths share the Z and Y products before testing the material flag at 0x4ea6c0.
+static inline float FrictionImpulseLength(const S_vector &v)
+{
+    float sq = v.z * v.z + v.y * v.y;
+    sq += v.x * v.x;
+    if (IsMrgZeroLess(sq))
+        return 0.0f;
+    if (fabs(sq - 1.0f) < MRG_ZERO)
+        return 1.0f;
+    return (float)sqrt(sq);
+}
+
 // The vehicle's body collisions (PS2 name and parameters; the PC's first is the list of the body collisions' frames,
 // PS2's one frame): each frame's sphere or box is tested against the level and the moving objects, nearest first to the
 // point ahead along the velocity, then its emitors' spheres, and each contact that moves against its surface pushes
@@ -2053,11 +2174,11 @@ static inline float PlaneDistance(const S_vector &n, const S_vector &p, const S_
 bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &level_push, S_vector &actor_push,
                               float &max_force, S_vector &max_dir, S_vector &box_pos, uint time)
 {
+    S_vector pos;
+    uint head_index;
     bool result = false;
     S_SORT s;
-    // GLOBAL: GAME 0x63d9fc
     static std::vector<S_SORT> sorted_heads;
-    // GLOBAL: GAME 0x63d9ec
     static std::vector<S_SORT> sorted_emitors;
     S_matrix tm = model_frame->GetMatrix();
     for (uint i = heads->size(); i--;)
@@ -2073,10 +2194,11 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
     v += world_pos;
     v *= inv_model_matrix;
     sorted_heads.clear();
-    for (uint hn = heads->size(); hn--;)
+    for (head_index = heads->size(); head_index--;)
     {
-        s.index = hn;
-        s.dist = (v - (*heads)[hn].pos).Magnitude() - (*heads)[hn].radius;
+        s.index = head_index;
+        // Accumulate Z, Y, X here (0x4e8e91). A different order can move a head across a tie.
+        s.dist = (v - (*heads)[head_index].pos).MagnitudeStepwiseZYX() - (*heads)[head_index].radius;
         int n = sorted_heads.size();
         int k = n;
         while (k--)
@@ -2090,30 +2212,40 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
         else
             sorted_heads.insert(sorted_heads.begin() + k, s);
     }
-    for (uint hi = sorted_heads.size(); hi--;)
+    for (head_index = sorted_heads.size(); head_index;)
     {
-        bool deform = false;
-        S_COLBODY_HEAD *h = &(*heads)[sorted_heads[hi].index];
-        int hit = 0;
-        S_vector pos = h->start_pos;
+        bool box_hit;
+        int hit;
+        hit = box_hit = false;
+        S_COLBODY_HEAD *h = &(*heads)[sorted_heads[--head_index].index];
+        pos = h->start_pos;
         if (special_dynamic_colls)
             gifCollision.DynSetNextCollOwnerMult(&special_coll_ptrs[0], special_coll_ptrs.size(), NULL);
         else
             gifCollision.DynSetNextCollOwner(&dyn_coll, NULL);
         if (h->is_box)
-            deform = gifCollision.TestDBox(h->bbox, start_matrix, tm, h->track, box_pos, model_up,body_coll_flags,
-                                           body_coll_flags2);
+            box_hit = gifCollision.TestDBox(h->bbox, start_matrix, tm, h->track, box_pos, model_up, body_coll_flags,
+                                            body_coll_flags2);
         else
             hit = gifCollision.TestSphereB(h->start_pos, h->track, h->radius, &pos, &col_resp.normal, body_coll_flags,
-                                           body_coll_flags2);
+                                            body_coll_flags2);
         gifCollision.DynSetNextCollOwner(NULL, NULL);
-        if (!hit && !deform)
+        if (!hit && !box_hit)
             continue;
-        sorted_emitors.clear();
-        for (uint en = h->emitors.size(); en--;)
         {
-            s.index = en;
-            s.dist = (v - h->emitors[en].pos).Magnitude() - h->emitors[en].radius;
+            // BodyCollision calls the range erase at 0x4e90f7, as it does for the list of heads.
+            std::vector<S_SORT>::iterator first = sorted_emitors.begin();
+            std::vector<S_SORT>::iterator last = sorted_emitors.end();
+#pragma inline_depth(0)
+            sorted_emitors.erase(first, last);
+#pragma inline_depth()
+        }
+        uint emitter_index;
+        for (emitter_index = h->emitors.size(); emitter_index--;)
+        {
+            s.index = emitter_index;
+            // The order of the squares at 0x4e9169 can break ties in the emitter sort.
+            s.dist = (v - h->emitors[emitter_index].pos).MagnitudeXZY() - h->emitors[emitter_index].radius;
             int n = sorted_emitors.size();
             int k = n;
             while (k--)
@@ -2127,9 +2259,9 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
             else
                 sorted_emitors.insert(sorted_emitors.begin() + k, s);
         }
-        for (uint ei = h->emitors.size(); ei--;)
+        for (emitter_index = h->emitors.size(); emitter_index--;)
         {
-            S_COLBODY_EMITOR *em = &h->emitors[sorted_emitors[ei].index];
+            S_COLBODY_EMITOR *em = &h->emitors[sorted_emitors[emitter_index].index];
             em->start_pos = em->pos * start_matrix;
             em->track = em->pos * tm;
             em->track -= em->start_pos;
@@ -2140,170 +2272,174 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
             g_collision_header *obj = (g_collision_header *)gifCollision.TestSphereB(
                 em->start_pos, em->track, em->radius, &pos, &col_resp.normal, body_coll_flags, body_coll_flags2);
             gifCollision.DynSetNextCollOwner(NULL, NULL);
-            if (callback_CFB)
-            {
-                if (!obj)
-                    continue;
+            if (callback_CFB && obj)
                 obj = (g_collision_header *)callback_CFB(callback_context, obj, pos, col_resp.normal);
-            }
-            if (!obj)
-                continue;
-            if (obj->flags & COLLHF_MOVING)
-                on_bridge = true;
-            uint material = obj->material;
-            if (obj->flags & COLLHF_DYNAMIC)
-                col_resp.owner = obj->owner;
-            else
-                col_resp.owner = NULL;
-            S_vector stop = pos;
-            pos = em->start_pos + col_resp.normal * -em->radius;
-            S_vector r = pos - world_pos;
-            S_vector pvel = velocity - angular_velocity.Cross(r);
-            if (pvel.Dot(col_resp.normal) < 0.0f)
+            if (obj)
             {
-                deform = true;
-                bool af = false;
-                S_vector w = stop - col_resp.normal * em->radius;
-                S_vector push(0.0f, 0.0f, 0.0f);
-                S_vector cc;
-                float depth = em->radius - PlaneDistance(col_resp.normal, em->start_pos, w);
-                if (depth > 0.05f)
-                    push = col_resp.normal * depth;
-                if (col_resp.owner)
-                    af = callback_AF(callback_context, obj, deform);
-                if (col_resp.owner && !af)
-                {
-                    stop += col_resp.normal * -em->radius;
-                    S_vector rv1, rv2, ov1;
-                    float m1, f2;
-                    bool ok;
-                    if (!callback_ACI(obj, pos, col_resp.normal, &rv1, &rv2, &m1, &ov1, &f2, ok))
-                        continue;
-                    S_vector rel = pvel - rv2;
-                    float vn = rel.Dot(col_resp.normal);
-                    cc = r.Cross(col_resp.normal);
-                    cc *= inv_model_rot_matrix;
-                    cc *= inv_inertia;
-                    cc *= model_rot_matrix;
-                    S_vector t1 = cc.Cross(r);
-                    S_vector t2 = ov1.Cross(rv1);
-                    float den = (1.0f / m1 + col_resp.normal.Dot(t2)) + (1.0f / mass + col_resp.normal.Dot(t1));
-                    if (fabs(den) < 1e-6f)
-                        den = 1e-6f;
-                    S_vector imp;
-                    imp = col_resp.normal * (vn / den);
-                    callback_CC(callback_context, obj, stop, imp, col_resp.normal, mass);
-                    imp.x *= f2;
-                    imp.y *= f2;
-                    imp.z *= f2;
-                    velocity += imp * (1.0f / mass);
-                    cc = r.Cross(imp);
-                    cc *= inv_model_rot_matrix;
-                    cc *= inv_inertia;
-                    cc *= model_rot_matrix;
-                    angular_velocity -= cc;
-                    float mag = imp.Magnitude();
-                    if (mag > max_force)
-                    {
-                        max_force = mag;
-                        max_dir = imp;
-                    }
-                    if (deform)
-                    {
-                        if (detail_flags & VEHDETAIL_DEFORM)
-                            Deform(pos, col_resp.normal, em->radius, max_force, 0, NULL);
-                        if (detail_flags & VEHDETAIL_DAMAGE)
-                            DamageVehicle(max_force);
-                    }
-                    if (callback_WC)
-                        callback_WC(callback_context, imp, max_dir, pos, em->radius, pvel, col_resp.owner, NULL, false);
-                    if (sounds_enabled)
-                        CrashSnd(mag, drive_wheel_grounded);
-                    if (ok)
-                    {
-                        if (push.Dot(push) > actor_push.Dot(actor_push))
-                            actor_push = push;
-                    }
-                }
+                if (obj->flags & COLLHF_MOVING)
+                    on_bridge = true;
+                uint material = obj->material;
+                if (obj->flags & COLLHF_DYNAMIC)
+                    col_resp.owner = obj->owner;
                 else
+                    col_resp.owner = NULL;
+                const float neg_radius = -em->radius;
+                S_vector stop = pos;
+                pos = em->start_pos + col_resp.normal * neg_radius;
+                S_vector r;
+                r = pos - world_pos;
+                S_vector pvel = velocity - angular_velocity.Cross(r);
+                if (pvel.Dot(col_resp.normal) < 0.0f)
                 {
-                    float vn = pvel.Dot(col_resp.normal);
-                    vn = vn * -(own_body_material ? body_bounce : v_materials[s_material_conv_tbl[material]].bounce);
-                    cc = r.Cross(col_resp.normal);
-                    cc *= inv_model_rot_matrix;
-                    cc *= inv_inertia;
-                    cc *= model_rot_matrix;
-                    S_vector t1 = cc.Cross(r);
-                    float den = 1.0f / mass + col_resp.normal.Dot(t1);
-                    if (fabs(den) < 1e-6f)
-                        den = 1e-6f;
-                    S_vector imp;
-                    imp = col_resp.normal * (vn / den);
-                    velocity += imp * (1.0f / mass);
-                    cc = r.Cross(imp);
-                    cc *= inv_model_rot_matrix;
-                    cc *= inv_inertia;
-                    cc *= model_rot_matrix;
-                    angular_velocity -= cc;
-                    float mag = imp.Magnitude();
-                    if (mag > max_force)
+                    bool deform = true;
+                    bool af = false;
+                    S_vector push(0.0f, 0.0f, 0.0f);
+                    S_vector w = stop - col_resp.normal * em->radius;
+                    S_vector cc;
+                    float den;
+                    float depth = em->radius - PlaneDistance(col_resp.normal, em->start_pos, w);
+                    if (depth > 0.05f)
+                        push = col_resp.normal * depth;
+                    if (col_resp.owner)
+                        af = callback_AF(callback_context, obj, deform);
+                    if (col_resp.owner && !af)
                     {
-                        max_force = mag;
-                        max_dir = imp;
-                    }
-                    if (deform)
-                    {
-                        if (detail_flags & VEHDETAIL_DEFORM)
-                            Deform(pos, col_resp.normal, em->radius, max_force, 0, NULL);
-                        if (detail_flags & VEHDETAIL_DAMAGE)
-                            DamageVehicle(max_force);
-                    }
-                    if (callback_WC)
-                        callback_WC(callback_context, imp, max_dir, pos, em->radius, pvel, NULL, obj, false);
-                    if (sounds_enabled)
-                        CrashSnd(mag, drive_wheel_grounded);
-                    if (mag / mass > 5.0f || speed > 2.0f)
-                    {
-                        em->particle_timer += time;
-                        if (UpdateBodyParticles(em->particle_timer, &pos, material))
-                            em->particle_timer = 0;
-                    }
-                    if (push.Dot(push) > level_push.Dot(level_push))
-                    {
+                        stop += col_resp.normal * -em->radius;
+                        S_vector rv1, rv2, ov1;
+                        float m1, f2;
                         bool ok;
-                        if (col_resp.owner)
+                        if (!callback_ACI(obj, pos, col_resp.normal, &rv1, &rv2, &m1, &ov1, &f2, ok))
+                            continue;
+                        S_vector rel = pvel - rv2;
+                        float vn = rel.Dot(col_resp.normal);
+                        cc = r.Cross(col_resp.normal);
+                        cc *= inv_model_rot_matrix;
+                        cc *= inv_inertia;
+                        cc *= model_rot_matrix;
+                        S_vector t1 = cc.Cross(r);
+                        S_vector t2 = ov1.Cross(rv1);
+                        den = ContactAngularTerms(col_resp.normal, t1, t2, m1) + 1.0f / mass;
+                        if (fabs(den) < 1e-6f)
+                            den = 1e-6f;
+                        S_vector imp;
+                        imp = col_resp.normal * (vn / den);
+                        callback_CC(callback_context, obj, stop, imp, col_resp.normal, mass);
+                        imp *= f2;
+                        velocity += imp * (1.0f / mass);
+                        cc = r.Cross(imp);
+                        cc *= inv_model_rot_matrix;
+                        cc *= inv_inertia;
+                        cc *= model_rot_matrix;
+                        angular_velocity -= cc;
+                        float mag = imp.MagnitudeStepwiseXZY();
+                        if (mag > max_force)
                         {
-                            S_vector s1, s2, s3;
-                            float f1, f3;
-                            callback_ACI(obj, pos, col_resp.normal, &s1, &s2, &f1, &s3, &f3, ok);
-                            if (ok)
+                            max_force = mag;
+                            max_dir = imp;
+                        }
+                        if (deform)
+                        {
+                            if (detail_flags & VEHDETAIL_DEFORM)
+                                Deform(pos, col_resp.normal, em->radius, max_force, 0, NULL);
+                            if (detail_flags & VEHDETAIL_DAMAGE)
+                                DamageVehicle(max_force);
+                        }
+                        if (callback_WC)
+                            callback_WC(callback_context, imp, max_dir, pos, em->radius, pvel, col_resp.owner, NULL, false);
+                        if (sounds_enabled)
+                            CrashSnd(mag, drive_wheel_grounded);
+                        if (ok)
+                        {
+                            if (push.Magnitude2XZY() > actor_push.Dot(actor_push))
+                                actor_push = push;
+                        }
+                    }
+                    else
+                    {
+                        const double normal_speed = pvel.Dot(col_resp.normal);
+                        float vn = (float)normal_speed *
+                                   (-(own_body_material ? body_bounce : v_materials[s_material_conv_tbl[material]].bounce));
+                        cc = r.Cross(col_resp.normal);
+                        cc *= inv_model_rot_matrix;
+                        cc *= inv_inertia;
+                        cc *= model_rot_matrix;
+                        S_vector t1 = cc.Cross(r);
+                        den = 1.0f / mass + col_resp.normal.Dot(t1);
+                        if (fabs(den) < 1e-6f)
+                            den = 1e-6f;
+                        S_vector imp;
+                        imp = col_resp.normal * (vn / den);
+                        velocity += imp * (1.0f / mass);
+                        cc = r.Cross(imp);
+                        cc *= inv_model_rot_matrix;
+                        cc *= inv_inertia;
+                        cc *= model_rot_matrix;
+                        angular_velocity -= cc;
+                        float mag = imp.MagnitudeStepwiseZYX();
+                        if (mag > max_force)
+                        {
+                            max_force = mag;
+                            max_dir = imp;
+                        }
+                        if (deform)
+                        {
+                            if (detail_flags & VEHDETAIL_DEFORM)
+                                Deform(pos, col_resp.normal, em->radius, max_force, 0, NULL);
+                            if (detail_flags & VEHDETAIL_DAMAGE)
+                                DamageVehicle(max_force);
+                        }
+                        if (callback_WC)
+                            callback_WC(callback_context, imp, max_dir, pos, em->radius, pvel, NULL, obj, false);
+                        if (sounds_enabled)
+                            CrashSnd(mag, drive_wheel_grounded);
+                        if (mag / mass > 5.0f || speed > 2.0f)
+                        {
+                            em->particle_timer += time;
+                            if (UpdateBodyParticles(em->particle_timer, &pos, material))
+                                em->particle_timer = 0;
+                        }
+                        if (push.Magnitude2XZY() > level_push.Dot(level_push))
+                        {
+                            bool ok;
+                            if (col_resp.owner)
+                            {
+                                S_vector s1, s2, s3;
+                                float f1, f3;
+                                callback_ACI(obj, pos, col_resp.normal, &s1, &s2, &f1, &s3, &f3, ok);
+                                if (ok)
+                                    level_push = push;
+                            }
+                            else
                                 level_push = push;
                         }
+                        if (af && callback_CC1)
+                            callback_CC1(callback_context, obj, pos, velocity, col_resp.normal);
+                        S_vector tang = pvel;
+                        tang.NormalizeTangent();
+                        tang = tang.Cross(col_resp.normal).Cross(col_resp.normal);
+                        tang.NormalizeTangent();
+                        // Apply the material coefficient before scaling by the sine of the incidence angle.
+                        if (own_body_material)
+                        {
+                            tang *= FrictionImpulseLength(imp) * body_friction;
+                        }
                         else
-                            level_push = push;
+                        {
+                            tang *= FrictionImpulseLength(imp) * v_materials[s_material_conv_tbl[material]].friction;
+                        }
+                        float sn = (float)sin(pvel.AngleTo(col_resp.normal));
+                        S_vector g = sn * tang;
+                        velocity += g * (1.0f / mass);
+                        S_vector angular_delta = g.Cross(r);
+                        cc = angular_delta;
+                        cc *= inv_model_rot_matrix;
+                        cc *= inv_inertia;
+                        cc *= model_rot_matrix;
+                        angular_delta = cc;
+                        angular_velocity += angular_delta;
                     }
-                    if (af && callback_CC1)
-                        callback_CC1(callback_context, obj, pos, velocity, col_resp.normal);
-                    S_vector tang = pvel;
-                    tang.Normalize();
-                    tang = tang.Cross(col_resp.normal).Cross(col_resp.normal);
-                    tang.Normalize();
-                    float fr;
-                    if (own_body_material)
-                        fr = imp.Magnitude() * body_friction;
-                    else
-                        fr = imp.Magnitude() * v_materials[s_material_conv_tbl[material]].friction;
-                    tang *= fr;
-                    float sn = (float)sin(pvel.AngleTo(col_resp.normal));
-                    S_vector g = tang * sn;
-                    velocity += g * (1.0f / mass);
-                    cc = g.Cross(r);
-                    cc *= inv_model_rot_matrix;
-                    cc *= inv_inertia;
-                    cc *= model_rot_matrix;
-                    angular_velocity += cc;
+                    result = true;
                 }
-                result = true;
             }
         }
         if (h->children.size())

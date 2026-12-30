@@ -1,10 +1,15 @@
 // The dogs (PS2 C_dog.cpp), file 14 of docs/game-files.md: 0x433fe0-0x43923c, the functions in the original's order,
-// which is PS2's but for ChangeSceneInit and ChangeSceneDone (not on the PC). The range starts with five functions of
-// C_detector.cpp's (its in-class copies after its end marker); the file's own end is two inline copies the precompiled
-// header defers (C_web_node::GetPos, 0x438ee0, which its callers in other files share, and the insert(P, n, x) of the
+// except for TestCollision below TestEnemy. PS2 adds ChangeSceneInit and ChangeSceneDone. The range starts with five
+// functions from C_detector.cpp. Two inline copies at the end of the dog code come from the precompiled
+// header (C_web_node::GetPos, 0x438ee0, which its callers in other files share, and the insert(P, n, x) of the
 // blocked ways' vector, 0x438f00, folded with other 16-byte elements') and the initializers of the file's end
 // (0x439210, 0x439230). ai_path's destructor copy the dog's delete calls is the next file's first function (0x439240).
 
+#if defined(_MSC_VER) && _MSC_VER == 1200
+#define GAME_S_VECTOR_CTOR_OUTOFLINE
+#endif
+#define GAME_S_VECTOR_COLLISION_ZYX
+#define GAME_I3D_FRAME_GETDIR_ZYX
 #include "actors/C_dog.h"
 
 #include "actors/C_animations.h"
@@ -29,6 +34,12 @@
 #define DOG_NOTE_STEP_4 4
 #define DOG_NOTE_STEP_5 5
 #define DOG_NOTE_BARK 90
+
+#if defined(_MSC_VER) && _MSC_VER == 1200
+// TestEnemy emits the out-of-line constructor before TestCollision. VC6 then reuses the normal's
+// stack space for the result of the short-move correction.
+inline S_vector::S_vector(float x, float y, float z) : x(x), y(y), z(z) {}
+#endif
 
 // FUNCTION: GAME 0x434030
 C_dog::C_dog()
@@ -250,14 +261,13 @@ void C_dog::GameDone()
 }
 
 // The dog's head off: its model is made again in front of the dog's "f" frame, which is scaled to nothing, and thrown
-// as a dropped weapon along the hit's direction. Open: the inlined cache Open keeps its 1 in ebx where ours keeps the
-// EH states' -1, and the inlined GetDir's normalization sums z before y where ours sums y first.
+// as a dropped weapon along the hit's direction. OpenFrame keeps the eviction check and unwind state in ebx.
 // FUNCTION: GAME 0x434cd0
 void C_dog::LoseHead(const S_vector &hit_dir)
 {
     I3D_model *head = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
     // STRING: GAME 0x63247c
-    if (model_cache.Open(head, "hlavapsa.I3D", 0, NULL, NULL, NULL) != I3D_OK)
+    if (model_cache.OpenFrame(head, "hlavapsa.I3D", 0, NULL, NULL, NULL) != I3D_OK)
         return;
     I3D_frame *f = frame->FindChildFrame("f", ENUMF_ALL);
     if (f)
@@ -270,7 +280,7 @@ void C_dog::LoseHead(const S_vector &hit_dir)
         f->Update();
     }
     head->SetPos(f->GetWorldPos());
-    head->SetDir(f->GetDir(), 0.0f);
+    head->SetDir(f->GetDirZYX(), 0.0f);
     head->LinkTo(NULL, 0);
     head->Update();
     act_mission->GetScene()->SetFrameSector(head);
@@ -316,17 +326,16 @@ bool C_dog::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
     {
         if (act_mission->GetOptions().game_effects > OPTION_LOW)
         {
-            float rx = rnd();
-            float ry = rnd();
-            float rz = rnd();
-            S_vector r = S_vector(rx, ry, rz) * .3f;
-            S_vector n = v1 + r;
-            n.Normalize();
-            S_vector blood_pos = v2 + n * .3f;
-            S_vector blood_dir = n * 3.0f;
-            blood_drops++;
-            if (blood_drops < 10)
-                act_mission->GetGame()->GetBloodManager().AddBlood(blood_pos, blood_dir, .7f, 0, false);
+            S_vector spread;
+            spread.x = rnd();
+            spread.y = rnd();
+            spread.z = rnd();
+            S_vector blood_dir = v1 + spread * 0.3f;
+            blood_dir.Normalize();
+            S_vector blood_pos = v2 + blood_dir * 0.3f;
+            blood_dir *= 3.0f;
+            if (++blood_drops < 10)
+                act_mission->GetGame()->GetBloodManager().AddBlood(blood_pos, blood_dir, 0.7f, 0, false);
         }
     }
     else if (type == HIT_EXPLOSION)
@@ -336,16 +345,17 @@ bool C_dog::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
     {
         S_vector blood_pos = frame->GetWorldPos() + S_vector(0.0f, .5f, 0.0f);
         S_vector blood_dir(0.0f, -1.0f, .01f);
-        blood_drops++;
-        if (blood_drops < 10)
+        if (++blood_drops < 10)
             act_mission->GetGame()->GetBloodManager().AddBlood(blood_pos, blood_dir, 1.5f, 0, false);
     }
     SetAnim(0.0f);
-    if (sounds[3] && !sounds[3]->IsPlaying(false))
+    I3D_sound *bark = sounds[3];
+    if (bark && !bark->IsPlaying(false))
     {
         InitSound(3);
-        if (sounds[3])
-            sounds[3]->SetOn(true, true);
+        bark = sounds[3];
+        if (bark)
+            bark->SetOn(true, true);
     }
     return true;
 }
@@ -572,8 +582,7 @@ void C_dog::AI(uint time)
 // Follows the path (PS2 name), a step of the dog's AI: 1 where the path has ended or a new way round a blocked one is
 // found, 2 where there is none, else 0. A closed door at the special point blocks the connection before it for three
 // seconds; AI_walk_run walks to each way point, and a blocked path is rebuilt by UnblockPath once its blocked way is
-// among the dog's. Open: the last push_back inlines all three of insert's size() calls in the original, which needs
-// 110 to 151 units less spent before the SPECIAL case's push_back (more own source flips the earlier push_backs).
+// among the dog's. The common walking exit lets VC6 inline all three size calls in the last push_back.
 // FUNCTION: GAME 0x435e60
 int C_dog::SolvePath(uint time)
 {
@@ -612,7 +621,7 @@ int C_dog::SolvePath(uint time)
         if (path->isLastNormalWaypoint() || !((pos - path->target).Magnitude2() < path->GetReachSq()))
         {
             if (!AI_walk_run(time, path->GetTarget()))
-                return 0;
+                goto walking;
         }
         path->GetNextNormalWaypoint(pos, true);
         switch (path->GetState())
@@ -626,24 +635,24 @@ int C_dog::SolvePath(uint time)
                 path->GetNextSpecWaypoint(pos);
             else if (result == AIPATH_BLOCKED)
                 return 2;
-            return 0;
+            goto walking;
         }
         case AIPATH_BLOCKED:
             blocked_cons.push_back(path->GetBlocked());
             return UnblockPath() ? 1 : 2;
         }
-        return 0;
+        goto walking;
     case AIPATH_SPECIAL:
         if (!AI_walk_run(time, path->GetTarget()))
-            return 0;
+            goto walking;
         path->GetNextSpecWaypoint(pos);
         if (path->GetState() != AIPATH_END)
-            return 0;
-        switch (path->UpdateSpec(move_dir * .5f + pos, true, this))
+            goto walking;
+        switch (path->UpdateSpec(S_vector(move_dir.x * .5f, move_dir.y * .5f, move_dir.z * .5f) + pos, true, this))
         {
         case AIPATH_NORMAL:
             path->GetNormalWaypoint(pos);
-            return 0;
+            goto walking;
         case AIPATH_SPECIAL:
             path->GetNextSpecWaypoint(pos);
             return 2;
@@ -651,13 +660,14 @@ int C_dog::SolvePath(uint time)
             blocked_cons.push_back(path->GetBlocked());
             return UnblockPath() ? 1 : 2;
         }
-        return 0;
+        goto walking;
     case AIPATH_BLOCKED:
         blocked_cons.push_back(path->blocked);
         return UnblockPath() ? 1 : 2;
     case AIPATH_END:
         return 1;
     }
+walking:
     return 0;
 }
 
@@ -974,33 +984,6 @@ void C_dog::SetAnim(float start)
     anim = next_anim;
 }
 
-// Moves the dog by the vector where the way is free (PS2 name): a sphere test from a step ahead of its middle (.3
-// along the move's direction on the ground, .55 up) along the move and a step more. Where the sphere hits, the move
-// becomes the way to the hit, or a small push off the surface where that is nothing. False for no hit. Open: the
-// original calls the last product's S_vector constructor out of line, 107 to 153 units more spent before it; PS2's
-// lift is a local (0, 1, 0) * .55f, which gives that, but ours then keeps a 12-byte slot nothing uses.
-// FUNCTION: GAME 0x4376b0
-bool C_dog::TestCollision(S_vector &move)
-{
-    S_vector dir = move;
-    dir.y = 0.0f;
-    dir.Normalize();
-    S_vector from = pos + dir * .3f + S_vector(0.0f, .55f, 0.0f);
-    S_vector to = move + dir * .3f;
-    gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
-    S_vector hit, normal;
-    int coll = gifCollision.TestSphereB(from, to, .27f, &hit, &normal, DYNCOLLF_UPPER, 0);
-    gifCollision.DynSetNextCollOwner(NULL, NULL);
-    if (coll)
-    {
-        move = hit - from;
-        if (move.Magnitude2() < 0.0001)
-            move = normal * .02f;
-        return true;
-    }
-    return false;
-}
-
 // FUNCTION: GAME 0x437950
 void C_dog::ChooseNextCheckPoint(bool second)
 {
@@ -1162,8 +1145,13 @@ uint __stdcall dog_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message
     return 0;
 }
 
-// Open: the original builds the track's position x first through the FPU, ours z first (the constructor's
-// arguments), written member by member it copies x and z with integer moves; PS2 adds (0, .3, 0) to the position
+// The paw print stores X, Y and Z through the FPU in that order. Passing the
+// components by value keeps VC6 from copying X and Z through integer registers.
+static inline void SetPawComponent(float &component, float value)
+{
+    component = value;
+}
+
 // FUNCTION: GAME 0x437fc0
 void C_dog::BloodStep(uint note)
 {
@@ -1194,8 +1182,11 @@ void C_dog::BloodStep(uint note)
     if (!foot)
         return;
     const S_vector &foot_pos = foot->GetWorldPos();
-    S_vector track_pos(foot_pos.x, foot_pos.y + .3f, foot_pos.z);
+    S_vector track_pos;
+    SetPawComponent(track_pos.x, foot_pos.x);
+    SetPawComponent(track_pos.y, foot_pos.y + .3f);
     S_vector normal(0.0f, -1.0f, 0.0f);
+    SetPawComponent(track_pos.z, foot_pos.z);
     S_vector dir = frame->GetWorldDir();
     S_vector size(.05f, .05f, .5f);
     float alpha = (float)(track_steps + 2) / track_steps_max;
@@ -1342,6 +1333,32 @@ bool C_dog::TestEnemy()
         }
     }
     ReturnFromAttackAI();
+    return false;
+}
+
+// Moves the dog by the vector where the way is free (PS2 name): a sphere test from a step ahead of its middle (.3
+// along the move's direction on the ground, .55 up) along the move and a step more. Where the sphere hits, the move
+// becomes the way to the hit, or a small push off the surface where that is nothing. False for no hit.
+// FUNCTION: GAME 0x4376b0
+bool C_dog::TestCollision(S_vector &move)
+{
+    S_vector dir = move;
+    dir.y = 0.0f;
+    dir.Normalize();
+    S_vector lift = S_vector(0.0f, 1.0f, 0.0f) * .55f;
+    S_vector from = pos + dir * .3f + lift;
+    S_vector to = move + dir * .3f;
+    gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
+    S_vector hit, normal;
+    int coll = gifCollision.TestSphereB(from, to, .27f, &hit, &normal, DYNCOLLF_UPPER, 0);
+    gifCollision.DynSetNextCollOwner(NULL, NULL);
+    if (coll)
+    {
+        move = hit - from;
+        if (move.Magnitude2() < 0.0001)
+            move = normal * .02f;
+        return true;
+    }
     return false;
 }
 

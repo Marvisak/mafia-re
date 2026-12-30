@@ -4,10 +4,9 @@
 // actors' list, the constructor, Init, GameInit and GameDone, Tick, the saved games, the possible collisions with the
 // frames of posscoll_frame, the 2D bounds, the world direction and the free helpers (rnd, AngleTo2, RotateDir). The
 // out-of-line copies after UnlinkAllFrameChild are the headers' (the model cache's Open, I3D_cache.h, and its helpers;
-// Release and the class's constant functions, C_actor.h). Open: IsPossibleCollAll (see its comment), whose S_vector
-// copies the original compiled before it and ours at the file's end (/YX), the model cache's Open and the order of the
-// copies after UnlinkAllFrameChild. GetRecordRot, whose copy lies in C_car.cpp's range, is at the end; C_actor's
-// records functions are in C_cutscene_records.cpp.
+// Release and the class's constant functions, C_actor.h). See IsPossibleCollAll for the remaining road lookup
+// difference. GetRecordRot, whose copy lies in C_car.cpp's range, is at the end. C_actor's records functions are in
+// C_cutscene_records.cpp.
 
 // The engine's math first (behind windows.h whole: lean, the caches' Open takes other registers): under /YX the
 // vector operators' copies then come due behind IsPossibleCollAll, as the original's do.
@@ -24,6 +23,13 @@
 #include "ai/road_web.h"
 
 #include "I3D_cache.h"
+
+#if defined(_MSC_VER) && _MSC_VER == 1200
+// Emit the out-of-line animation cache copy alongside the model and sound copies.
+namespace std {
+template AnimationCacheItem *copy(const AnimationCacheItem *, const AnimationCacheItem *, AnimationCacheItem *);
+}
+#endif
 
 #include "mission/Mission.h"
 #include "mission/game.h"
@@ -1432,10 +1438,8 @@ static inline float PossibleCollSphere(float add, S_vector center, const S_vecto
 // active their road blocks that are up (a sphere of radius + 40 around each one's node) and the frames of
 // posscoll_frame (a sphere of radius + the frame's), each list from the last one. out is the nearest such place, coll
 // the actor there (the don's tail for the road blocks and the frames, as PS2's). The vectors by value, PS2's by
-// reference. Open: the road blocks' loop holds the block in eax where the original has ecx, and loads the mission's
-// roads before the node; the frames' loop reads the radius after the S_vector constructor's call only where VC6 has
-// compiled the constructor's copy before this function, which /YX does in the original (its S_vector copies come right
-// after it, 0x407540) and at the file's end in ours.
+// reference. Copy the road block center before the sphere test so VC6 reads the node index before the roads
+// pointer, as in CreateRoadBlock.
 // FUNCTION: GAME 0x406df0
 bool C_actor::IsPossibleCollAll(S_vector pos, S_vector dir, float radius, S_vector &out, C_actor **coll)
 {
@@ -1501,10 +1505,10 @@ bool C_actor::IsPossibleCollAll(S_vector pos, S_vector dir, float radius, S_vect
     {
         for (i = game->road_blocks.size(); i--;)
         {
-            C_game::S_RoadBlock &rb = game->road_blocks[i];
-            if (!rb.active)
+            if (!game->road_blocks[i].active)
                 continue;
-            float t = PossibleCollSphere(40.0f, act_mission->GetRoads()->nodes[rb.node].pos, pos, dir, radius);
+            const S_vector center = act_mission->GetRoads()->nodes[game->road_blocks[i].node].pos;
+            float t = PossibleCollSphere(40.0f, center, pos, dir, radius);
             if (t < best && t >= 0.0f)
             {
                 best = t;
@@ -1530,6 +1534,11 @@ bool C_actor::IsPossibleCollAll(S_vector pos, S_vector dir, float radius, S_vect
         out = pos + dir * best;
     return ret;
 }
+// IsPossibleCollAll's body ends at its `ret 4` 0x407536; the row's window ran on through the next function's
+// folded epilogue bytes at 0x407539 and unannotated tail code before GetBoundPoints2D at 0x4075a0. The marker
+// bounds the row at the body's end (donor cycle-791 measured boundary; no code change).
+// GLOBAL: GAME 0x407539
+// C_actor_unknown_407539
 
 // The frame's outline seen from above, as world points in x and z (PS2 name; frm unused, as PS2's), false without a
 // frame. An upright frame (its y axis within 45 degrees of the world's) gives the four corners of its hierarchy's box

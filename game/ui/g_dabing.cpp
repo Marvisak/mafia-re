@@ -543,15 +543,15 @@ void DabingTick(uint time)
             if (frame >= *dabingChanel[i].data)
                 frame = *dabingChanel[i].data - 2;
             const uchar *fr = ((S_dabing_frame *)dabingChanel[i].data)[frame + 1].weight;
-            w1 = fr[0] / 255.0f;
-            w0 = fr[1] / 255.0f;
-            w2 = fr[2] / 255.0f;
-            w4 = fr[3] / 255.0f;
-            w3 = fr[4] / 255.0f;
-            w5 = fr[5] / 255.0f;
+            w1 = fr[0] * (1.0f / 255);
+            w0 = fr[1] * (1.0f / 255);
+            w2 = fr[2] * (1.0f / 255);
+            w4 = fr[3] * (1.0f / 255);
+            w3 = fr[4] * (1.0f / 255);
+            w5 = fr[5] * (1.0f / 255);
             if (dabingChanel[i].blend < 1.0f)
             {
-                dabingChanel[i].blend += time / 125.0f;
+                dabingChanel[i].blend += time * .008f;
                 if (dabingChanel[i].blend < 1.0f)
                 {
                     float f = dabingChanel[i].blend;
@@ -593,13 +593,14 @@ void DabingTick(uint time)
                 break;
             if (!dabingChanel[i].face)
                 break;
-            w1 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[0] / 255.0f;
-            w0 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[1] / 255.0f;
-            w2 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[2] / 255.0f;
-            w4 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[3] / 255.0f;
-            w3 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[4] / 255.0f;
-            w5 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[5] / 255.0f;
-            float fade = dabingChanel[i].fade_time / (float)DABING_FADE_TIME;
+            w1 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[0] * (1.0f / 255);
+            w0 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[1] * (1.0f / 255);
+            w2 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[2] * (1.0f / 255);
+            w4 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[3] * (1.0f / 255);
+            w3 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[4] * (1.0f / 255);
+            w5 = ((S_dabing_frame *)dabingChanel[i].data)[*dabingChanel[i].data - 1].weight[5] * (1.0f / 255);
+            float fade = dabingChanel[i].fade_time;
+            fade *= (1.0f / DABING_FADE_TIME);
             w1 *= fade;
             w0 *= fade;
             dabingChanel[i].weight[0] = w0;
@@ -654,7 +655,8 @@ void DabingTick(uint time)
             }
             else
             {
-                float f = (float)obj->time / obj->duration;
+                float f = (float)obj->time;
+                f /= obj->duration;
                 obj->visual->SetWeight(0, obj->level[0][0], 1.0f - f);
                 obj->visual->SetWeight(1, obj->level[1][0], 1.0f - f);
                 obj->visual->SetWeight(0, obj->level[0][1], f);

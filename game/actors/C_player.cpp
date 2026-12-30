@@ -4,7 +4,6 @@
 // into or stealing a car (Can_UseCar), the sniper mode, the fade (SetAlpha and the alpha objects), the car damage,
 // the controls' lock and the HUD's weapon name and aim. PS2's FireMagnetism, FireDriveFindTarget,
 // FindNearestEnemyToTurn, ZkurvenaPrebijeciFunkceAdvanced, the GoToCar_* functions and NetDirect have no PC copy.
-// Open: AI_drive's square order in its normalizations and the horn's compare.
 
 #include "actors/C_player.h"
 
@@ -710,19 +709,27 @@ void C_player::AI_drive(uint time, float *values, float *pressed)
     c->SetSteer(steer_right - steer_left);
     c->SetClutch(1.0f - clutch);
     // Floats as the original has them (bool locals compile otherwise)
-    float look_left =values[CTRL_LOOK_LEFT] > .25f || values[CTRL_LOOK_LEFT + CTRL_SECONDARY] > .25f;
+    float look_left = values[CTRL_LOOK_LEFT] > .25f || values[CTRL_LOOK_LEFT + CTRL_SECONDARY] > .25f;
     float look_right = values[CTRL_LOOK_RIGHT] > .25f || values[CTRL_LOOK_RIGHT + CTRL_SECONDARY] > .25f;
     act_mission->GetGame()->GetCamera().LookAround(look_right > .5f ? (look_left > .5f ? LOOK_BEHIND : LOOK_RIGHT) :
         (look_left > .5f ? LOOK_LEFT : LOOK_AHEAD));
     bool handbrake = values[CTRL_HANDBRAKE] != 0.0f || values[CTRL_HANDBRAKE + CTRL_SECONDARY] != 0.0f;
     c->SetHandbrake(handbrake);
     if (pressed[CTRL_GEAR_UP] != 0.0f || pressed[CTRL_GEAR_UP + CTRL_SECONDARY] != 0.0f)
-        c->SetGear(c->GetGear() + 1);
+    {
+        int gear = c->GetGear();
+        c->SetGear(gear + 1);
+    }
     if (pressed[CTRL_GEAR_DOWN] != 0.0f || pressed[CTRL_GEAR_DOWN + CTRL_SECONDARY] != 0.0f)
-        c->SetGear(c->GetGear() - 1);
+    {
+        int gear = c->GetGear();
+        c->SetGear(gear - 1);
+    }
     if (horn)
     {
-        if (values[CTRL_HORN] == 0.0f && values[CTRL_HORN + CTRL_SECONDARY] == 0.0f)
+        // Both checks reload the input pointer (0x591d62 and 0x591d80).
+        float *const volatile &buttons = values;
+        if (buttons[CTRL_HORN] == 0.0f && buttons[CTRL_HORN + CTRL_SECONDARY] == 0.0f)
         {
             horn = false;
             c->SetHorn(false);
@@ -816,10 +823,9 @@ void C_player::AI_drive(uint time, float *values, float *pressed)
             {
                 I3D_camera *cam = act_mission->GetScene()->GetActiveCamera();
                 S_vector pos = cam->GetWorldPos();
-                // Normalized again: the original's second normalization squares the source's members and puts the
-                // reciprocal into sq's slot, SetNormalized's shape
-                S_vector dir;
-                dir.SetNormalized(cam->GetWorldDir());
+                // The original normalizes the camera axis, copies the result, then normalizes it again.
+                S_vector dir = cam->GetWorldDir();
+                dir.Normalize();
                 dir *= 100.0f;
                 // The line goes on past an actor's collision whose faces it misses (a do-while: VC6 doesn't rotate
                 // it, the original jumps back to the test; the other loop forms rotate or lay the miss out inline)

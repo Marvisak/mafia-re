@@ -17,12 +17,18 @@ C_web_node::~C_web_node()
 }
 
 // Grows the connections' array to num (PS2's takes the path too, for its help memory)
+// Compare all 16 bits of the request, then allocate by the byte-sized capacity stored in the node.
 // FUNCTION: GAME 0x549fc0
 void C_web_node::Resize(ushort num)
 {
-    if (max_conns < num) {
+    const ushort capacity = max_conns;
+    // Widening the saved capacity leaves the request in CX, so the allocation can reuse CL.
+    const uint size = capacity;
+    if ((ushort)size < num)
+    {
         max_conns = (uchar)num;
-        C_web_connection *c = new C_web_connection[max_conns];
+        const uchar &count = max_conns;
+        C_web_connection *c = new C_web_connection[count];
         for (uint i = 0; i < num_conns; i++)
             c[i] = conns[i];
         delete[] conns;
@@ -73,10 +79,9 @@ C_web_path::~C_web_path()
 // FUNCTION: GAME 0x54a220
 void C_web_path::Resize(uint num)
 {
-    if (max_nodes < num) {
-        do
+    if (num > max_nodes) {
+        while (max_nodes < num)
             max_nodes += grow_size;
-        while (max_nodes < num);
         C_web_node *n = new C_web_node[max_nodes];
         for (uint i = 0; i < num_nodes; i++) {
             n[i].Resize(nodes[i].NumConns());
@@ -390,7 +395,10 @@ bool C_web_path::FindPath_FastByRoads(uint from, uint to, std::vector<uint> *pat
         if (path->back() != tmp[j])
             path->push_back(tmp[j]);
     }
+    // The donor forces both local vectors' destructors out of line on this final path, as the original's calls are.
+#pragma inline_depth(0)
     return true;
+#pragma inline_depth()
 }
 
 // Breadth-first search for the shortest path from one node to another, 100 rounds at most; long ways between two
@@ -687,11 +695,14 @@ void C_web_path::FindSelectedLine(uint &node1, uint &node2)
 
 // Inserts a new node in the middle of the connection between the two, which the connection's flags go to both halves of
 // FUNCTION: GAME 0x54c620
-void C_web_path::IncludeNode(uint node1, uint node2)
+void C_web_path::IncludeNode(uint input_node1, uint node2)
 {
+    uint node1 = input_node1;
     ushort conn = 0;
-    S_vector half = (nodes[node1].pos - nodes[node2].pos) * .5f;
-    S_vector mid = half + nodes[node2].GetPos();
+    const S_vector &start = nodes[node1].pos;
+    const S_vector &finish = nodes[node2].pos;
+    S_vector half = (start - finish) * .5f;
+    S_vector mid = half + S_vector(finish.x, finish.y, finish.z);
     if (LegalConnect(node1, node2, conn)) {
         AddNode(mid.x, mid.y, mid.z, conn);
         uint idx1 = nodes[node1].FindConnIdx(node2);
@@ -702,7 +713,8 @@ void C_web_path::IncludeNode(uint node1, uint node2)
         nodes[node2].DeleteConn(idx2);
         S_vector pos1 = nodes[node1].GetPos();
         S_vector pos2 = nodes[node2].GetPos();
-        S_vector pos3 = nodes[num_nodes - 1].GetPos();
+        C_web_node *const &end = nodes + num_nodes;
+        S_vector pos3 = end[-1].GetPos();
         nodes[node1].AddConn(num_nodes - 1, pos1, pos3, flags1);
         nodes[num_nodes - 1].AddConn(node1, pos1, pos3, flags2);
         nodes[node2].AddConn(num_nodes - 1, pos2, pos3, flags2);
@@ -876,7 +888,6 @@ std::vector<uint> *nodeproc(uint from, uint node, t_web_end_func end, t_web_cost
 {
     std::vector<uint> *result = NULL;
     C_web_node *n = &act_mission->GetWebPath()->nodes[from];
-    float len = 0.0f;
     for (uint i = 0; i < n->NumConns(); i++) {
         if (n->GetConn(i)->GetFlags() & (WEBF_ONEWAY | WEBF_BLOCKED))
             continue;
@@ -885,12 +896,12 @@ std::vector<uint> *nodeproc(uint from, uint node, t_web_end_func end, t_web_cost
             continue;
         if (act_mission->GetWebPath()->GetNodes()[to].GetFlags() & WEBF_BLOCKED)
             continue;
-        len = cost(from, to, i);
+        float len = cost(from, to, i);
         switch (end(to)) {
         case 0: {
-            len += add;
-            if (!(len > *distance)) {
-                std::vector<uint> *sub = nodeproc(to, from, end, cost, distance, len);
+            float total = len + add;
+            if (!(total > *distance)) {
+                std::vector<uint> *sub = nodeproc(to, from, end, cost, distance, total);
                 if (sub) {
                     if (result) {
                         result->clear();
@@ -903,8 +914,8 @@ std::vector<uint> *nodeproc(uint from, uint node, t_web_end_func end, t_web_cost
             continue;
         }
         case 1: {
-            len += add;
-            if (len < *distance) {
+            float total = len + add;
+            if (total < *distance) {
                 std::vector<uint> *v = new std::vector<uint>;
                 v->push_back(from);
                 v->push_back(to);
@@ -913,7 +924,7 @@ std::vector<uint> *nodeproc(uint from, uint node, t_web_end_func end, t_web_cost
                     delete result;
                 }
                 result = v;
-                *distance = len;
+                *distance = total;
             }
             continue;
         }
@@ -956,7 +967,7 @@ bool C_web_path::FindPathCompFuncJIPO(uint from, t_web_end_func end, std::vector
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x54d2f0
-// $E24
+// $E25
 
 // SYNTHETIC: GAME 0x54d310
-// $E23
+// $E24

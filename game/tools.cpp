@@ -286,13 +286,13 @@ void C_using_object::DelObject(S_using_object *obj)
     {
         if (objects[i] == obj)
         {
-            if (objects[i]->frame && objects[i]->flags & USINGF_FRAME)
+            if (objects[i]->GetFrame() && objects[i]->GetFlags() & USINGF_FRAME)
             {
-                act_mission->GetGame()->InvalidateFrame(objects[i]->frame);
-                objects[i]->frame->LinkTo(NULL, 0);
-                objects[i]->frame->Release();
+                act_mission->GetGame()->InvalidateFrame(objects[i]->GetFrame());
+                objects[i]->GetFrame()->LinkTo(NULL, 0);
+                objects[i]->GetFrame()->Release();
             }
-            if (objects[i]->flags & USINGF_DELETE)
+            if (objects[i]->GetFlags() & USINGF_DELETE)
                 delete objects[i];
             objects[i] = objects.back();
             objects.pop_back();
@@ -308,13 +308,13 @@ void C_using_object::ClearObjects()
 {
     for (int i = objects.size(); i--;)
     {
-        if (objects[i]->flags & USINGF_FRAME && objects[i]->frame)
+        if (objects[i]->GetFlags() & USINGF_FRAME && objects[i]->GetFrame())
         {
-            act_mission->GetGame()->InvalidateFrame(objects[i]->frame);
-            objects[i]->frame->LinkTo(NULL, 0);
-            objects[i]->frame->Release();
+            act_mission->GetGame()->InvalidateFrame(objects[i]->GetFrame());
+            objects[i]->GetFrame()->LinkTo(NULL, 0);
+            objects[i]->GetFrame()->Release();
         }
-        if (objects[i]->flags & USINGF_DELETE)
+        if (objects[i]->GetFlags() & USINGF_DELETE)
             delete objects[i];
     }
     objects.clear();
@@ -394,7 +394,7 @@ void C_using_object::ClearInvalidItems()
 }
 
 // FUNCTION: GAME 0x55e410
-void C_using_object::AddInvalidItem(uint id)
+void C_using_object::AddInvalidItem(E_using_action id)
 {
     for (int i = invalid_items.size(); i--;)
     {
@@ -439,8 +439,8 @@ int C_using_object::SaveGameGetSize()
     int size = sizeof(int);
     for (int i = objects.size(); i--;)
     {
-        if (!objects[i]->scripted && objects[i]->item.id > GAMEITEM_SPECIAL_ACTION &&
-            objects[i]->flags == (USINGF_DELETE | USINGF_FRAME))
+        if (!objects[i]->IsScripted() && objects[i]->item.id > GAMEITEM_SPECIAL_ACTION &&
+            objects[i]->GetFlags() == (USINGF_DELETE | USINGF_FRAME))
             size += sizeof(S_using_object_savegame);
     }
     for (int j = C_actor::global_actors.size(); j--;)
@@ -463,15 +463,15 @@ bool C_using_object::SaveGameSave(void **buf)
     *num = 0;
     for (int i = objects.size(); i--;)
     {
-        if (!objects[i]->scripted && objects[i]->item.id > GAMEITEM_SPECIAL_ACTION &&
-            objects[i]->flags == (USINGF_DELETE | USINGF_FRAME))
+        if (!objects[i]->IsScripted() && objects[i]->item.id > GAMEITEM_SPECIAL_ACTION &&
+            objects[i]->GetFlags() == (USINGF_DELETE | USINGF_FRAME))
         {
             S_using_object_savegame *s = (S_using_object_savegame *)*buf;
             *buf = (uchar *)*buf + sizeof(S_using_object_savegame);
             (*num)++;
             s->item = objects[i]->item;
-            s->pos = objects[i]->frame->GetWorldPos();
-            s->rot = objects[i]->frame->GetWorldRot();
+            s->pos = objects[i]->GetFrame()->GetWorldPos();
+            s->rot = objects[i]->GetFrame()->GetWorldRot();
             s->radius_sq = objects[i]->radius_sq;
         }
     }

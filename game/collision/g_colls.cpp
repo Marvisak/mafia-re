@@ -5,9 +5,14 @@
 // test of the file at 0x5cafb0). Written whole; the file's last function is the std::ctype<unsigned short>::id
 // initializer every game file ends with (0x5d6e20, <string> through Main.h).
 
+// Let VC6 compile the vector helpers used by TestPanak2 before TestPanak2InVehicle.
+// This keeps their results in the original stack slots in both tests.
+#define GAME_S_VECTOR_HEAD_PLANE
+#pragma hdrstop
 #include "collision/g_c_glob.h"
 
 #include "actors/C_human.h"
+#include "vc6_inlining.h"
 
 // Where a line meets the plane: VE_BreakageGlass.cpp's (Insanity3D's Intersection with its IntersectionPosition
 // written in), which TestPanak2 and TestPanak2InVehicle inline for the plane each sphere hit, the line from where the
@@ -90,8 +95,8 @@ bool g_collision::TestDBox(const I3D_bbox &bbox, const S_matrix &m0, const S_mat
 // normal away from it, a fifth of it where the sphere started inside the plane. The passes end with one that hits
 // nothing. The collision hit last (0 for none), each pass's into p->hits, the legs' sphere's end into p->pos_out.
 // `which` starts at 4 (PS2's), so VC6 drops the loop's first test. Each case has a plane and a target of its own at
-// function scope: the original's frame has an area for each, where locals of the case blocks would share one. Open: the
-// inline budget, about one statement short (the final sum's constructor in case 1, case 3's operator-, legs' +=).
+// function scope: the original's frame has an area for each, where locals of the case blocks would share one.
+// The head plane has its own dot product order, which affects the next pass near a plane.
 // FUNCTION: GAME 0x5d59c0
 int g_collision::TestPanak2(tgcPanak2 *p)
 {
@@ -161,17 +166,28 @@ int g_collision::TestPanak2(tgcPanak2 *p)
         case 3:
             move = pos2 - head;
             pl2.normal = n2;
-            pl2.d = -n2.Dot(pos2);
+            pl2.d = -n2.DotHeadPlane(pos2);
             if (!pl2.Intersection(head + dir, n2, to2))
                 to2 = head + dir;
-            dir = to2 - pos2 + n2 * .01f;
+            {
+                S_vector correction = n2 * .01f;
+#pragma inline_depth(0)
+                S_vector rest(to2.x - pos2.x, to2.y - pos2.y, to2.z - pos2.z);
+#pragma inline_depth()
+                dir = rest + correction;
+            }
             break;
         }
         if (lastSphereDistance < 0.0f)
             dir = dir / 5.0f;
-        legs += move;
+        // Load each movement component before adding the saved leg position.
+        legs.x += (const volatile float &)move.x;
+        legs.y += (const volatile float &)move.y;
+        legs.z += (const volatile float &)move.z;
+#pragma inline_depth(0)
         body += move;
         head += move;
+#pragma inline_depth()
         i++;
     }
     p->pos_out = legs;
@@ -179,16 +195,40 @@ int g_collision::TestPanak2(tgcPanak2 *p)
     return hit;
 }
 
-// The same against the collisions of a vehicle the human is in (PS2 name; TestSphereInVehicle), up to four passes,
-// without the scattered objects, the passes' hits and the normal (PS2's counts i from 4 down as well). Open: the inline
-// budget at case 3's end (the original inlines n2 * .01f and to2 - pos2, their constructors out of line).
+// Each contact plane adds the Z and Y products before the X product.
+// VC6 sorts the factors and the sums separately. Keep the point's X and
+// the head normal's Z in locals to retain the loads at 0x5d6659 and 0x5d6b3d.
+static __forceinline float LegPlaneOffset(const S_vector &point, const S_vector &normal)
+{
+    float x = point.x;
+    float yz = point.y * normal.y + point.z * normal.z;
+    return yz + x * normal.x;
+}
+
+static __forceinline float BodyPlaneOffset(const S_vector &point, const S_vector &normal)
+{
+    return point.y * normal.y + point.z * normal.z + point.x * normal.x;
+}
+
+static __forceinline float HeadPlaneOffset(const S_vector &point, const S_vector &normal)
+{
+    float ny = normal.y;
+    float z = normal.z;
+    float nz = z;
+    return point.z * nz + point.y * ny + point.x * normal.x;
+}
+
+// Up to four passes against the vehicle. The constructor for the legs and the
+// inlining limit keep the Z correction on the x87 stack until the final sum.
 // FUNCTION: GAME 0x5d6430
 int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, tgcPanak2 *p)
 {
-    int hit = 0;
+    VC6_LIMIT_INLINING(7);
     int i = 4;
+    int hit = 0;
     int which = 4;
-    S_vector legs = p->legs;
+    S_vector legs;
+    legs = p->legs;
     S_vector body = p->body;
     S_vector head = p->head;
     S_vector dir = p->dir;
@@ -229,15 +269,15 @@ int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, t
         case 1:
             move = pos0 - legs;
             pl0.normal = n0;
-            pl0.d = -n0.Dot(pos0);
-            if (!pl0.Intersection(legs + dir, n0, to0))
+            pl0.d = -LegPlaneOffset(pos0, n0);
+            if (!pl0.Intersection(S_vector(legs.x + dir.x, legs.y + dir.y, legs.z + dir.z), n0, to0))
                 to0 = legs + dir;
             dir = to0 - pos0 + n0 * .01f;
             break;
         case 2:
             move = pos1 - body;
             pl1.normal = n1;
-            pl1.d = -n1.Dot(pos1);
+            pl1.d = -BodyPlaneOffset(pos1, n1);
             if (!pl1.Intersection(body + dir, n1, to1))
                 to1 = body + dir;
             dir = to1 - pos1 + n1 * .01f;
@@ -245,10 +285,19 @@ int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, t
         case 3:
             move = pos2 - head;
             pl2.normal = n2;
-            pl2.d = -n2.Dot(pos2);
-            if (!pl2.Intersection(head + dir, n2, to2))
-                to2 = head + dir;
-            dir = to2 - pos2 + n2 * .01f;
+            pl2.d = -HeadPlaneOffset(pos2, n2);
+            {
+                S_vector start = head + dir;
+                if (!pl2.Intersection(start, n2, to2))
+                    to2 = head + dir;
+            }
+            {
+                // The last two constructors, the division and all three position updates are calls on PC.
+#pragma inline_depth(0)
+                S_vector correction(n2.x * .01f, n2.y * .01f, n2.z * .01f);
+                S_vector rest(to2.x - pos2.x, to2.y - pos2.y, to2.z - pos2.z);
+                dir = rest + correction;
+            }
             break;
         }
         if (lastSphereDistance < 0.0f)
@@ -256,6 +305,7 @@ int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, t
         legs += move;
         body += move;
         head += move;
+#pragma inline_depth()
     }
     p->pos_out = legs;
     return hit;

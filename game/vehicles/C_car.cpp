@@ -4,9 +4,17 @@
 // Update and the cutscenes' replay of its state), the explosion and the resets, the hits and collisions, the vehicle's
 // callbacks and the parts that fall off, the saved structure, the accessors, the car encyclopedia's models, the saved
 // games and the cutscenes' records (PC only); CbEnumRoof last, C_actor::GetRecordRot's copy (C_actor.cpp) before it.
-// Open: Update, CarExplosion, PrepareCarToShow, IsPossibleColl, SetOwner and the callbacks.
+// Open: Update, IsPossibleColl and the callbacks.
 
+#define GAME_WRECK_CACHE
+#define GAME_S_VECTOR_NORMALIZE_STEPWISE
+#define GAME_S_VECTOR_COLLISION_ZYX
+#define GAME_S_VECTOR_NORMALIZE_YZX
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
+#define GAME_S_VECTOR_ROW_LENGTH
+#define GAME_I3D_FRAME_GETDIR_YZX
 #include "vehicles/C_car.h"
+#include "vc6_inlining.h"
 #include "actors/C_animations.h"
 #include "actors/C_crash_obj.h"
 #include "actors/C_DropOut.h"
@@ -179,21 +187,23 @@ bool C_car::Init(I3D_frame *frm)
             ai_point_front.Zero();
             ai_point_back.Zero();
 
-            I3D_frame *ai1 = NULL;
-            I3D_frame *ai0 = NULL;
+            // The two marker slots are adjacent (0x41bedd and 0x41bf18). Keeping
+            // them together also places the right and front seat flags at +0x12 and +0x13.
+            I3D_frame *ai_frames[2];
+            ai_frames[0] = ai_frames[1] = NULL;
             // STRING: GAME 0x632340
-            model_frame->EnumFrames(CbEnumObj1, (uint)&ai0, ENUMF_DUMMY, "AI00");
-            if ((init_flags & VEHINITF_NO_RUNNING_GEAR) || ai0) {
+            model_frame->EnumFrames(CbEnumObj1, (uint)&ai_frames[0], ENUMF_DUMMY, "AI00");
+            if ((init_flags & VEHINITF_NO_RUNNING_GEAR) || ai_frames[0]) {
                 // STRING: GAME 0x632338
-                model_frame->EnumFrames(CbEnumObj1, (uint)&ai1, ENUMF_DUMMY, "AI01");
-                if ((init_flags & VEHINITF_NO_RUNNING_GEAR) || ai1) {
-                    if (ai0 && ai1) {
-                        ai_point_front = ai0->GetPos() * body_frame->GetLocalMatrix();
-                        ai_point_back = ai1->GetPos() * body_frame->GetLocalMatrix();
-                        ai0->LinkTo(NULL, 0);
-                        ((I3D_model *)model_frame)->DeleteFrame(ai0);
-                        ai1->LinkTo(NULL, 0);
-                        ((I3D_model *)model_frame)->DeleteFrame(ai1);
+                model_frame->EnumFrames(CbEnumObj1, (uint)&ai_frames[1], ENUMF_DUMMY, "AI01");
+                if ((init_flags & VEHINITF_NO_RUNNING_GEAR) || ai_frames[1]) {
+                    if (ai_frames[0] && ai_frames[1]) {
+                        ai_point_front = ai_frames[0]->GetPos() * body_frame->GetLocalMatrix();
+                        ai_point_back = ai_frames[1]->GetPos() * body_frame->GetLocalMatrix();
+                        ai_frames[0]->LinkTo(NULL, 0);
+                        ((I3D_model *)model_frame)->DeleteFrame(ai_frames[0]);
+                        ai_frames[1]->LinkTo(NULL, 0);
+                        ((I3D_model *)model_frame)->DeleteFrame(ai_frames[1]);
                     }
 
                     S_INPOINT seat;
@@ -229,9 +239,9 @@ bool C_car::Init(I3D_frame *frm)
                     if (i) {
                         do {
                             i--;
-                            bool b1, b2, b3, b4;
-                            if (GetSeatProperty(i, b1, b2, b3, b4)) {
-                                int id = C_human::GetAnimIDForUseCar(b1, b2, b3, b4, false,
+                            bool right, front, big, door_open;
+                            if (GetSeatProperty(i, right, front, big, door_open)) {
+                                int id = C_human::GetAnimIDForUseCar(right, front, big, door_open, false,
                                     seats.size() && !seats[0].door);
                                 GetPlacementFromTCK(i | CAR_SEAT_LOCAL, id, v_seats[i].place_a, v_seats[i].place_b);
                             }
@@ -271,9 +281,7 @@ bool C_car::Init(I3D_frame *frm)
                     }
                     // STRING: GAME 0x6322f0
                     sprintf(name, "TANK");
-                    tank_pos.x = 0.0f;
-                    tank_pos.y = 0.0f;
-                    tank_pos.z = 0.0f;
+                    tank_pos.Zero();
                     tank_radius = 0.0f;
                     I3D_frame *tank = frm->FindChildFrame(name, ENUMF_DUMMY);
                     if (tank) {
@@ -427,7 +435,7 @@ bool C_car::LoadParticles()
     if (numOfGameParticles < 1) {
         S_VEH_PARTICLE p;
         memset(&p, 0, sizeof(p));
-        particles.push_back(p);
+        particles.insert(particles.end(), p);
     } else {
         for (uint i = 0; i < numOfGameParticles; i++) {
             S_VEH_PARTICLE p;
@@ -504,7 +512,7 @@ bool C_car::LoadParticles()
                     p.emitor = NULL;
                 }
             }
-            particles.push_back(p);
+            particles.insert(particles.end(), p);
         }
     }
     C_Vehicle::SetParticles(&particles);
@@ -606,6 +614,23 @@ void C_car::ConvertTyres(S_TSRFC *src, S_SRFC *dst)
     dst->curve[1].rolling_friction = src->curve[1].rolling_friction;
 }
 
+__forceinline void C_car::SetEngineSoundPriority(uint priority)
+{
+    I3D_sound **obj;
+    int i;
+    for (i = 5, obj = engine_snd_1_a; i--; obj++)
+        if (*obj != NULL)
+            (*obj)->priority = priority;
+    for (i = 5, obj = engine_snd_2_a; i--; obj++)
+        if (*obj != NULL)
+            (*obj)->priority = priority;
+    for (i = 5, obj = engine_snd_reverse_a; i--; obj++)
+        if (*obj != NULL)
+            (*obj)->priority = priority;
+    if (idle_snd_a)
+        idle_snd_a->priority = priority;
+}
+
 // The actor into a seat, NULL to empty it (PS2 name and parameters; the names are ours): false for a seat the car
 // hasn't, or for a taken one. The driver's seat makes the car a driven one (the player's gets the sounds' priority
 // and the force feedback's effects running), a front seat the pedestrians' get-in action, the first two seats
@@ -613,13 +638,17 @@ void C_car::ConvertTyres(S_TSRFC *src, S_SRFC *dst)
 // FUNCTION: GAME 0x41d810
 bool C_car::SetOwner(C_actor *act, int seat, float mass)
 {
-    if (seat < 0 || seat >= v_seats.size() || !v_seats[seat].occupied)
+    if (seat < 0 || seat >= v_seats.size() || !v_seats[seat].occupied || (act && v_seats[seat].owner))
         return false;
-    int i;
-    if (act) {
-        if (v_seats[seat].owner)
-            return false;
+
+    // Keep the mass change separate. VC6 then places the passenger exit after
+    // both driver paths, starting at 0x41db3f.
+    if (act)
         SetSeatMass(seat, mass);
+    else
+        SetSeatMass(seat, 0.0f);
+
+    if (act) {
         if (seat == 0) {
             has_driver = true;
             if (act == act_mission->GetGame()->GetPlayer()) {
@@ -628,35 +657,10 @@ bool C_car::SetOwner(C_actor *act, int seat, float mass)
                 ff_steering_strength = 0;
                 ff_steer_offset = 0;
                 driven_by_player = true;
-                for (i = 0; i < 5; i++) {
-                    if (engine_snd_1_a[i])
-                        engine_snd_1_a[i]->priority = CAR_SOUND_PRIORITY_PLAYER;
-                }
-                for (i = 0; i < 5; i++) {
-                    if (engine_snd_2_a[i])
-                        engine_snd_2_a[i]->priority = CAR_SOUND_PRIORITY_PLAYER;
-                }
-                for (i = 0; i < 5; i++) {
-                    if (engine_snd_reverse_a[i])
-                        engine_snd_reverse_a[i]->priority = CAR_SOUND_PRIORITY_PLAYER;
-                }
-                if (idle_snd_a)
-                    idle_snd_a->priority = CAR_SOUND_PRIORITY_PLAYER;
+                SetEngineSoundPriority(CAR_SOUND_PRIORITY_PLAYER);
             } else {
-                for (i = 0; i < 5; i++) {
-                    if (engine_snd_1_a[i])
-                        engine_snd_1_a[i]->priority = 0;
-                }
-                for (i = 0; i < 5; i++) {
-                    if (engine_snd_2_a[i])
-                        engine_snd_2_a[i]->priority = 0;
-                }
-                for (i = 0; i < 5; i++) {
-                    if (engine_snd_reverse_a[i])
-                        engine_snd_reverse_a[i]->priority = 0;
-                }
-                if (idle_snd_a)
-                    idle_snd_a->priority = 0;
+                // The NPC branch clears the flag after the last priority store (0x41dabb).
+                SetEngineSoundPriority(0);
                 driven_by_player = false;
             }
         }
@@ -664,7 +668,6 @@ bool C_car::SetOwner(C_actor *act, int seat, float mass)
         if (seat < 2 && v_seats.size() > 1 && v_seats[1].occupied)
             act_mission->GetGame()->GetUsingObject().DelObject(&v_seats[1].using_object_2);
     } else {
-        SetSeatMass(seat, 0.0f);
         if (seat == 0) {
             if (v_seats[0].owner && driven_by_player) {
                 ff_manager.Stop(ff_tires);
@@ -678,36 +681,25 @@ bool C_car::SetOwner(C_actor *act, int seat, float mass)
             driver_killed = false;
             horn = false;
             v_seats[0].using_object.item.ammo_loaded = USING_ACTION_GET_IN_FRONT;
-            for (i = 0; i < 5; i++) {
-                if (engine_snd_1_a[i])
-                    engine_snd_1_a[i]->priority = 0;
-            }
-            for (i = 0; i < 5; i++) {
-                if (engine_snd_2_a[i])
-                    engine_snd_2_a[i]->priority = 0;
-            }
-            for (i = 0; i < 5; i++) {
-                if (engine_snd_reverse_a[i])
-                    engine_snd_reverse_a[i]->priority = 0;
-            }
-            if (idle_snd_a)
-                idle_snd_a->priority = 0;
+            SetEngineSoundPriority(0);
         } else {
             if (seat > 1)
                 v_seats[seat].using_object.item.ammo_loaded = USING_ACTION_GET_IN_BACK;
             else
                 v_seats[seat].using_object.item.ammo_loaded = USING_ACTION_GET_IN_FRONT;
         }
-        if (seat < 2 && v_seats.size() > 1 && v_seats[1].occupied && seats[0].mass <= 0.0f && seats[1].mass <= 0.0f &&
-            !enter_protected && (enter_protect & 2)) {
+        if (seat < 2 && v_seats.size() > 1 && v_seats[1].occupied && !(seats[0].mass > 0.0f) &&
+            !(seats[1].mass > 0.0f) && !enter_protected && (enter_protect & 2)) {
             act_mission->GetGame()->GetUsingObject().AddObject(&v_seats[1].using_object_2);
         }
     }
+
     v_seats[seat].owner = (C_human *)act;
     SetActState(ACTSTATE_ACTIVE);
     wake_request = true;
     return true;
 }
+
 
 // False for a seat the car hasn't (PS2 name; the bools' meanings aren't known, the last opens the door in
 // C_human::Movement)
@@ -814,8 +806,8 @@ bool C_car::LoadData(C_chunk *chunk)
 }
 
 // Version 1 of tables\vehicles.bin: each car has its size, name and levels, each level its size and saved structure.
-// The levels of the car whose name is the model's are read, the other cars skipped. buffer is never set, as in
-// LoadTyres
+// Read the levels of every record matching the model's name, skipping the others. The version and each record's
+// size use the same local at 0x41e2df and 0x41e32d. buffer is never set, as in LoadTyres.
 // FUNCTION: GAME 0x41e270
 bool C_car::LoadLevelTables()
 {
@@ -828,9 +820,9 @@ bool C_car::LoadLevelTables()
         delete[] buffer;
         return false;
     }
-    int version;
-    dtaRead(h, &version, 4);
-    if (version != 1)
+    int version_or_size;
+    dtaRead(h, &version_or_size, 4);
+    if (version_or_size != 1)
     {
         dtaClose(h);
         delete[] buffer;
@@ -840,8 +832,7 @@ bool C_car::LoadLevelTables()
     dtaRead(h, &num_cars, 4);
     while (num_cars--)
     {
-        int car_size;
-        dtaRead(h, &car_size, 4);
+        dtaRead(h, &version_or_size, 4);
         char name[32];
         dtaRead(h, name, sizeof(name));
         strupr(name);
@@ -856,11 +847,18 @@ bool C_car::LoadLevelTables()
                 char *data = new char[size];
                 if (!data)
                 {
+                    // The PC allocation failure jumps to 0x41e2f9, past dtaClose.
+                    // Keep the handle cleanup in builds outside the VC6 match.
+#if !defined(_MSC_VER) || _MSC_VER != 1200
                     dtaClose(h);
+#endif
                     delete[] buffer;
                     return false;
                 }
+#if defined(_MSC_VER) && _MSC_VER == 1200
+                // The same empty copy as in LoadTyres. VC6 just clears ECX and ESI here.
                 memcpy(data, buffer, 0);
+#endif
                 dtaRead(h, data, size);
                 S_CARINIT car_init;
                 ReadSaveStruct((STCars *)data, &car_init, false);
@@ -870,9 +868,9 @@ bool C_car::LoadLevelTables()
                 v_levels.push_back(level);
                 delete[] data;
             }
-            break;
         }
-        dtaSeek(h, car_size - sizeof(name), SEEK_CUR);
+        else
+            dtaSeek(h, version_or_size - sizeof(name), SEEK_CUR);
     }
     dtaClose(h);
     delete[] buffer;
@@ -1347,7 +1345,7 @@ void C_car::Update(uint time)
                       VEHDETAIL_WHEEL_RAYS | VEHDETAIL_PROJECTOR_LIGHTS | VEHDETAIL_DAMAGE | VEHDETAIL_DEFORM);
     // what is near the camera is what is worth working on
     S_vector camera_pos = C_Vehicle::scene->GetActiveCamera()->GetWorldPos();
-    float dist = (pos - camera_pos).Magnitude2();
+    const float &dist = (pos - camera_pos).Magnitude2();
     detail_flags |= VEHDETAIL_DOWNFORCE;
     detail_flags |= VEHDETAIL_DAMAGE | VEHDETAIL_DEFORM;
     if (dist < 600.0f)
@@ -1456,23 +1454,23 @@ void C_car::Update(uint time)
     // section 3: the force feedback (PC only)
     if (ff_steering != -1 && v_seats.size() && v_seats[0].owner && driven_by_player) {
         if (analog_steer) {
-            ff_road_time += time;
-            ff_engine_time += time;
             ff_steering_time += time;
             ff_tires_time += time;
+            ff_road_time += time;
+            ff_engine_time += time;
             // the impact: the change of the velocity
             S_vector vel = velocity;
             S_vector accel = vel - ff_velocity;
             ff_velocity = vel;
-            float strength = accel.Magnitude() * 0.2f;
-            if (strength > 1.0f)
-                strength = 1.0f;
-            if (strength > 0.4f) {
+            float gain = accel.Magnitude() * 0.2f;
+            if (gain > 1.0f)
+                gain = 1.0f;
+            if (gain > 0.4f) {
                 if (!ff_manager.GetEffect(ff_impact)->IsPlaying())
                     ff_impact_force = 0.0f;
-                strength = ff_collisions * ff_volume * strength;
-                if (strength - ff_impact_force > 0.1f) {
-                    ff_manager.SetGain(ff_impact, strength);
+                gain = ff_volume * ff_collisions * gain;
+                if (gain - ff_impact_force > 0.1f) {
+                    ff_manager.SetGain(ff_impact, gain);
                     if (!ff_manager.IsWheel(ff_impact)) {
                         accel *= inv_model_rot_matrix;
                         S_vector2 a2, b2;
@@ -1488,21 +1486,21 @@ void C_car::Update(uint time)
                             ff_manager.SetDirection(ff_impact, PI / 2.0f);
                     }
                     ff_manager.Stop(ff_impact);
-                    ff_impact_force = strength;
+                    ff_impact_force = gain;
                     if (!ff_manager.GetEffect(ff_impact)->IsPlaying())
                         ff_manager.Start(ff_impact);
                 }
             }
             // how much the wheels carry, and what they roll on
             float surface = 0.0f;
-            float load = 0.0f;
+            float wheel_force = 0.0f;
             int num = num_wheels;
             if (num) {
                 int i = num;
                 S_wheel **pw = &wheels[num];
                 do {
                     S_wheel *w = *--pw;
-                    load += w->grip_lat_max * w->spring_force;
+                    wheel_force += w->grip_lat_max * w->spring_force;
                     switch (w->material) {
                     case MAT_PAVING:
                     case MAT_GRAVEL:
@@ -1530,9 +1528,9 @@ void C_car::Update(uint time)
                 } while (--i);
             }
             float roughness = surface / (float)num;
-            if (load < 0.0f)
-                load = 0.0f;
-            load = load / (mass * gravity * 1.1f);
+            if (wheel_force < 0.0f)
+                wheel_force = 0.0f;
+            float load = wheel_force / (mass * gravity * 1.1f);
             if (load > 1.0f)
                 load = 1.0f;
             S_condition cond[2];
@@ -1543,17 +1541,15 @@ void C_car::Update(uint time)
                 float grip = 1.0f - speed / 6.0f;
                 if (grip < 0.034f)
                     grip = 0.034f;
-                grip = (ff_tire_grip * ff_volume * load) * grip;
+                grip = (load * (ff_tire_grip * ff_volume)) * grip;
                 if (fabs(ff_tire_gain - grip) > 0.05f || (grip == 0.0f && ff_tire_gain > 0.0f)) {
                     ff_tire_gain = grip;
                     cond[0].offset = 0.0f;
-                    cond[0].pos_coeff = grip;
-                    cond[0].neg_coeff = grip;
+                    cond[0].pos_coeff = cond[0].neg_coeff = grip;
                     cond[0].pos_sat = 1.0f;
                     cond[0].neg_sat = 1.0f;
                     cond[1].offset = 0.0f;
-                    cond[1].pos_coeff = 0.0f;
-                    cond[1].neg_coeff = 0.0f;
+                    cond[1].pos_coeff = cond[1].neg_coeff = 0.0f;
                     cond[1].pos_sat = 1.0f;
                     cond[1].neg_sat = 1.0f;
                     ff_manager.SetCondition(ff_tires, &cond[0], &cond[1]);
@@ -1570,26 +1566,23 @@ void C_car::Update(uint time)
                 float f = speed * 0.5f;
                 if (f > 1.0f)
                     f = 1.0f;
-                float force = (ff_tire_grip * ff_volume * load) * f;
+                float force = (load * (ff_tire_grip * ff_volume)) * f;
                 float offset = steer_angle / steer_max;
                 if (offset > 1.0f)
                     offset = 1.0f;
-                if (model_right.Dot(velocity) < 0.0f)
+                float side = model_right.Dot(velocity);
+                if (side < 0.0f)
                     offset = -offset;
                 if (fabs(ff_steering_strength - force) > 0.05f || (force == 0.0f && ff_steering_strength > 0.0f) ||
                     fabs(ff_steer_offset - offset) > 0.05f) {
                     if (force > 0.1f || ff_steering_strength > 0.1f) {
                         memset(cond, 0, sizeof(cond));
                         cond[0].offset = offset;
-                        cond[0].pos_coeff = force;
-                        cond[0].neg_coeff = force;
-                        cond[0].pos_sat = 1.0f;
-                        cond[0].neg_sat = 1.0f;
+                        cond[0].pos_coeff = cond[0].neg_coeff = force;
+                        cond[0].pos_sat = cond[0].neg_sat = 1.0f;
                         cond[1].offset = 0.0f;
-                        cond[1].pos_coeff = force;
-                        cond[1].neg_coeff = force;
-                        cond[1].pos_sat = 1.0f;
-                        cond[1].neg_sat = 1.0f;
+                        cond[1].pos_coeff = cond[1].neg_coeff = force;
+                        cond[1].pos_sat = cond[1].neg_sat = 1.0f;
                         ff_manager.SetCondition(ff_steering, &cond[0], &cond[1]);
                     }
                     ff_steering_strength = force;
@@ -1602,7 +1595,7 @@ void C_car::Update(uint time)
             if (engine_on) {
                 if (ff_engine_time > 120) {
                     ff_engine_time = 0;
-                    float gain = ff_revs * ff_volume * 0.4f;
+                    gain = ff_revs * ff_volume * 0.4f;
                     if (fabs(ff_manager.GetEffect(ff_engine)->gain - gain) > 0.04f ||
                         (gain == 0.0f && ff_manager.GetEffect(ff_engine)->gain > 0.0f))
                         ff_manager.SetGain(ff_engine, gain);
@@ -1627,7 +1620,8 @@ void C_car::Update(uint time)
                 if (fabs((float)((C_ff_manager::S_periodic_effect *)ff_manager.GetEffect(ff_road))->period - period) >
                     20000.0)
                     ff_manager.SetPeriodicForce(ff_road, 1.0f, 0.0f, 0.0f, (uint)period);
-                bump = (ff_suspension * ff_volume * load) * roughness * bump;
+                // Keep the VC6 product order. Applying bump before roughness can change the road gain.
+                bump = bump * (roughness * (load * (ff_suspension * ff_volume)));
                 if (fabs(ff_manager.GetEffect(ff_road)->gain - bump) > 0.05f ||
                     (bump == 0.0f && ff_manager.GetEffect(ff_road)->gain > 0.0f))
                     ff_manager.SetGain(ff_road, bump);
@@ -1685,7 +1679,7 @@ void C_car::Update(uint time)
         SetBrake(0.0f);
         SetPower(0.0f, true);
     }
-    int result = C_Vehicle::Update(time);
+    const int &result = C_Vehicle::Update(time);
     if (!(act_flags & (ACTF_CUTSCENE_PLAYED | ACTF_CUTSCENE_PLAY))) {
         if (sector != model_sector) {
             // STRING: GAME 0x63239c
@@ -1706,8 +1700,10 @@ void C_car::Update(uint time)
     }
     if (tank_hits_left < tank_hit_count) {
         float fuel = tank_fuel;
-        if (fuel > 2.0f)
-            SetFuel(fuel - (float)((tank_hit_count - tank_hits_left) * time) * 0.0005f);
+        if (fuel > 2.0f) {
+            fuel -= (float)((tank_hit_count - tank_hits_left) * time) * 0.0005f;
+            SetFuel(fuel);
+        }
     }
     car_energy_taken = false;
     maslovka_handled = false;
@@ -1716,13 +1712,16 @@ void C_car::Update(uint time)
     if (v_seats.size()) {
         int i = v_seats.size();
         while (i--) {
-            if (v_seats[i].damage > 0.0f) {
-                if (v_seats[i].owner) {
-                    v_seats[i].owner->Hit(HIT_IN_CAR, S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, 0.0f, 0.0f),
-                        S_vector(0.0f, 0.0f, 0.0f), v_seats[i].damage, this, 0, NULL);
-                    seats_damage += v_seats[i].damage;
+            // Keep the unsigned seat index separate from the countdown. VC6
+            // forms the damage addresses from the index first at 0x4210de.
+            const uint &seat_index = i;
+            if (v_seats[seat_index].damage > 0.0f) {
+                if (v_seats[seat_index].owner) {
+                    v_seats[seat_index].owner->Hit(HIT_IN_CAR, S_vector(0.0f, 0.0f, 0.0f), S_vector(0.0f, 0.0f, 0.0f),
+                        S_vector(0.0f, 0.0f, 0.0f), v_seats[seat_index].damage, this, 0, NULL);
+                    seats_damage += v_seats[seat_index].damage;
                 }
-                v_seats[i].damage = 0.0f;
+                v_seats[seat_index].damage = 0.0f;
             }
         }
     }
@@ -1740,11 +1739,10 @@ void C_car::Update(uint time)
         } else {
             S_vector hit_pos;
             S_vector normal;
-            S_vector down(0.0f, -10.0f, 0.0f);
-            if (gifCollision.TestLineV(world_pos, down, &hit_pos, &normal,
+            S_vector u(0.0f, -10.0f, 0.0f);
+            if (gifCollision.TestLineV(world_pos, u, &hit_pos, &normal,
                 DYNCOLLF_UPPER | DYNCOLLF_HUMAN | DYNCOLLF_VEHICLE | DYNCOLLF_BOTTLE |
                 DYNCOLLF_PHTHING, 0)) {
-                S_vector u;
                 u = normal.Cross(model_dir.Cross(normal));
                 u.Normalize();
                 shadow_frame->SetPos(hit_pos - (pivot_pos.z * u + empty_center_of_mass.z * u) + 0.05f * normal);
@@ -1753,8 +1751,7 @@ void C_car::Update(uint time)
                 C_Vehicle::scene->SetFrameSector(shadow_frame);
                 shadow_frame->Update();
             } else {
-                S_vector off(0.0f, -1000.0f, 0.0f);
-                shadow_frame->SetPos(off);
+                shadow_frame->SetPos(S_vector(0.0f, -1000.0f, 0.0f));
                 shadow_frame->Update();
             }
         }
@@ -1776,9 +1773,13 @@ void C_car::Update(uint time)
         if (found) {
             int j = v_seats.size();
             while (j--) {
-                C_human *owner = v_seats[j].owner;
+                const uint &seat_index = j;
+                // VC6 reloads the owner for the hit after checking its type.
+                C_human *const &owner = v_seats[seat_index].owner;
                 // the original compares the owner pointer with 100 too (PS2 as well)
-                if (owner && (int)owner > 100 && (owner->GetType() == ACTOR_PLAYER || owner->GetType() == ACTOR_ENTITY))
+                if (v_seats[seat_index].owner && (int)v_seats[seat_index].owner > 100 &&
+                    (v_seats[seat_index].owner->GetType() == ACTOR_PLAYER ||
+                        v_seats[seat_index].owner->GetType() == ACTOR_ENTITY))
                     owner->Hit(HIT_IN_CAR, dir, dir, dir, owner->GetProperty(HUMAN_PROPERTY_ENERGY) + 1.0f, NULL,
                         HIT_PART_BODY, NULL);
             }
@@ -1814,10 +1815,11 @@ void C_car::Update(uint time)
                         if (d.Dot(model_right) < 0.0f)
                             behind = false;
                         S_vector tdir = elems[k]->car->dir;
-                        if (tdir.Dot(dir) < 0.0f)
+                        if (dir.Dot(tdir) < 0.0f)
                             behind = !behind;
-                        elems[k]->car->give_way = true;
-                        elems[k]->car->give_way_right = behind;
+                        C_car *other = elems[k]->car;
+                        other->give_way = true;
+                        other->give_way_right = behind;
                     }
                 }
             }
@@ -1840,30 +1842,32 @@ void C_car::UpdateFromRecord(uint time)
         velocity = (pos - prev_pos) / dt;
     step_distance = velocity.Magnitude() * dt;
     UpdateImportantVariables();
-    rotations = (ushort)record_state / 65535.0f * max_rotations;
-    if (rotations < 1.0f)
+    float rpm = (float)(ushort)record_state * (1.0f / 65535.0f);
+    rpm *= max_rotations;
+    rotations = rpm;
+    if (rpm < 1.0f)
         engine_on = false;
     else
         engine_on = true;
     record_state >>= CAR_REC_STEER_SHIFT;
-    SetSteer((char)record_state / 127.0f * steer_max_slow);
+    float steer = (float)(char)record_state * (1.0f / 127.0f);
+    steer *= steer_max_slow;
+    SetSteer(steer);
     record_state >>= CAR_REC_GEAR_SHIFT - CAR_REC_STEER_SHIFT;
     SetGear((record_state & 0xff) - 1);
+    int n = num_wheels;
     uchar bits = record_broken_wheels;
-    int i = num_wheels;
-    if (i > CAR_REC_MAX_WHEELS)
-        i = CAR_REC_MAX_WHEELS;
-    while (i--)
+    int count = n > CAR_REC_MAX_WHEELS ? CAR_REC_MAX_WHEELS : n;
+    for (int i = count; i--; )
     {
-        uint f = wheels[i]->flags;
-        if (bits & (1 << i))
-            f |= WHEELF_RECORDED_SKID | WHEELF_SKIDDING;
+        if (bits & (uchar)(1 << (uchar)i))
+            wheels[i]->flags |= WHEELF_RECORDED_SKID | WHEELF_SKIDDING;
         else
-            f &= ~(WHEELF_RECORDED_SKID | WHEELF_SKIDDING);
-        wheels[i]->flags = f;
+            wheels[i]->flags &= ~(WHEELF_RECORDED_SKID | WHEELF_SKIDDING);
         wheels[i]->slip_sin = 0.0f;
     }
-    S_vector g = -model_up;
+    S_vector g;
+    g = -model_up;
     DoWheelsCollision(dt, g, false);
 }
 
@@ -1874,6 +1878,7 @@ void C_car::UpdateFromRecord(uint time)
 // FUNCTION: GAME 0x421d60
 bool C_car::CarExplosion(uint unused)
 {
+    int i;
     S_vector pos = world_pos;
     SetIndicatorAuto(false);
     SetBrakeLightAuto(false);
@@ -1902,7 +1907,7 @@ bool C_car::CarExplosion(uint unused)
         if (model)
         {
             const char *wreck_name = mafiaCarDatabase.GetWreckageByModel(model_name);
-            if (wreck_name && model_cache.Open(model, wreck_name, 0, NULL, NULL, NULL) == I3D_OK)
+            if (wreck_name && model_cache.OpenWreck(model, wreck_name, 0, NULL, NULL, NULL) == I3D_OK)
             {
                 // STRING: GAME 0x6323ac
                 model->SetName("aaaaa");
@@ -1932,10 +1937,11 @@ bool C_car::CarExplosion(uint unused)
                     wreck->SetNotSaved(true);
                     if (!net_direct)
                     {
-                        int i = num_wheels;
+                        const uint &wheel_mask = WHEELF_DROPPED_OUT;
+                        i = num_wheels;
                         while (i--)
                         {
-                            if (!(wheels[i]->flags & WHEELF_DROPPED_OUT))
+                            if (!(wheels[i]->flags & wheel_mask))
                             {
                                 S_vector dir = wheels[i]->world_pos - world_pos;
                                 dir.Normalize();
@@ -2008,7 +2014,7 @@ bool C_car::CarExplosion(uint unused)
     }
     else
         car = this;
-    int i = v_seats.size();
+    i = v_seats.size();
     while (i--)
     {
         C_human *human = v_seats[i].owner;
@@ -2311,7 +2317,7 @@ int C_car::GetMaterialID(I3D_frame *frm)
 // explosion pushes it and a fire burns it. A hit on a traffic car's frame tells the traffic.
 // FUNCTION: GAME 0x423600
 bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f, C_actor *act, uint u,
-    I3D_frame *frm)
+    I3D_frame *volatile frm)
 {
     switch (type)
     {
@@ -2320,7 +2326,7 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
         I3D_frame *fr = frm;
         if (!fr)
         {
-            S_vector d = v2 - v1;
+            S_vector d(v2.x - v1.x, v2.y - v1.y, v2.z - v1.z);
             I3D_COLLISION col;
             memset(&col, 0, sizeof(col));
             fr = C_Vehicle::scene->TestColHierarchy(d, v1, model_frame, col, 0, NULL, 0, NULL);
@@ -2423,9 +2429,11 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
     }
     case HIT_EXPLOSION:
     {
+        // Preserve the inline decisions for the two impact cases. The original copies the contact point as a vector.
+        VC6_LIMIT_INLINING(2);
         S_vector d = world_pos - v2;
         d.Normalize();
-        d *= f * 18.0f;
+        d *= (const float &)(f * 18.0f);
         S_vector p = world_pos;
         if (d.Dot(model_up) > 0.0f)
             p += model_up * 0.25f;
@@ -2470,10 +2478,12 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
         }
         float len = d.Magnitude() * 10.0f;
         car_energy -= (len - (car_absorb_pct * 0.01f) * len) / car_energy_params.x * car_energy_params.z;
+        // A non-negative result shares the stroke's tail. On underflow the flags precede the clamp.
+        if (!(car_energy < 0.0f))
+            goto energy_taken;
         car_energy_taken = true;
         wake_request = true;
-        if (car_energy < 0.0f)
-            car_energy = 0.0f;
+        car_energy = 0.0f;
         SetActState(ACTSTATE_ACTIVE);
         break;
     }
@@ -2486,20 +2496,24 @@ bool C_car::Hit(int type, const S_vector &v1, const S_vector &v2, const S_vector
         S_vector m = v1;
         m.Normalize();
         m *= f * 20.0f;
-        S_vector pos = v2;
+        S_vector pos;
+        pos = v2;
         ExternalImpuls(m, pos, 1, S_vector(1.0f, 0.0f, 1.0f));
-        if ((detail_flags & VEHDETAIL_DAMAGE) && !car_energy_taken)
+        if (!(detail_flags & VEHDETAIL_DAMAGE) || car_energy_taken)
+            goto wake;
         {
             float e = mass * 4.0f;
             car_energy -= (e - (car_absorb_pct * 0.01f) * e) / car_energy_params.x * car_energy_params.z;
             if (car_energy < 0.0f)
                 car_energy = 0.0f;
-            car_energy_taken = true;
         }
+    }
+    energy_taken:
+        car_energy_taken = true;
+    wake:
         wake_request = true;
         SetActState(ACTSTATE_ACTIVE);
         break;
-    }
     case HIT_FIRE:
         if (!(detail_flags & VEHDETAIL_DAMAGE))
             break;
@@ -2565,16 +2579,19 @@ bool C_car::IsPossibleColl(C_actor *act, S_vector pos, S_vector dir, float radiu
             dist = t;
     }
     float len = dir.Magnitude() + margin + 4.0f;
-    float dx = world_pos.x - pos.x;
-    float dy = world_pos.y - pos.y;
-    float dz = world_pos.z - pos.z;
+    // The original addresses world_pos once (edi, 0x424b2a) for all three components.
+    S_vector &wp = world_pos;
+    float dx = wp.x - pos.x;
+    float dy = wp.y - pos.y;
+    float dz = wp.z - pos.z;
     if (dx * dx + dy * dy + dz * dz > len * len)
     {
         if (dist >= 0.0f)
             return true;
         return false;
     }
-    vel.Normalize();
+    // The original's inlined Normalize sums x*x, y*y, z*z left to right (0x424b73).
+    vel.NormalizeStepwise();
     vel *= margin;
     if (entry_pos.y > -100000.0f)
     {
@@ -2670,28 +2687,35 @@ bool C_car::Actor_Col_Info(const void *other, const S_vector &point, const S_vec
             *rel = S_vector(0.0f, 0.0f, 0.0f);
             *point_vel = S_vector(0.0f, 0.0f, 0.0f);
             *mass = 80.0f;
-            goto common;
+            rot_response->x = 0.0f;
+            rot_response->y = 0.0f;
+            rot_response->z = 0.0f;
+            *f2 = -1.0f;
+            return true;
         case ACTOR_DOG:
             *rel = S_vector(0.0f, 0.0f, 0.0f);
             *point_vel = S_vector(0.0f, 0.0f, 0.0f);
             *mass = 30.0f;
-        common:
-            rot_response->Zero();
+            rot_response->x = 0.0f;
+            rot_response->y = 0.0f;
+            rot_response->z = 0.0f;
             *f2 = -1.0f;
             return true;
         case ACTOR_DOOR:
         case ACTOR_RAILWAY:
         case ACTOR_AIRPLANE:
         case ACTOR_WAGON:
-            goto fixed;
+            break;
+        default:
+            return false;
         }
-        return false;
     }
-fixed:
     *rel = S_vector(0.0f, 0.0f, 0.0f);
     *point_vel = S_vector(0.0f, 0.0f, 0.0f);
     *mass = 800000.0f;
-    rot_response->x = rot_response->y = rot_response->z = 0.0f;
+    rot_response->z = 0.0f;
+    rot_response->y = 0.0f;
+    rot_response->x = 0.0f;
     *f2 = -1.0f;
     b = true;
     return true;
@@ -2754,33 +2778,34 @@ void C_car::Call_Collision1(const void *context, const void *other, const S_vect
     if (coll->flags & COLLHF_DYNAMIC)
         owned = coll;
     C_actor *act = owned->owner;
-    if (!act)
-        return;
-    S_vector vel;
-    switch (act->GetType())
+    if (act)
     {
-    case ACTOR_PLAYER:
-    case ACTOR_DON_OCAS:
-    case ACTOR_ENTITY:
-    {
-        S_vector n = -v2;
-        n.Normalize();
-        if (car->GetSpeed() < 2.0f)
+        S_vector vel;
+        switch (act->GetType())
         {
-            if (!(fabs(car->model_dir.x * v3.x + car->model_dir.y * v3.y + car->model_dir.z * v3.z) > 0.7f))
-                return;
+        case ACTOR_PLAYER:
+        case ACTOR_DON_OCAS:
+        case ACTOR_ENTITY:
+        {
+            S_vector n = -v2;
+            n.Normalize();
+            if (car->GetSpeed() < 2.0f)
+            {
+                if (!(fabs(car->model_dir.x * v3.x + car->model_dir.y * v3.y + car->model_dir.z * v3.z) > 0.7f))
+                    return;
+            }
+            act->Collision(car, v1, v2, n, car->GetMass(), owned->frame);
+            break;
         }
-        act->Collision(car, v1, v2, n, car->GetMass(), owned->frame);
-        break;
-    }
-    case ACTOR_RAILWAY:
-    {
-        act->GetActorSpeed(vel);
-        vel = car->velocity - vel;
-        vel *= cos(car->velocity.AngleTo(v3));
-        act->Collision(car, v1, vel, v3, car->GetMass(), owned->frame);
-        break;
-    }
+        case ACTOR_RAILWAY:
+        {
+            act->GetActorSpeed(vel);
+            vel = car->velocity - vel;
+            vel *= cos(car->velocity.AngleTo(v3));
+            act->Collision(car, v1, vel, v3, car->GetMass(), owned->frame);
+            break;
+        }
+        }
     }
 }
 
@@ -2994,13 +3019,19 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
     int material = hdr->material;
     if (material == MAT_CRASH)
     {
-        if (car->GetSpeed() > 0.1f && (hdr->flags & (COLLHF_DYNAMIC | COLLHF_NONFACE)))
+        if (car->speed > 0.1f && (hdr->flags & (COLLHF_DYNAMIC | COLLHF_NONFACE)))
         {
-            S_vector dir = -car->velocity;
-            dir.Normalize();
-            S_vector pos = point + dir * 3.0f;
-            S_vector vel = car->velocity;
-            CreateCrashModel(hdr->frame, pos, vel, 2.0f);
+            const S_vector &velocity = car->velocity;
+            // The original materialises the negated velocity through S_vector's constructor out of line
+            // (0x4263a5 call 0x402a30); the pragma keeps that one construction out of line.
+#pragma inline_depth(0)
+            S_vector dir(-velocity.x, -velocity.y, -velocity.z);
+#pragma inline_depth()
+            dir.NormalizeStepwise();
+            dir *= 3.0f;
+            dir += point;
+            S_vector vel = velocity;
+            CreateCrashModel(hdr->frame, dir, vel, 2.0f);
             return NULL;
         }
         return other;
@@ -3057,7 +3088,12 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
     {
         if (!car->maslovka_handled)
         {
-            float depth = car->world_pos.Dot(normal) - point.Dot(normal);
+            // The original inlines the first Dot and calls S_vector::Dot for the second (0x4267b0); the
+            // pragma keeps exactly that second call out of line.
+            float depth = car->world_pos.Dot(normal);
+#pragma inline_depth(0)
+            depth -= point.Dot(normal);
+#pragma inline_depth()
             S_vector dir = normal;
             dir.y = 0.0f;
             dir.Normalize();
@@ -3099,11 +3135,11 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
         {
             for (int i = car->num_wheels; i--; )
             {
-                if (!(car->wheels[i]->flags & WHEELF_PUNCTURED) &&
-                    ((C_irenka *)hdr->owner)->ZapichameSi(car->wheels[i]->contact_pos,
-                        car->wheels[i]->contact_pos - car->wheels[i]->ground_velocity))
+                if (!(car->GetWheel(i)->flags & WHEELF_PUNCTURED) &&
+                    ((C_irenka *)hdr->owner)->ZapichameSi(car->GetWheel(i)->contact_pos,
+                        car->GetWheel(i)->contact_pos - car->GetWheel(i)->ground_velocity))
                 {
-                    car->wheels[i]->flags |= WHEELF_PUNCTURED;
+                    car->GetWheel(i)->flags |= WHEELF_PUNCTURED;
                     car->TyreBreakSnd(i);
                     return NULL;
                 }
@@ -3111,13 +3147,15 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
         }
         return other;
     }
-    if ((hdr->flags & COLLHF_CONTROL_SIGNAL) &&!car->seats.empty() && car->GetSpeed() > 6.0f)
+    if ((hdr->flags & COLLHF_CONTROL_SIGNAL) && !car->seats.empty() && car->GetSpeed() > 6.0f)
     {
-        S_vector dir = -car->velocity;
-        dir.Normalize();
-        S_vector from = point + dir * 3.0f;
-        S_vector pos = point;
+        S_vector from = -car->velocity;
+        // The control signal sums the squares from Z to X at 0x426be9.
+        from.NormalizeZYX();
+        from *= 3.0f;
+        from += point;
         S_vector vel = car->velocity;
+        S_vector pos = point;
         act_mission->GetGame()->DestroyControlSignal((uint *)other, pos, from, vel, car->GetOwner(0));
         return NULL;
     }
@@ -4314,9 +4352,12 @@ uint C_car::GetTimeParking()
 // DWHL and DWHR dummies they hang under), the wheels' frames are lowered a little, the model is lifted by its own up
 // axis, and the axles (AXIS* frames, found as C_Vehicle::InitAxis does) are put between their wheels: the side axles'
 // frame turned to the wheel, the wheel turned to the axle
+// The first two squares in the middle axle direction and the two final frame address sums commute.
 // FUNCTION: GAME 0x429e70
 void C_car::PrepareCarToShow(I3D_model *model)
 {
+    // The sorted wheel insertion calls the single-element insert at 0x42a274.
+    VC6_LIMIT_INLINING(2);
     char *name = new char[strlen(model->GetName()) + 2];
     strcpy(name, model->GetName());
 
@@ -4337,44 +4378,63 @@ void C_car::PrepareCarToShow(I3D_model *model)
     for (uint w = wheels.size(); w;)
     {
         w--;
-        if (!isalpha(wheels[w]->GetName()[strlen(name) + 3]))
-            return;
-        I3D_frame *parent = wheels[w]->m_pParent;
-        strcpy(buf, name);
-        // STRING: GAME 0x6323e0
-        strcat(buf, ".DWHR");
-        int len = strlen(buf);
-        if (strncmp(parent->GetName(), buf, len) != 0)
+        if (isalpha(wheels[w]->GetName()[strlen(name) + 3]))
         {
+            I3D_frame *parent = wheels[w]->GetParent();
             strcpy(buf, name);
-            // STRING: GAME 0x6323d8
-            strcat(buf, ".DWHL");
+            // STRING: GAME 0x6323e0
+            strcat(buf, ".DWHR");
+            int len = strlen(buf);
             if (strncmp(parent->GetName(), buf, len) != 0)
-                return;
+            {
+                strcpy(buf, name);
+                // STRING: GAME 0x6323d8
+                strcat(buf, ".DWHL");
+                if (strncmp(parent->GetName(), buf, len) != 0)
+                    return;
+            }
         }
+        else
+            return;
     }
 
-    int n = wheels.size();
+    const int n = wheels.size();
     int half = n / 2;
     std::vector<I3D_frame *> sorted;
     bool left = true;
-    int idx = n;
+    // The original assumes that every pass finds a wheel on the expected side.
+    int idx;
     for (int c = n; c; c--)
     {
-        double best = -1000.0;
+#if !defined(_MSC_VER) || _MSC_VER != 1200
+        idx = -1;
+#endif
+        float best = -1000.0f;
         for (uint j = wheels.size(); j;)
         {
             j--;
             I3D_frame *p = wheels[j]->GetParent();
             if (best < p->GetPos().z)
             {
-                if (left ? p->GetPos().x < 0.0f : p->GetPos().x > 0.0f)
+                if (left)
+                {
+                    if (p->GetPos().x < 0.0f)
+                    {
+                        best = p->GetPos().z;
+                        idx = j;
+                    }
+                }
+                else if (p->GetPos().x > 0.0f)
                 {
                     best = p->GetPos().z;
                     idx = j;
                 }
             }
         }
+#if !defined(_MSC_VER) || _MSC_VER != 1200
+        if (idx < 0)
+            return;
+#endif
         sorted.push_back(wheels[idx]);
         wheels.erase(wheels.begin() + idx);
         left = !left;
@@ -4386,9 +4446,12 @@ void C_car::PrepareCarToShow(I3D_model *model)
         p->SetPos(p->GetPos().x, p->GetPos().y - 0.13f, p->GetPos().z);
     }
 
-    S_vector shift = model->GetMatrix()(1) * 0.13f;
-    S_vector pos = shift + model->GetWorldPos();
-    model->SetWorldPos(pos);
+    {
+        S_vector shift = model->GetMatrix()(1);
+        shift = shift * 0.13f;
+        S_vector pos = shift + model->GetWorldPos();
+        model->SetWorldPos(pos);
+    }
     model->Update();
 
     std::vector<I3D_frame *> frames;
@@ -4490,8 +4553,8 @@ void C_car::PrepareCarToShow(I3D_model *model)
 
     for (i = side.size(); i--; )
     {
-        int k = side[i].left ? side[i].index * 2 : side[i].index * 2 + 1;
-        S_vector d = side[i].pos + sorted[k]->GetPos() * sorted[k]->GetParent()->GetLocalMatrix() -
+        const int &k = side[i].left ? side[i].index * 2 : side[i].index * 2 + 1;
+        S_vector d = sorted[k]->GetPos() * sorted[k]->GetParent()->GetLocalMatrix() + side[i].pos -
             side[i].frame->GetPos();
         side[i].frame->SetScale(S_vector(1.0f, 1.0f, d.Magnitude()));
         d.Normalize();
@@ -4501,38 +4564,38 @@ void C_car::PrepareCarToShow(I3D_model *model)
             if (side[i].left)
             {
                 S_vector c = d.Cross(S_vector(0.0f, 0.0f, 1.0f));
-                I3D_frame *wf = sorted[k]->GetParent();
-                wf->SetDir1(wf->GetDir(), c);
+                sorted[k]->GetParent()->SetDir1(sorted[k]->GetParent()->GetDirYZX(), c);
             }
             else
             {
                 S_vector c = d.Cross(S_vector(0.0f, 0.0f, -1.0f));
-                I3D_frame *wf = sorted[k]->GetParent();
-                wf->SetDir1(wf->GetDir(), c);
+                sorted[k]->GetParent()->SetDir1(sorted[k]->GetParent()->GetDirYZX(), c);
             }
         }
     }
 
     for (i = middle.size(); i--; )
     {
-        int k = middle[i].index * 2;
+        const int &k = middle[i].index * 2;
         S_vector off = middle[i].pos;
         off.x = -off.x;
         S_vector p1 = off + sorted[k + 1]->GetPos() * sorted[k + 1]->GetParent()->GetLocalMatrix();
-        S_vector dv = middle[i].pos + sorted[k]->GetPos() * sorted[k]->GetParent()->GetLocalMatrix() - p1;
-        middle[i].frame->SetPos(p1);
+        S_vector dv = sorted[k]->GetPos() * sorted[k]->GetParent()->GetLocalMatrix() + middle[i].pos - p1;
         S_vector d = sorted[k]->GetParent()->GetPos() - sorted[k + 1]->GetParent()->GetPos();
-        middle[i].frame->SetScale(S_vector(1.0f, 1.0f, dv.Magnitude()));
-        d.Normalize();
+        middle[i].frame->SetPos(p1);
+        // The middle axle length at 0x42b27d adds the Y and X squares before Z.
+        dv.z = dv.MagnitudeStepwise();
+        dv.x = 1.0f;
+        dv.y = 1.0f;
+        middle[i].frame->SetScale(dv);
+        d.NormalizeZXY();
         middle[i].frame->SetDir(d, 0.0f);
         if (middle[i].single)
         {
             S_vector c1 = d.Cross(S_vector(0.0f, 0.0f, 1.0f));
-            I3D_frame *wf1 = sorted[k]->GetParent();
-            wf1->SetDir1(wf1->GetDir(), c1);
+            sorted[k]->GetParent()->SetDir1(sorted[k]->GetParent()->GetDir(), c1);
             S_vector c2 = d.Cross(S_vector(0.0f, 0.0f, 1.0f));
-            I3D_frame *wf2 = sorted[k + 1]->GetParent();
-            wf2->SetDir1(wf2->GetDir(), c2);
+            sorted[k + 1]->GetParent()->SetDir1(sorted[k + 1]->GetParent()->GetDir(), c2);
         }
     }
 
@@ -4764,7 +4827,7 @@ int C_car::RecordKey(int time)
     {
         uint flags = wheels[i]->flags;
         if ((flags & WHEELF_SKIDDING) && (flags & WHEELF_COLLISION))
-            broken |= 1 << i;
+            broken |= 1 << (uchar)i;
     }
     uchar steering = (uchar)(int)(steer / steer_max_slow * 127.0f);
     int revs = 0;
@@ -4995,7 +5058,7 @@ static I3DENUMRET __stdcall CbEnumRoof(I3D_frame *frm, uint user)
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x42e210
-// $E64
+// $E71
 
 // SYNTHETIC: GAME 0x42e230
-// $E63
+// $E70

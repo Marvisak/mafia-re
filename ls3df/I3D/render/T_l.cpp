@@ -127,7 +127,7 @@ uint AlphaDWord;
 // The guard of LightingProcess' static TempColor, as our PDB names it
 // GLOBAL: LS3DF 0x101c4d74
 // GLOBAL: LS3DF11 0x101c1e84
-// $S10
+// S10
 
 // GLOBAL: LS3DF 0x101c5000
 // GLOBAL: LS3DF11 0x101c2110

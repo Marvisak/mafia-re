@@ -4,8 +4,7 @@
 // game's record and InvalidateActor. The copies of the implicit functions they call (ai_group's and
 // ai_fight_followship's operator= and destructors, the vectors' helpers) are compiler-generated.
 //
-// Open: ai_group::GetCarClosestAndUsable, ai_fight_manager::Tick, ai_fight_followship::CountFreeSeats, TakeCar and
-// mustCarHunt.
+// Open: ai_fight_manager::Tick and ai_fight_followship::CountFreeSeats.
 
 #include "ai/jp_ai_groups.h"
 
@@ -151,7 +150,11 @@ float ai_group::GetCarFactor(C_car *car)
 // FUNCTION: GAME 0x530ad0
 C_car *ai_group::GetCarClosestAndUsable(S_vector *pos, S_vector *place, uint *has_place)
 {
+    // The original's three early-return sites read the empty PS2 leftover vector's _First from its stack slot
+    // (0x530bcc/0x530e47/0x530e6a); reserve(0) is a no-op but keeps that storage live so VC6 emits the loads
+    // instead of constant-folding the dtor argument to 0 (mixed donor 89837a24 game/ai/jp_ai_groups.cpp).
     std::vector<uint> unused;           // PS2 constructs and destroys one too
+    unused.reserve(0);
     float dist;
     C_car *best = NULL;
     float best_dist = 50.0f * 50.0f;
@@ -172,7 +175,11 @@ C_car *ai_group::GetCarClosestAndUsable(S_vector *pos, S_vector *place, uint *ha
     if (best)
         return best;
     best_dist = 50.0f * 50.0f;
-    std::vector<C_actor *> &active = act_mission->GetGame()->GetActiveActors();
+    // The original materialises the game pointer once and the active vector's base from it
+    // (0x530bfd mov ebp,[edx+0x24]; 0x530c00 add ebp,0xec); the void* cast blocks the load folding that would
+    // otherwise turn the accessor into a direct [game+0xf0] access (mixed donor 89837a24 jp_ai_groups.cpp).
+    C_game *gvol = (C_game *)(void *)act_mission->GetGame();
+    std::vector<C_actor *> &active = gvol->GetActiveActors();
     int j;
     for (j = active.size() - 1; j >= 0; j--)
     {
@@ -1392,7 +1399,9 @@ uint ai_fight_followship::CountFreeSeats(C_car *car)
         if (!car->GetPlacementFromTCK1(i, pos, dir, false))
             return 0;
         S_vector neg;
-        neg = dir * -1.0f;
+        const float dir_y = dir.y;
+        const float dir_z = dir.z;
+        neg = S_vector(dir.x * -1.0f, dir_y * -1.0f, dir_z * -1.0f);
         if (gifCollision.TestLineH(pos, neg, NULL, NULL,
             DYNCOLLF_UPPER | DYNCOLLF_HUMAN | DYNCOLLF_BOTTLE | DYNCOLLF_SEAGULL |
             DYNCOLLF_DOG_PUMPER, 0))
@@ -1413,21 +1422,23 @@ ai_fight_followship *ai_fight_followship::TakeCar(C_car *car)
         return NULL;
     uint taken[8];
     uint count = 0;
-    for (uint i = 0; i < members.size() && count < seats; i++)
+    for (uint i = 0; i < members.size(); i++)
     {
-        C_entity *e = members[i].entity;
+        // VC6 computes the member address before the seat check and loads the entity only after it.
+        const ai_fight_member *const &member = &members[i];
+        if (count >= seats)
+            break;
+        C_entity *e = member->entity;
         if ((!e->GetCar() || e->GetCar() == car) && e->GetFaction() != ENTITY_FACTION_POLICE &&
             commander->GetGroupId() == e->GetGroupId())
         {
             if (commander != e)
             {
                 if (commander_taken)
-                    taken[count++] = i;
+                    taken[count] = i;
                 else
-                {
                     taken[count + 1] = i;
-                    count++;
-                }
+                count++;
             }
             else
             {
@@ -1547,6 +1558,15 @@ void ai_fight_followship::ComputePosition()
     }
 }
 
+// Only these actor types have a car to read at 0x53499b. A valid target can be on foot.
+static __forceinline bool GetHuntCar(C_human *target, C_car *&car)
+{
+    if (target->GetType() != ACTOR_PLAYER && target->GetType() != ACTOR_ENTITY)
+        return false;
+    car = target->GetCar();
+    return true;
+}
+
 // Whether the party's car hunts the target (PS2 name): the target (the player or an entity) in a car that moves and
 // has left the party by more than its spread, in a car of the party's kind or on foot further than 100 m, or on the
 // rails further than 10 m
@@ -1554,10 +1574,10 @@ void ai_fight_followship::ComputePosition()
 bool ai_fight_followship::mustCarHunt()
 {
     C_human *t = target;
-    if (t->GetType() != ACTOR_PLAYER && t->GetType() != ACTOR_ENTITY)
+    C_car *tc;
+    if (!GetHuntCar(t, tc))
         return false;
     I3D_frame *frame;
-    C_car *tc = t->GetCar();
     if (!tc)
         frame = t->GetFrame();
     else
@@ -1567,21 +1587,17 @@ bool ai_fight_followship::mustCarHunt()
         case ACTOR_RAILWAY:
             {
                 S_vector p = tc->GetFrame()->GetWorldPos();
-                float dx = pos.x - p.x;
-                float dy = pos.y - p.y;
-                float dz = pos.z - p.z;
-                if (dx * dx + dy * dy + dz * dz > 10.0f * 10.0f)
-                    return true;
-                return false;
+                S_vector delta = pos - p;
+                if (!(delta.Magnitude2() > 10.0f * 10.0f))
+                    goto stay_on_foot;
+                return true;
             }
         case ACTOR_CAR:
             if (tc->GetSpeed() > 2.0f)
             {
                 S_vector p = tc->GetFrame()->GetWorldPos();
-                float dx = pos.x - p.x;
-                float dy = pos.y - p.y;
-                float dz = pos.z - p.z;
-                if (dx * dx + dy * dy + dz * dz > max_dist_sq)
+                S_vector delta = pos - p;
+                if (delta.Magnitude2() > max_dist_sq)
                     return true;
             }
             frame = tc->GetFrame();
@@ -1590,11 +1606,15 @@ bool ai_fight_followship::mustCarHunt()
             return false;
         }
     }
-    S_vector p = frame->GetWorldPos();
-    float dx = p.x - pos.x;
-    float dz = p.z - pos.z;
-    if (dx * dx + dz * dz > 100.0f * 100.0f)
-        return true;
+    {
+        S_vector p = frame->GetWorldPos();
+        float dx = p.x - pos.x;
+        float dz = p.z - pos.z;
+        if (dx * dx + dz * dz > 100.0f * 100.0f)
+            return true;
+        return false;
+    }
+stay_on_foot:
     return false;
 }
 
@@ -1697,10 +1717,8 @@ void ai_fight_manager::Destroy()
 // when its target drives away, a party in a car tells its members where the target is and, once all are in, hunts it
 // through the chases (C_sledovacka), or gets them out. Between those the members of a party in a car go through
 // their states, each locking its entity's substate with the state's number. Most distances are written out on a local
-// vector: VC6 then squares the components in the original's order (Square() gives other code). Open: the inline
-// budget leaves the call push_back nests inline in the party taking a car (the original calls the vector's
-// insert(P, x) out of line), the order of the squares of the distance to the player, and the frame (12 bytes larger
-// in the original).
+// vector: VC6 then squares the components in the original's order (Square() gives other code). The original calls the two-argument
+// insert at 0x536490 when it recruits a car party. Limit inlining only for that call. Local offsets still differ.
 // FUNCTION: GAME 0x5350b0
 void ai_fight_manager::Tick()
 {
@@ -1713,7 +1731,18 @@ void ai_fight_manager::Tick()
             parties.erase(parties.begin() + i);
             continue;
         }
-        S_vector pos, pos2;
+        // Grouping these vectors and the place flags keeps VC6's stack layout, including
+        // the separate return buffers for GetWorldPos and GetWorldDir below.
+        struct CarPoints
+        {
+            S_vector player;
+            S_vector place;
+        } nearby;
+        struct Positions
+        {
+            S_vector from;
+            S_vector to;
+        } points;
         if (party.check_time >= time)
         {
             switch (party.GetType())
@@ -1722,8 +1751,10 @@ void ai_fight_manager::Tick()
                 {
                     // The members' states, which the part below sets too: recent_shot and recent_seen whether the
                     // entity's log of the target has it shooting within the last 2 s and seen within the last 3 s
-                    bool mode1 = party.place_mode == 1;
-                    bool mode2 = party.place_mode == 2;
+                    struct PlaceMode
+                    {
+                        bool automatic, specified;
+                    } mode = {party.place_mode == 1, party.place_mode == 2};
                     for (uint j = 0; j < party.members.size(); j++)
                     {
                         ai_fight_member &m = party.members[j];
@@ -1760,9 +1791,9 @@ void ai_fight_manager::Tick()
                             break;
                         case FIGHTSTATE_GOTO_CAR:
                             {
-                                pos = m.entity->GetFrame()->GetWorldPos();
-                                pos2 = party.car->GetFrame()->GetWorldPos();
-                                S_vector d = pos2 - pos;
+                                points.from = m.entity->GetFrame()->GetWorldPos();
+                                points.to = party.car->GetFrame()->GetWorldPos();
+                                S_vector d = points.to - points.from;
                                 float dist = d.x * d.x + d.y * d.y + d.z * d.z;
                                 if (recent_shot && recent_seen)
                                 {
@@ -1790,19 +1821,25 @@ void ai_fight_manager::Tick()
                                 m.state = FIGHTSTATE_CROUCH;
                                 break;
                             }
-                            if (mode2)
+                            if (mode.specified)
                             {
                                 m.state = FIGHTSTATE_CROUCH;
                                 break;
                             }
-                            if (party.car->GetPlacementFromTCK1(j, pos, pos2, false))
+                            if (party.car->GetPlacementFromTCK1(j, points.from, points.to, false))
                             {
-                                pos2 = m.entity->GetFrame()->GetWorldPos();
+                                points.to = m.entity->GetFrame()->GetWorldPos();
                                 // Far from the player, near the seat and the seat free: the member gets in
-                                S_vector cam = act_mission->GetGame()->GetPlayer()->GetFrame()->GetWorldPos();
-                                if ((cam - pos2).Magnitude2() > 100.0f * 100.0f)
+                                nearby.player = act_mission->GetGame()->GetPlayer()->GetFrame()->GetWorldPos();
+                                // At 0x535495 the X and Y squares are added first. The order can
+                                // change the seat entry decision at single precision.
+                                nearby.player -= points.to;
+                                float squared = nearby.player.x * nearby.player.x;
+                                squared += nearby.player.y * nearby.player.y;
+                                squared += nearby.player.z * nearby.player.z;
+                                if (squared > 100.0f * 100.0f)
                                 {
-                                    S_vector d = pos2 - pos;
+                                    S_vector d = points.to - points.from;
                                     if (d.x * d.x + d.y * d.y + d.z * d.z < 20.0f * 20.0f && !party.car->GetOwner(j))
                                     {
                                         m.entity->Intern_UseCar(party.car, j);
@@ -1812,7 +1849,7 @@ void ai_fight_manager::Tick()
                                         break;
                                     }
                                 }
-                                S_vector d = pos2 - pos;
+                                S_vector d = points.to - points.from;
                                 d.y = 0.0f;
                                 if (d.x * d.x + d.y * d.y + d.z * d.z < 0.16f)
                                     m.state = party.car->GetOwner(j) ? FIGHTSTATE_SEAT_TAKEN : FIGHTSTATE_GET_IN;
@@ -1836,10 +1873,10 @@ void ai_fight_manager::Tick()
                                 m.state = FIGHTSTATE_GET_OUT;
                                 break;
                             }
-                            if (party.car->GetPlacementFromTCK1(j, pos, pos2, false))
+                            if (party.car->GetPlacementFromTCK1(j, points.from, points.to, false))
                             {
-                                pos2 = m.entity->GetFrame()->GetWorldPos();
-                                S_vector d = pos2 - pos;
+                                points.to = m.entity->GetFrame()->GetWorldPos();
+                                S_vector d = points.to - points.from;
                                 d.y = 0.0f;
                                 if (d.x * d.x + d.y * d.y + d.z * d.z > 1.0f)
                                 {
@@ -1871,7 +1908,7 @@ void ai_fight_manager::Tick()
                                 m.state = FIGHTSTATE_CROUCH;
                                 break;
                             }
-                            if (mode1)
+                            if (mode.automatic)
                             {
                                 m.state = FIGHTSTATE_TO_SEAT;
                                 break;
@@ -1912,30 +1949,45 @@ void ai_fight_manager::Tick()
                     if (target->GetType() == ACTOR_PLAYER || target->GetType() == ACTOR_ENTITY)
                     {
                         C_car *target_car = target->GetCar();
-                        if (target_car && target_car->GetType() == ACTOR_CAR)
+                        if (!target_car)
+                            break;
+                        // VC6 folds the lower bound into the equality and keeps the type in EAX at 0x535dc4.
+                        const int type = target_car->GetType();
+                        if (type >= ACTOR_CAR && type == ACTOR_CAR)
                         {
-                            pos = target_car->GetFrame()->GetWorldPos() - party.pos;
-                            if (pos.Magnitude2() > 20.0f * 20.0f && target_car->GetSpeed() > 3.0f)
+                            points.from = target_car->GetFrame()->GetWorldPos() - party.pos;
+                            if (points.from.Magnitude2() > 20.0f * 20.0f && target_car->GetSpeed() > 3.0f)
                             {
                                 ai_group *g = AIManager.GetGroups().GetGroup(party.commander->GetGroupId());
+                                // GetCarClosestAndUsable currently leaves this flag alone.
+                                // Preserve the PC caller's check of its output at 0x535ea5.
                                 uint has_place = 0;
                                 if (g)
                                 {
-                                    S_vector place;
-                                    C_car *car = g->GetCarClosestAndUsable(&party.pos, &place, &has_place);
+                                    C_car *car = g->GetCarClosestAndUsable(&party.pos, &nearby.place,
+                                        &has_place);
                                     if (car)
                                     {
                                         ai_fight_followship *p = party.TakeCar(car);
                                         if (p)
                                         {
-                                            if (has_place)
+                                            if ((const volatile uint &)has_place)
                                             {
                                                 p->place_mode = 2;
-                                                p->car_place = place;
+                                                p->car_place = nearby.place;
+                                                ai_fight_followship *tail = parties.end();
+                                                #pragma inline_depth(0)
+                                                parties.insert(tail, *p);
+                                                #pragma inline_depth()
                                             }
                                             else
+                                            {
                                                 p->place_mode = 1;
-                                            parties.push_back(*p);
+                                                ai_fight_followship *tail = parties.end();
+                                                #pragma inline_depth(0)
+                                                parties.insert(tail, *p);
+                                                #pragma inline_depth()
+                                            }
                                             delete p;
                                         }
                                     }
@@ -1948,7 +2000,7 @@ void ai_fight_manager::Tick()
             case FIGHTPARTY_IN_CAR:
                 {
                     // The members told where the target is, counting those in the car
-                    uint in_car = 0;
+                    uint count = 0;
                     ai_blob *blob = new ai_blob;
                     blob->pos = party.target->GetWorldPos();
                     blob->dir = party.target->GetWorldDir();
@@ -1959,7 +2011,7 @@ void ai_fight_manager::Tick()
                     for (uint j = 0; j < num; j++)
                     {
                         if (party.members[j].entity->GetCar() == party.car)
-                            in_car++;
+                            count++;
                         ai_blob *b = new ai_blob;
                         memcpy(b, blob, sizeof(ai_blob));
                         party.members[j].entity->Event(NULL, ENTITY_EVENT_SNIFF, b);
@@ -1967,7 +2019,7 @@ void ai_fight_manager::Tick()
                     delete blob;
                     if (party.stand_time < FIGHT_HUNT_ENDED)
                     {
-                        if (num == in_car && party.car->GetSpeed() < 2.0f)
+                        if (num == count && party.car->GetSpeed() < 2.0f)
                             party.stand_time += 2000;
                         else
                             party.stand_time = 4000;
@@ -1978,16 +2030,17 @@ void ai_fight_manager::Tick()
                             C_sledovacka::STATUS_FAILED);
                         party.stand_time = FIGHT_HUNT_ENDED;
                     }
-                    if (num == in_car)
+                    if (num == count)
                     {
                         // All in: a target on foot near the car or the car standing gets them out, else the car
                         // hunts it
                         C_human *target = party.target;
                         if ((target->GetType() == ACTOR_PLAYER || target->GetType() == ACTOR_ENTITY) && !target->GetCar())
                         {
-                            pos = party.car->GetFrame()->GetWorldPos();
-                            pos2 = target->GetFrame()->GetWorldPos();
-                            S_vector d = pos2 - pos;
+                            points.from = party.car->GetFrame()->GetWorldPos();
+                            points.to = target->GetFrame()->GetWorldPos();
+                            S_vector d;
+                            d = points.to - points.from;
                             if (d.Magnitude2() < 25.0f * 25.0f)
                                 act_mission->GetGame()->GetSledovacka()->RemoveCar(party.car);
                             if (party.car->GetSpeed() < 0.5f)
@@ -2068,10 +2121,10 @@ void ai_fight_manager::Tick()
                         if (party.car->GetSpeed() > 0.5f)
                             break;
                         party.stand_time = 0;
-                        pos = party.car->GetFrame()->GetWorldPos() - party.pos;
-                        pos.y = 0.0f;
-                        pos *= 0.8f;
-                        float dist = pos.Magnitude2();
+                        points.from = party.car->GetFrame()->GetWorldPos() - party.pos;
+                        points.from.y = 0.0f;
+                        points.from *= 0.8f;
+                        const float &dist = points.from.Magnitude2();
                         uint j;
                         if (party.commander->GetCar() == party.car)
                         {
@@ -2116,7 +2169,7 @@ void ai_fight_manager::Tick()
                         act_mission->GetGame()->GetSledovacka()->RemoveCar(party.car);
                         if (party.car->GetSpeed() < 0.5f)
                         {
-                            int waiting = 0;
+                            count = 0;
                             for (uint j = 0; j < party.members.size(); j++)
                             {
                                 if (party.members[j].entity->GetCar())
@@ -2124,9 +2177,9 @@ void ai_fight_manager::Tick()
                                 if (!party.members[j].entity->GetCar() && party.members[j].state != FIGHTSTATE_GET_IN)
                                     party.members[j].state = FIGHTSTATE_FIGHT;
                                 if (party.members[j].state == FIGHTSTATE_GET_IN)
-                                    waiting++;
+                                    count++;
                             }
-                            if (!waiting)
+                            if (!count)
                                 DisbandCarParty(&party, false);
                         }
                         return;
@@ -2181,10 +2234,27 @@ void ai_fight_manager::Invalidate(C_actor *act)
     }
 }
 
+// Instantiate the parties' insert alongside the fight manager that uses it.
+// This keeps VC6's member cleanup inline in fill and copy_backward. Taking
+// the address selects the out-of-line overload at 0x536490. The constant
+// pointer below keeps it through /OPT:REF without adding a CRT initializer.
+typedef std::vector<ai_fight_followship> S_followship_vector;
+
+extern "C" void __cdecl ai_followship_force_536490(S_followship_vector *parties, ai_fight_followship *where,
+                                                   const ai_fight_followship *value)
+{
+    ai_fight_followship *(S_followship_vector::*insert)(ai_fight_followship *, const ai_fight_followship &)
+        = &S_followship_vector::insert;
+    (parties->*insert)(where, *value);
+}
+
+void (__cdecl *g_keep_ai_followship_force_536490)(S_followship_vector *, ai_fight_followship *,
+                                                  const ai_fight_followship *) = &ai_followship_force_536490;
+
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x538550
-// $E58
+// $E60
 
 // SYNTHETIC: GAME 0x538570
-// $E57
+// $E59

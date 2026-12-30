@@ -75,54 +75,71 @@ void C_scatter::GameInit()
     frame->SetDir(S_vector(0.0f, 0.0f, 1.0f), 0.0f);
     frame->Update();
     memset(&obj, 0, sizeof(obj));
-    I3D_frame *models[SCATTER_MODELS];
+
+    I3D_visual *vis[SCATTER_MODELS];
     uint i;
     for (i = 0; i < SCATTER_MODELS; i++)
     {
-        models[i] = NULL;
-        if (counts[i] && i < (uint)frame->NumChildren() && frame->GetChild(i)->GetType() == FRAME_VISUAL)
-            models[i] = frame->GetChild(i);
-    }
-    for (i = 0; i < SCATTER_MODELS; i++)
-    {
-        if (counts[i])
+        vis[i] = NULL;
+        if (counts[i] && i < (uint)frame->NumChildren())
         {
-            I3D_frame *model = models[i];
-            if (model)
-            {
-                obj.frame = model;
-                model->m_RefCount++;
-                obj.dir = S_vector(0.0f, 0.0f, 0.0f);
-                obj.last_dir = S_vector(0.0f, 0.0f, 0.0f);
-                obj.force = S_vector(0.0f, 0.0f, 0.0f);
-                objects.push_back(obj);
-                for (uint j = 1; j < counts[i]; j++)
-                {
-                    obj.frame = driver->CreateVisual(I3D_VISUAL_OBJECT);
-                    obj.frame->Duplicate(model);
-                    obj.frame->LinkTo(frame, 0);
-                    objects.push_back(obj);
-                }
-            }
+            if (frame->GetChild(i)->GetType() == FRAME_VISUAL)
+                vis[i] = (I3D_visual *)frame->GetChild(i);
         }
     }
-    for (S_scatter_object *o = objects.begin(); o < objects.end(); o++)
+
+    for (i = 0; i < SCATTER_MODELS; i++)
     {
-        float angle = rand() * (2.0f * PI / RAND_MAX);
-        float dist = (float)sqrt(rand() / (float)RAND_MAX) * radius;
+        if (counts[i] == 0)
+            continue;
+        if (!vis[i])
+            continue;
+
+        obj.frame = vis[i];
+        obj.frame->m_RefCount++;
+        obj.dir = S_vector(0.0f, 0.0f, 0.0f);
+        obj.last_dir = S_vector(0.0f, 0.0f, 0.0f);
+        obj.force = S_vector(0.0f, 0.0f, 0.0f);
+        std::vector<S_scatter_object> &instances = objects;
+        std::vector<S_scatter_object>::iterator e = instances.end();
+#pragma inline_depth(0)
+        instances.insert(e, 1, obj);
+#pragma inline_depth()
+
+        for (uint k = 1; k < counts[i]; k++)
+        {
+            obj.frame = driver->CreateVisual(I3D_VISUAL_OBJECT);
+            obj.frame->Duplicate(vis[i]);
+            obj.frame->LinkTo(frame, 0);
+            std::vector<S_scatter_object>::iterator e2 = instances.end();
+#pragma inline_depth(0)
+            instances.insert(e2, 1, obj);
+#pragma inline_depth()
+        }
+    }
+
+    for (std::vector<S_scatter_object>::iterator it = objects.begin(); it < objects.end(); it++)
+    {
         S_vector pos;
-        pos = S_vector((float)(sin(angle) * dist), 0.0f, (float)(cos(angle) * dist));
+        S_scatter_object *o = &*it;
+        float angle = rand() * (2.0f * PI / 32767.0f);
+        float radius = (float)sqrt(rand() * (1.0f / 32767.0f)) * this->radius;
+        pos = S_vector((float)(sin(angle) * radius), 0.0f, (float)(cos(angle) * radius));
         pos += frame->GetWorldPos();
-        gifCollision.TestLineV(S_vector(pos.x, pos.y + 1.0f, pos.z), S_vector(0.0f, -2.0f, 0.0f), &pos, NULL, 0, 0);
+
+        gifCollision.TestLineV(S_vector(pos.x, pos.y + 1.0f, pos.z), S_vector(0.0f, -2.0f, 0.0f), &pos, NULL,
+            0, 0);
+
         pos -= frame->GetWorldPos();
         o->frame->SetPos(pos);
         o->frame->Update();
-        o->stiffness = rand() * (2.0f / RAND_MAX) + .25f;
+        o->stiffness = 0.25f + rand() * (2.0f / 32767.0f);
         o->coll.type = DYNCOLL_SCATTER;
         o->coll.owner = this;
+        I3D_bsphere *bs = (I3D_bsphere *)o->coll.bsphere;
         const S_vector &center = o->frame->GetWorldPos();
-        ((I3D_bsphere &)o->coll.bsphere).pos = S_vector(center.x, center.y + .2f, center.z);
-        ((I3D_bsphere &)o->coll.bsphere).radius = .4f;
+        memcpy(bs, &(const S_vector &)S_vector(center.x, center.y + 0.2f, center.z), sizeof(S_vector));
+        bs->radius = 0.4f;
         gifCollision.DynInsert(&o->coll);
         C_actor::DebustizeFrame(o->frame);
     }

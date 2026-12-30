@@ -112,7 +112,7 @@ void EndPodiumCutscene()
 void GameLoopSingle1()
 {
     igraph->NullTimer();
-    bool podium = false;
+    bool podium_active = false;
     uint frames = 0;
     while (act_mission->GetGame()->IsInitialized())
     {
@@ -148,23 +148,24 @@ void GameLoopSingle1()
         act_mission->Tick(time);
         if (CRacing && CRacing->GetHumanOpponent().IsFinished())
         {
-            if (!podium)
+            if (!podium_active)
             {
                 CRacing->EndRace();
                 CRacing->GetRcamTimer().Set(0);
                 if (CRacing->IsMissionRace() || CRacing->IsRepeatRace() || CRacing->GetRaceMode() != RACE_MODE_RACE)
                     return;
                 uint place = CRacing->GetHumanOpponent().GetId();
+                bool championship_final = false;
                 if (CRacing->GetRaceType() == RACE_TYPE_CHAMPIONSHIP)
                 {
                     if (CRacing->IsLastChampCircuit())
                     {
-                        podium = true;
+                        championship_final = true;
                         place = CRacing->GetCurrentChamp()->GetChampionshipPos(&CRacing->GetHumanOpponent());
                     }
                 }
                 CRacing->FakeFinalPositions();
-                if (podium)
+                if (championship_final)
                 {
                     if (place == 1)
                         PlayMovie();
@@ -174,15 +175,15 @@ void GameLoopSingle1()
                     return;
                 CRacing->CreatePodium();
                 StartPodiumCutscene();
-                podium = true;
+                podium_active = true;
             }
         }
-        else if (!podium && CRacing)
+        else if (!podium_active && CRacing)
             goto race;
         frames++;
         if (!cutscene.IsPlaying())
         {
-            if (podium)
+            if (podium_active)
             {
                 EndPodiumCutscene();
                 CRacing->DeletePodium();
@@ -195,35 +196,33 @@ void GameLoopSingle1()
         if (base_cache.IsOpen())
             base_cache.Tick(time);
         cutscene.Tick(time);
-        if (CRacing)
+        // The Space test at 0x5497bb also runs during a race unless Escape opened the menu.
+        C_racing *race = CRacing;
+        if (race)
+            race->StartTimer();
+        if (race && key == DIK_ESCAPE)
         {
-            CRacing->StartTimer();
-            if (key == DIK_ESCAPE)
+            act_mission->GetGame()->PauseAllSounds();
+            GM_GameMenuRacing *menu = new GM_GameMenuRacing;
+            int choice = GM_Menu::ExecuteMenu(menu, false, true);
+            act_mission->GetGame()->PlayAllSounds(true);
+            switch (choice)
             {
-                act_mission->GetGame()->PauseAllSounds();
-                GM_GameMenuRacing *menu = new GM_GameMenuRacing;
-                int choice = GM_Menu::ExecuteMenu(menu, false, true);
-                act_mission->GetGame()->PlayAllSounds(true);
-                switch (choice)
-                {
-                case GAMEMENU_RESULT_CONTROLS:
-                    act_mission->GetGame()->UpdateControls();
-                    CRacing->AddElapsedTime();
-                    break;
-                case GAMEMENURACING_RESULT_SKIP:
-                    if (CRacing)
-                        CRacing->GetHumanOpponent().SetDeath(true);
-                    CRacing->AddElapsedTime();
-                    break;
-                default:    // the exit is tested here: as a case it compiles differently
-                    if (choice == GAMEMENU_RESULT_EXIT)
-                    {
-                        mafiaLoadSave.ReplaySet(false, false);
-                        return;
-                    }
-                    CRacing->AddElapsedTime();
-                }
+            case GAMEMENU_RESULT_CONTROLS:
+                act_mission->GetGame()->UpdateControls();
+                break;
+            case GAMEMENURACING_RESULT_SKIP:
+                if (CRacing)
+                    CRacing->GetHumanOpponent().SetDeath(true);
+                break;
             }
+            // Exit is checked after the controls and skip cases at 0x5497a5.
+            if (choice == GAMEMENU_RESULT_EXIT)
+            {
+                mafiaLoadSave.ReplaySet(false, false);
+                return;
+            }
+            CRacing->AddElapsedTime();
         }
         else if (key == DIK_SPACE && cutscene.IsPlaying())
             cutscene.Stop();

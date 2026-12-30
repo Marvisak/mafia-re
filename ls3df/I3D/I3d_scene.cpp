@@ -982,6 +982,11 @@ void I3D_scene::m_UpdateSoundProperties(I3D_sector *sector, I3D_sector *prev_sec
     sector->sct_flags &= ~SCTF_SOUND_CHANGED;
 }
 
+// The guard of m_UpdateSoundProperties' static last_time
+// GLOBAL: LS3DF 0x101b4e74
+// GLOBAL: LS3DF11 0x101b1f94
+// S28
+
 // FUNCTION: LS3DF 0x1004b0f0
 // FUNCTION: LS3DF11 0x10049050
 LS3D_RESULT I3D_scene::SetAnimation(I3D_animation_set *set, uint index, float blend, I3D_ANIMOPTIONS options)

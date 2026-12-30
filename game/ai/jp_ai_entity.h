@@ -1179,6 +1179,7 @@ struct ai_character_log
 // bytes
 class ai_logs
 {
+    friend class C_entity;
 private:
     uchar unknown_0[0x20];              // 0x0, which Init clears and the saved game keeps; nothing reads them
     std::vector<ai_character_log> logs; // 0x20
@@ -1884,8 +1885,8 @@ public:
     bool GetGroupPosition(C_actor *act, S_vector *pos);
     // Copy count elements of size bytes between the record and memory, and move the record's pointer past them (PS2
     // names)
-    void MemWrite(void **buf, void *src, uint count, uint size);
-    void MemRead(void **buf, void *dst, uint count, uint size);
+    void MemWrite(void **buf, const void *src, int count, int size);
+    void MemRead(void **buf, void *dst, int count, int size);
     int GetVisLogsSize();
     bool SaveVisLogs(void **buf);
     bool LoadVisLogs(void **buf);
@@ -2037,8 +2038,7 @@ private:
     ai_modifier ohrozeni_scale;
     // AI's three ticks (the name is ours, and the helper is a guess): the original inlines the first and calls the
     // other two, which only calls nested in an inline function do at AI's start; written in AI itself, all three
-    // inline whatever follows them. Open: ours calls only the third, the second follows with some 17 to 20 more
-    // inline calls after it in AI.
+    // inline whatever follows them. The three guard cases also affect the inlining of the second tick.
 public:
     void TickScales(uint time)
     {
@@ -2047,6 +2047,16 @@ public:
         ohrozeni_scale.Tick(time);
     }
 private:
+    __forceinline void TickGuard(uint time, float fallback, uint flags);
+
+    // The two exits from the police leave event share this cleanup in the original.
+    void DismissPoliceAction()
+    {
+        action_manager.Clear(false);
+        ai_substate = ENTITY_SUB_POLICE_IDLE;
+        ai_state_flags |= AISTATEF_DISMISSED;
+    }
+
     uint ai_state;                      // 0xf40 (PS2 0x1128), ENTITY_STATE_* added
     int ai_substate;                    // 0xf44, ai_state's substate, AI's second switch (ForceAI's second parameter)
     // 0xf48 (PS2 0x1130), AISTATEF_*: ForceAI stores its third parameter there when it changes ai_state, and

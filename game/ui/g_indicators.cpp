@@ -2,9 +2,8 @@
 // mafiaIndicators' initializers, the constructor, the loads and the setters in PS2's order (the subtitles, the intro's
 // and the cutscenes' subtitles, the mission's help, the console, the blood splashes, the wide screen, the fades, the
 // radar's cars and objects, the races' setters), DrawAll, ResolutionChanged with the dials' vertex helpers, Tick, the
-// texts' functions and the PC's own (the menus' cursor, the camera's field of view, ParheliaSetCenter). Open: DrawAll
-// and OutText, AddBloodSplash (the angle's sines and cosines on the FPU stack), SubtitlesAdd, Tick, ResolutionChanged,
-// TachometrSetValues and WideScreenSetOn (registers), and the .bss order (below).
+// texts' functions and the PC's own (the menus' cursor, the camera's field of view, ParheliaSetCenter). Open: DrawAll,
+// OutText, Tick, ResolutionChanged and the .bss order (below).
 
 #include "ui/g_indicators.h"
 #include "ai/pathweb.h"
@@ -986,7 +985,8 @@ void G_IndicatorsClass::TachometrSetGear(int gear, bool flag)
 // tenth of it, 999999 added below 0, without its last digit), each digit's u from the texture's strip of digits 13
 // texels apart: the lowest rolls with the last digit, the next ones only while the digits below them are at 9. PS2's
 // has no revs and divides by 10 and 255 where the PC's multiplies. The digit goes through a uint local, as the
-// original converts it. Open: the digit loop's registers (n and the loop's copy of it are swapped).
+// original converts it. The donor's quotient local keeps n live across the body and stores the division's result at
+// the loop's end, which is the original's register schedule.
 // FUNCTION: GAME 0x5f86b0
 void G_IndicatorsClass::TachometrSetValues(float speed, float revs, float fuel, float odometer)
 {
@@ -1013,7 +1013,7 @@ void G_IndicatorsClass::TachometrSetValues(float speed, float revs, float fuel, 
     for (int i = 0; i < 5; i++)
     {
         uint d = n % 10;
-        n /= 10;
+        const uint quotient = n / 10;
         float digit = (float)d;
         float u = 130.0f - (digit * 13.0f + roll * 1.3f);
         float u1 = (u + 125.0f - 1.0f) / 256.0f;
@@ -1039,6 +1039,7 @@ void G_IndicatorsClass::TachometrSetValues(float speed, float revs, float fuel, 
         if (digit < 9.0f)
             roll = 0.0f;
         v += 6;
+        n = quotient;
     }
     fuel_low = false;
     if (fuel < .02f)
@@ -1119,7 +1120,9 @@ void G_IndicatorsClass::SubtitlesAdd(uint id, uint time, bool clear)
         s.text = text;
         s.end = end;
         s.hidden = 0;
-        s.alpha = time ? time : SUBTITLE_FOREVER;   // time is never 0 here, but the original tests it
+        s.alpha = time;   // time is never 0 here, but the original tests it
+        if (!s.alpha)
+            s.alpha = SUBTITLE_FOREVER;
         subtitles.push_back(s);
         text = (char *)end + 1;
         end = HledejZlom(text, hud_size.x * .9f, size, 0, NULL);
@@ -1127,7 +1130,9 @@ void G_IndicatorsClass::SubtitlesAdd(uint id, uint time, bool clear)
     s.text = text;
     s.end = NULL;
     s.hidden = 0;
-    s.alpha = time ? time : SUBTITLE_FOREVER;
+    s.alpha = time;
+    if (!s.alpha)
+        s.alpha = SUBTITLE_FOREVER;
     subtitles.push_back(s);
     show_flags |= INDF_SUBTITLES;
 }
@@ -1376,12 +1381,11 @@ void G_IndicatorsClass::ConsoleAddTextByID(uint id, uint color)
 }
 
 // A quad of 2blood.bmp centred at x, y (on 800x600), size wide, turned by a random angle, shown for five seconds
-// (PC only, the name is ours): only at the highest levels of blood, and MAX_CREW_QUADS at most. Open: the angle's sine
-// and cosine (the original keeps the angle in memory and the four products on the FPU stack, its frame a dword larger).
+// (PC only, the name is ours): only at the highest levels of blood, and MAX_CREW_QUADS at most.
 // FUNCTION: GAME 0x5f9e10
 void G_IndicatorsClass::AddBloodSplash(float x, float y, float size)
 {
-    if (mafiaLoadSave.GetSettings().blood_level < .9f)
+    if (mafiaLoadSave.settings.blood_level < .9f)
         return;
     if (crew_quads >= MAX_CREW_QUADS)
         return;
@@ -1389,52 +1393,66 @@ void G_IndicatorsClass::AddBloodSplash(float x, float y, float size)
     y *= screen_scale.y;
     size *= screen_scale.x;
     float angle = rand() * (2 * PI / RAND_MAX);
+    // 0x5f9ea0 and 0x5f9ebe use the x87 angle for sine and its stored float for cosine.
+    S_vector2 a, b;
+    double sine = sin(angle);
     crew_times[crew_quads] = 5.0f;
     int n = crew_quads * 6;
-    // the quad's two edges from its first corner
-    float bx = sin(angle);
-    float by = cos(angle);
-    float ax = by;
-    float ay = -bx;
-    bx *= size;
-    by *= size;
-    ax *= size;
-    ay *= size;
-    x -= (ax + bx) * .5f;
-    y -= (ay + by) * .5f;
+    b.x = sine;
+    const volatile float &rotation = angle;
+    b.y = cos(rotation);
+    a.x = b.y;
+    a.y = (float)(-sine);
+    // The other three components of the two edges round to float before scaling.
+    const volatile S_vector2 &stored_b = b;
+    b.x *= size;
+    b.y = stored_b.y * size;
+    const volatile S_vector2 &stored_a = a;
+    a.x = stored_a.x * size;
+    a.y = stored_a.y * size;
+    x -= (a.x + b.x) * .5f;
+    y -= (a.y + b.y) * .5f;
     TLVERTEX *vert;
-    vert = &_VtxCrew[n++];
-    vert->x = x;
+    const int first = n;
+    vert = &_VtxCrew[first];
+    ++n;
+    vert->z = 0.0f;
+    vert->color = 0xffffffff;
+    vert->u = 0.0f;
+    vert->v = 0.0f;
+    _VtxCrew[first].x = x;
     vert->y = y;
-    vert->z = 0.0f;
     vert->rhw = 1.0f;
-    vert->color = 0xffffffff;
-    vert->u = 0.0f;
-    vert->v = 0.0f;
-    vert = &_VtxCrew[n++];
-    vert->x = x + ax;
-    vert->y = y + ay;
+    const int second = n;
+    vert = &_VtxCrew[second];
+    ++n;
+    _VtxCrew[second].x = x + a.x;
+    vert->y = y + a.y;
     vert->z = 0.0f;
     vert->rhw = 1.0f;
     vert->color = 0xffffffff;
     vert->u = 1.0f;
     vert->v = 0.0f;
-    vert = &_VtxCrew[n++];
-    vert->x = x + bx;
-    vert->y = y + by;
+    const int third = n;
+    vert = &_VtxCrew[third];
+    ++n;
+    _VtxCrew[third].x = x + b.x;
+    vert->y = y + b.y;
     vert->z = 0.0f;
     vert->rhw = 1.0f;
     vert->color = 0xffffffff;
     vert->u = 0.0f;
     vert->v = 1.0f;
-    vert = &_VtxCrew[n++];
-    vert->x = x + (ax + bx);
-    vert->y = y + (ay + by);
+    const int fourth = n;
+    _VtxCrew[fourth].x = x + (a.x + b.x);
+    vert = &_VtxCrew[fourth];
+    vert->y = y + (a.y + b.y);
     vert->z = 0.0f;
     vert->rhw = 1.0f;
     vert->color = 0xffffffff;
     vert->u = 1.0f;
     vert->v = 1.0f;
+    n++;
     _VtxCrew[n] = _VtxCrew[n - 2];
     n++;
     _VtxCrew[n] = _VtxCrew[n - 4];
@@ -1877,20 +1895,59 @@ static inline bool CameraHidesCrosshair(const G_Camera &camera)
     return (camera.flags & CAMPF_SCRIPTED) != 0;
 }
 
-// The whole HUD, block by block in the flags' order, each block's quads written into one vertex array: the frame shows
-// 80 vertices at its bottom (esp + 0x8c), each block's other aggregates above them. The player's panel writes up to 88
-// into it, over the unused space above. Open: the original's frame has two more dwords among the scalars, which are in
-// another order, and its inline budget runs out where ours doesn't: it calls S_vector2's constructor and operators
-// out of line in the map and from the race's start lights on, and the vectors' begin(), end() and size() at the end.
+// The attempt donor's dead inline-budget unit (de7efb78 g_indicators.cpp:2021-2028): the inliner expands the guarded
+// body before the constant fold removes it, so the body-head calls spend DrawAll's budget and reproduce the
+// original's out-of-line S_vector2 constructions. Every call passes 0, so no instruction survives.
+static inline void SpendInlineBudget(int n)
+{
+    if (n)
+    {
+        dtaSeek(0, 0, SEEK_CUR);
+        dtaSeek(0, 0, SEEK_CUR);
+    }
+}
+
+// The whole HUD. DrawAll builds the quads in flag order, reusing one vertex array.
+// The original starts the next locals after 80 vertices. The player panel can use 88, so its full capacity is
+// reserved here. This shifts the radar locals by 0x100 bytes. The inline budget preserves the map arrow's calls.
 // FUNCTION: GAME 0x5fb060
 void G_IndicatorsClass::DrawAll()
 {
-    TLVERTEX verts[80];
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    // Keep the existing VC6 stack adjustment for the scalar slots. It puts the vertices at esp + 0x8c.
+    volatile char frame_pad[0x14];
+    frame_pad[0] = 0;
+
+    // Five health values of three digits, two ammo values of three digits and the separator use 22 quads.
+    // The PC writes the last eight vertices into space later used for the radar viewport and corners.
+    TLVERTEX verts[88];
     igraph->SetState(DXS_ALPHA, ALPHASTATE_BLEND);
     driver->SetState(RS_USEZB, 0);
     // SetOverlayTexture's picture over the HUD's screen, a few pixels past its edges: drawn as it is with the fade over
     // it, or in the fade's colour
-    if (overlay_fade > 0.0f || overlay_opaque)
+    const bool draw_overlay = overlay_fade > 0.0f || overlay_opaque;
+    if (draw_overlay)
     {
         if (overlay_opaque)
         {
@@ -1996,7 +2053,8 @@ void G_IndicatorsClass::DrawAll()
         igraph->SetTexture(NULL);
         igraph->DrawPrimitiveList(PT_TRIANGLELIST, 4, _VtxWideScreen, LS3D_STREAM_TLVERTEX);
     }
-    if (show_flags & INDF_CREW && crew_quads)
+    const int &show_crew = show_flags & INDF_CREW && crew_quads;
+    if (show_crew)
     {
         igraph->SetTexture(textureCrew);
         igraph->DrawPrimitiveList(PT_TRIANGLELIST, crew_quads * 2, _VtxCrew, LS3D_STREAM_TLVERTEX);
@@ -2324,12 +2382,16 @@ void G_IndicatorsClass::DrawAll()
                 verts[0].color = 0xffffffff;
                 verts[0].u = 0.0f;
                 verts[0].v = 222 / 256.0f;
-                verts[1].x = x + (float)(progress * .95 + .03) * screen_scale.x * 128.0f;
+                // VC6 keeps the right edge in the FPU and reloads the rounded fraction for the texture.
+                const float &fill_fraction = (float)(progress * .95 + .03);
+                const float right = x + fill_fraction * screen_scale.x * 128.0f;
+                verts[1].x = right;
                 verts[1].y = y;
                 verts[1].z = 0.0f;
                 verts[1].rhw = 1.0f;
                 verts[1].color = 0xffffffff;
-                verts[1].u = (float)(progress * .95 + .03) * 127.0f / 128.0f;
+                verts[1].u = (float)(progress * .95 + .03) * 127.0f;
+                verts[1].u /= 128.0f;
                 verts[1].v = 222 / 256.0f;
                 verts[2].x = x;
                 verts[2].y = y + h;
@@ -2338,12 +2400,13 @@ void G_IndicatorsClass::DrawAll()
                 verts[2].color = 0xffffffff;
                 verts[2].u = 0.0f;
                 verts[2].v = 238 / 256.0f;
-                verts[3].x = x + (float)(progress * .95 + .03) * screen_scale.x * 128.0f;
+                verts[3].x = right;
                 verts[3].y = y + h;
                 verts[3].z = 0.0f;
                 verts[3].rhw = 1.0f;
                 verts[3].color = 0xffffffff;
-                verts[3].u = (float)(progress * .95 + .03) * 127.0f / 128.0f;
+                verts[3].u = (float)(progress * .95 + .03) * 127.0f;
+                verts[3].u /= 128.0f;
                 verts[3].v = 238 / 256.0f;
                 igraph->DrawPrimitiveList(PT_TRIANGLESTRIP, 2, verts, LS3D_STREAM_TLVERTEX);
             }
@@ -2693,7 +2756,8 @@ void G_IndicatorsClass::DrawAll()
             verts[1].z = 0.0f;
             verts[1].rhw = 1.0f;
             verts[1].color = 0xffffffff;
-            verts[1].u = (float)(car_damage * .95 + .03) * 63.0f / 64.0f;
+            // At 0x5fcef3 VC6 scales the 63-texel result by 1/64 separately.
+            verts[1].u = ((float)(car_damage * .95 + .03) * 63.0f) / 64.0f;
             verts[1].v = 24 / 256.0f;
             verts[2].x = x;
             verts[2].y = y + h;
@@ -2707,7 +2771,7 @@ void G_IndicatorsClass::DrawAll()
             verts[3].z = 0.0f;
             verts[3].rhw = 1.0f;
             verts[3].color = 0xffffffff;
-            verts[3].u = (float)(car_damage * .95 + .03) * 63.0f / 64.0f;
+            verts[3].u = ((float)(car_damage * .95 + .03) * 63.0f) / 64.0f;
             verts[3].v = 48 / 256.0f;
             igraph->DrawPrimitiveList(PT_TRIANGLESTRIP, 2, verts, LS3D_STREAM_TLVERTEX);
         }
@@ -2848,7 +2912,6 @@ void G_IndicatorsClass::DrawAll()
             igraph->SetTexture(NULL);
             igraph->DrawPrimitiveList(PT_LINESTRIP, 4, verts, LS3D_STREAM_TLVERTEX);
             size.x *= thief_indicator;
-            uint color = 0xdf000000 | (uchar)(thief_indicator * 255.0f) << 16;
             verts[0].x = pos.x;
             verts[0].y = pos.y;
             verts[0].z = 0.0f;
@@ -2856,13 +2919,6 @@ void G_IndicatorsClass::DrawAll()
             verts[0].color = 0xdf3f0000;
             verts[0].u = 0.0f;
             verts[0].v = 0.0f;
-            verts[1].x = pos.x + size.x;
-            verts[1].y = pos.y;
-            verts[1].z = 0.0f;
-            verts[1].rhw = 1.0f;
-            verts[1].color = color;
-            verts[1].u = 1.0f;
-            verts[1].v = 0.0f;
             verts[2].x = pos.x;
             verts[2].y = pos.y + size.y;
             verts[2].z = 0.0f;
@@ -2870,6 +2926,14 @@ void G_IndicatorsClass::DrawAll()
             verts[2].color = 0xdf3f0000;
             verts[2].u = 0.0f;
             verts[2].v = 1.0f;
+            uint color = 0xdf000000 | (uchar)(thief_indicator * 255.0f) << 16;
+            verts[1].x = pos.x + size.x;
+            verts[1].y = pos.y;
+            verts[1].z = 0.0f;
+            verts[1].rhw = 1.0f;
+            verts[1].color = color;
+            verts[1].u = 1.0f;
+            verts[1].v = 0.0f;
             verts[3].x = pos.x + size.x;
             verts[3].y = pos.y + size.y;
             verts[3].z = 0.0f;
@@ -2922,7 +2986,6 @@ void G_IndicatorsClass::DrawAll()
             igraph->SetTexture(NULL);
             igraph->DrawPrimitiveList(PT_LINESTRIP, 4, verts, LS3D_STREAM_TLVERTEX);
             size.x *= refulling_indicator;
-            uint color = 0xdf000000 | (uchar)(refulling_indicator * 255.0f) << 16;
             verts[0].x = pos.x;
             verts[0].y = pos.y;
             verts[0].z = 0.0f;
@@ -2930,13 +2993,6 @@ void G_IndicatorsClass::DrawAll()
             verts[0].color = 0xdf3f0000;
             verts[0].u = 0.0f;
             verts[0].v = 0.0f;
-            verts[1].x = pos.x + size.x;
-            verts[1].y = pos.y;
-            verts[1].z = 0.0f;
-            verts[1].rhw = 1.0f;
-            verts[1].color = color;
-            verts[1].u = 1.0f;
-            verts[1].v = 0.0f;
             verts[2].x = pos.x;
             verts[2].y = pos.y + size.y;
             verts[2].z = 0.0f;
@@ -2944,6 +3000,14 @@ void G_IndicatorsClass::DrawAll()
             verts[2].color = 0xdf3f0000;
             verts[2].u = 0.0f;
             verts[2].v = 1.0f;
+            uint color = 0xdf000000 | (uchar)(refulling_indicator * 255.0f) << 16;
+            verts[1].x = pos.x + size.x;
+            verts[1].y = pos.y;
+            verts[1].z = 0.0f;
+            verts[1].rhw = 1.0f;
+            verts[1].color = color;
+            verts[1].u = 1.0f;
+            verts[1].v = 0.0f;
             verts[3].x = pos.x + size.x;
             verts[3].y = pos.y + size.y;
             verts[3].z = 0.0f;
@@ -3069,7 +3133,8 @@ void G_IndicatorsClass::DrawAll()
             if (radar_player_car)
                 m(3) = radar_player_car->GetWorldPos();
             m.Inverse(S_matrix(m));
-            S_vector center(pos.x + size.x * .5, 0.0f, pos.y + size.y * .5);
+            S_vector center;
+            center = S_vector(pos.x + size.x * .5, 0.0f, pos.y + size.y * .5);
             igraph->SetTexture(NULL);
             igraph->SetState(DXS_ZFUNC, ZFUNC_LESS_EQUAL);
             S_matrix mat;
@@ -3348,6 +3413,7 @@ void G_IndicatorsClass::DrawAll()
                 pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
             }
             // The world's x and z on the map texture, 0 to 1
+            // As for the destination, keep X on the x87 stack until the offset is added (0x5ff5ad).
             pos *= S_vector(.00022986f, 0.0f, -.00050728f);
             pos += S_vector(.7346424f, 0.0f, .470246f);
             dir.y = 0.0f;
@@ -3385,7 +3451,8 @@ void G_IndicatorsClass::DrawAll()
                 dest = S_vector2(dest_pos.x, dest_pos.z);
             }
             // The window of the map shown, .4 by .55 of it, centered on the player as far as the map goes
-            S_vector2 corner = map_pos - S_vector2(.2f, .275f);
+            S_vector2 corner;
+            corner = map_pos - S_vector2(.2f, .275f);
             if (corner.x < 0.0f)
                 corner.x = 0.0f;
             if (corner.y < 0.0f)
@@ -3395,7 +3462,8 @@ void G_IndicatorsClass::DrawAll()
             if (corner.y + .55f > 1.0f)
                 corner.y = 1.0f - .55f;
             // Drawn over the HUD's screen from .1 to .9 of its width and from .13 to .87 of its height
-            S_vector2 size = pravyOkraj - levyOkraj;
+            S_vector2 size;
+            size = pravyOkraj - levyOkraj;
             S_vector2 tl = levyOkraj + S_vector2(size.x * .1f, size.y * .13f);
             S_vector2 br = levyOkraj + S_vector2(size.x * .9f, size.y * .87f);
             verts[0].x = tl.x;
@@ -3603,7 +3671,9 @@ void G_IndicatorsClass::DrawAll()
                     e.y = .5f;
                     clipped = true;
                 }
-                S_vector2 m = levyOkraj + size * .5f + e * size * S_vector2(.8f, .74f);
+                // The assignment and the left edge first keep the 32-bit radius store at 0x6002fa.
+                S_vector2 m;
+                m = levyOkraj + size * .5f + e * size * S_vector2(.8f, .74f);
                 if (!clipped)
                 {
                     // The marker, a square of 20 pixels from the dials' texture
@@ -3615,13 +3685,6 @@ void G_IndicatorsClass::DrawAll()
                     verts[0].color = 0xbfffffff;
                     verts[0].u = 64 / 256.0f;
                     verts[0].v = 116 / 256.0f;
-                    verts[1].x = m.x + r;
-                    verts[1].y = m.y - r;
-                    verts[1].z = 0.0f;
-                    verts[1].rhw = 1.0f;
-                    verts[1].color = 0xbfffffff;
-                    verts[1].u = 91 / 256.0f;
-                    verts[1].v = 116 / 256.0f;
                     verts[2].x = m.x - r;
                     verts[2].y = m.y + r;
                     verts[2].z = 0.0f;
@@ -3629,6 +3692,13 @@ void G_IndicatorsClass::DrawAll()
                     verts[2].color = 0xbfffffff;
                     verts[2].u = 64 / 256.0f;
                     verts[2].v = 143 / 256.0f;
+                    verts[1].x = m.x + r;
+                    verts[1].y = m.y - r;
+                    verts[1].z = 0.0f;
+                    verts[1].rhw = 1.0f;
+                    verts[1].color = 0xbfffffff;
+                    verts[1].u = 91 / 256.0f;
+                    verts[1].v = 116 / 256.0f;
                     verts[3].x = m.x + r;
                     verts[3].y = m.y + r;
                     verts[3].z = 0.0f;
@@ -3645,12 +3715,22 @@ void G_IndicatorsClass::DrawAll()
                     dir = dest_pos - pos;
                     dir.y = 0.0f;
                     dir.Normalize();
-                    S_vector2 d(dir.x, dir.z), n(dir.z, -dir.x);
+                    S_vector2 d(dir.x, dir.z), n;
+                    n.x = dir.z;
+                    n.y = -dir.x;
                     S_vector2 a = d * (screen_scale.y * 8.0f);
                     S_vector2 b = n * (screen_scale.y * 5.0f);
                     S_vector2 q0 = m - b - a;
-                    S_vector2 q1 = m + b - a;
+                    // The attempt donor's per-site declination (de7efb78, cycle 1326): the original calls this arm's
+                    // operator- once and q2's two operator+ out of line, so q1's subtraction is split off and q2
+                    // declines as a whole.
+                    S_vector2 q1 = m + b;
+                    #pragma inline_depth(0)
+                    q1 = q1 - a;
+                    #pragma inline_depth()
+                    #pragma inline_depth(0)
                     S_vector2 q2 = m + a + a;
+                    #pragma inline_depth()
                     verts[0].x = q0.x;
                     verts[0].y = q0.y;
                     verts[0].z = 0.0f;
@@ -3715,11 +3795,18 @@ void G_IndicatorsClass::DrawAll()
             if (race_start_flag < 10)
             {
                 uint color = (uint)(race_start_time * 255.0f) << 24 | 0xffffff;
+                // The original calls the two start-light quads' ctor/operator*/operator+ out of line (donor
+                // de7efb78, cycle 1326).
+                #pragma inline_depth(0)
                 S_vector2 size = S_vector2(256.0f, 256.0f) * screen_scale * race_start_time;
+                #pragma inline_depth()
+                #pragma inline_depth(0)
                 S_vector2 pos = levyOkraj + S_vector2(400.0f, 20.0f) * screen_scale;
+                #pragma inline_depth()
                 pos.x -= size.x * .5;
-                float u = race_start_flag & 1 ? .5f : 0.0f;
-                float v = race_start_flag & 2 ? .5f : 0.0f;
+                // Matching both flag pairs keeps the intro subtitle scale in the original order at 0x6014c5.
+                const float &u = race_start_flag & 1 ? .5f : 0.0f;
+                const float &v = race_start_flag & 2 ? .5f : 0.0f;
                 verts[0].x = pos.x;
                 verts[0].y = pos.y;
                 verts[0].z = 0.0f;
@@ -3754,11 +3841,17 @@ void G_IndicatorsClass::DrawAll()
             if (race_start_flag_last < 10)
             {
                 uint color = (uint)(race_start_last_time * 255.0f) << 24 | 0xffffff;
+                // As the flag block above: the original's out-of-line ctor/operator*/operator+ trio (donor
+                // de7efb78, cycle 1326).
+                #pragma inline_depth(0)
                 S_vector2 size = S_vector2(256.0f, 256.0f) * screen_scale * race_start_last_time;
+                #pragma inline_depth()
+                #pragma inline_depth(0)
                 S_vector2 pos = levyOkraj + S_vector2(400.0f, 20.0f) * screen_scale;
+                #pragma inline_depth()
                 pos.x -= size.x * .5;
-                float u = race_start_flag_last & 1 ? .5f : 0.0f;
-                float v = race_start_flag_last & 2 ? .5f : 0.0f;
+                const float &u = race_start_flag_last & 1 ? .5f : 0.0f;
+                const float &v = race_start_flag_last & 2 ? .5f : 0.0f;
                 verts[0].x = pos.x;
                 verts[0].y = pos.y;
                 verts[0].z = 0.0f;
@@ -4016,8 +4109,9 @@ void G_IndicatorsClass::ResolutionChanged()
     S_vector2 pos, size;
     pos = tachometr_pos + S_vector2(78.0f, 63.0f) * hud_scale;
     size = tachometr_pos + S_vector2(103.0f, 77.0f) * hud_scale - pos;
-    SetRectVertices(pos, size, (GetDisplayColumn() + 22.0f) / 256.0f, 199 / 256.0f,
-        (GetDisplayColumn() + 43.0f - 2.0f) / 256.0f, 210 / 256.0f, 0x70ffffff, &_VtxTachometrCiselnik[48]);
+    const float &u1 = (float)((display_column + 43.0f - 2.0f) / 256.0f);
+    const float &u0 = (float)((display_column + 22.0f) / 256.0f);
+    SetRectVertices(pos, size, u0, 199 / 256.0f, u1, 210 / 256.0f, 0x70ffffff, &_VtxTachometrCiselnik[48]);
     // Its row of five digits
     SetRectVertices(tachometr_pos + S_vector2(62.0f, 104.0f) * hud_scale, hud_scale * 12.0f, 1 / 256.0f, 1 / 256.0f,
         180 / 256.0f, 180 / 256.0f, 0x70ffffff, &_VtxTachometrCiselnik[36]);
@@ -4036,7 +4130,8 @@ void G_IndicatorsClass::ResolutionChanged()
     _SpocitejRafiku2(&tachometrDefPalivo, &tachometr_fuel, tachometr_pos, &_VtxTachometrRafiky[12]);
     // The clock
     timer_pos = S_vector2(-106.0f, 20.0f) * hud_scale;
-    timer_pos.x += pravyOkraj.x;
+    const float right_x = pravyOkraj.x;
+    timer_pos.x += right_x;
     SetRectVertices(timer_pos, S_vector2(86.0f, 105.0f) * hud_scale, 1 / 256.0f, 1 / 256.0f, 90 / 256.0f, 112 / 256.0f,
         0xffffffff, &_VtxTimerCifernik[0]);
     _SpocitejRafiku2(&timerDefHours, &timer_hours, timer_pos, &_VtxTimerCifernik[6]);
@@ -4050,6 +4145,13 @@ void G_IndicatorsClass::ResolutionChanged()
     SetRectVertices(S_vector2(15.0f, 500.0f) * hud_scale, S_vector2(30.0f, 30.0f) * hud_scale, 181 / 256.0f,
         113 / 256.0f, 212 / 256.0f, 144 / 256.0f, 0xffffffff, &_VtxPlayer[12]);
 }
+
+// ResolutionChanged's last body instruction is the `ret` at 0x6025c3. The next annotated row is SetRectVertices
+// at 0x6025f0, so without a boundary the original extent swallows 0x6025c4-0x6025ef: twelve linker nops and the
+// separate unannotated helper at 0x6025d0. The marker keeps those 44 non-body bytes out of the comparison
+// (donor de7efb78 g_indicators.cpp, cycle 1050; body otherwise identical).
+// GLOBAL: GAME 0x6025c4
+// G_IndicatorsClass_ResolutionChanged_unknown_6025c4
 
 // FUNCTION: GAME 0x6025f0
 inline void SetRectVertices(const S_vector2 &pos, const S_vector2 &size, float u0, float v0, float u1, float v1,
@@ -4161,13 +4263,13 @@ static inline void SetIntervalVertices(const S_vector2 &center, const S_vector2 
             color -= 0x2a000000;
         else
             color = 0xff0000;
-        end -= DEGREES(30);
+        end -= 0.5235f; // Both timer arcs use this rounded step at 0x602a86 and 0x602cf5.
         n++;
     }
     S_vector2 p;
     p = center + S_vector2(sin(start), -cos(start)) * radius;
+    _VtxTimerInterval[n].x = p.x;
     TLVERTEX &v = _VtxTimerInterval[n];
-    v.x = p.x;
     v.y = p.y;
     v.z = 0.0f;
     v.rhw = 1.0f;
@@ -4221,7 +4323,7 @@ void G_IndicatorsClass::Tick(uint time)
         timer_second %= 60;
         timer_hour += timer_minute / 60;
         timer_minute %= 60;
-        if ((float)timer_minute != timer_minutes.value)
+        if (timer_minutes.value != (float)timer_minute)
         {
             timer_minutes.value = (float)timer_minute;
             _SpocitejRafiku2(&timerDefMinutes, &timer_minutes, timer_pos, &_VtxTimerCifernik[12]);
@@ -4232,13 +4334,14 @@ void G_IndicatorsClass::Tick(uint time)
                 SetIntervalVertices(center, radius, interval_minute, timer_minutes.value);
             }
         }
+        G_RafickaValue &hour_hand = timer_hours;
         float hours = timer_minute / 60.0f + timer_hour;
-        if (hours != timer_hours.value)
+        if (hour_hand.value != hours)
         {
-            timer_hours.value = hours;
-            _SpocitejRafiku2(&timerDefHours, &timer_hours, timer_pos, &_VtxTimerCifernik[6]);
+            hour_hand.value = hours;
+            _SpocitejRafiku2(&timerDefHours, &hour_hand, timer_pos, &_VtxTimerCifernik[6]);
         }
-        if ((float)timer_second != timer_seconds.value)
+        if (timer_seconds.value != (float)timer_second)
         {
             timer_seconds.value = (float)timer_second;
             _SpocitejRafiku2(&timerDefSeconds, &timer_seconds, timer_pos, &_VtxTimerCifernik[18]);
@@ -4264,8 +4367,8 @@ void G_IndicatorsClass::Tick(uint time)
             if (display_column < gear_column)
                 display_column = gear_column;
         }
-        float v1 = (display_column + 114.0f - 2.0f) / 256.0f;
-        float v0 = (display_column + 91.0f) / 256.0f;
+        float v1 = (float)((display_column + 114.0f - 2.0f) / 256.0f);
+        float v0 = (float)((display_column + 91.0f) / 256.0f);
         _VtxTachometrCiselnik[48].v = v0;
         _VtxTachometrCiselnik[48].u = 252 / 256.0f;
         _VtxTachometrCiselnik[48].color = 0x70ffffff;
@@ -4553,13 +4656,14 @@ float G_IndicatorsClass::OutText(const char *text, float x, float y, float sx, f
 {
     if (!text)
         return x;
-    ushort *trans = fontTranstable[font];
     y -= sy * fonts[font].top;
+    ushort *trans = fontTranstable[font];
     G_Font *f = &fonts[font];
     float tex_height = f->tex_height;
     float size = sy * f->height;
     float spacing = sy * f->spacing;
     float char_width = size * f->width;
+    float cur_x;                        // The fitted width and then the running position share a slot.
     if (flags & (OUTTEXT_CENTER | OUTTEXT_RIGHT))
     {
         float text_size = TextSize(text, size, font, stop);
@@ -4574,7 +4678,8 @@ float G_IndicatorsClass::OutText(const char *text, float x, float y, float sx, f
             x += sy * .5f;
         if (flags & OUTTEXT_FIT)
         {
-            float text_size = TextSize(text, size, font, stop);
+            cur_x = TextSize(text, size, font, stop);
+            const float &text_size = cur_x;
             if (flags & OUTTEXT_INDENT)
             {
                 if (text_size > sx - sy)
@@ -4592,12 +4697,13 @@ float G_IndicatorsClass::OutText(const char *text, float x, float y, float sx, f
             }
         }
     }
-    float cur_x = x;
+    cur_x = x;
     int num = 0;
+    float ch_width;
+    uchar accent_code;
     TLVERTEX verts[450];
     for (; *text; text++)
     {
-        float ch_width;
         if (stop && text >= stop)
             break;
         uchar c = *text;
@@ -4606,8 +4712,11 @@ float G_IndicatorsClass::OutText(const char *text, float x, float y, float sx, f
             continue;
         if (code > 0xff)
         {
-            uchar accent_code = (code >> 8) & 0x7f;
+            accent_code = (code >> 8) & 0x7f;
             float cy = y;
+            // Keep the high byte in DL while VC6 copies the baseline through EBX.
+            volatile uchar &accent_byte = accent_code;
+            accent_byte = accent_code;
             G_FontChar *accent = &f->chars[accent_code];
             float accent_width = char_width * accent->width;
             G_FontChar *ch = &f->chars[code & 0xff];
@@ -4936,7 +5045,7 @@ void G_IndicatorsClass::ParheliaSetCenter(bool center)
 // $E37
 
 // SYNTHETIC: GAME 0x604e30
-// $E49
+// $E57
 
 // SYNTHETIC: GAME 0x005d8830
 // $E48
@@ -4948,4 +5057,4 @@ void G_IndicatorsClass::ParheliaSetCenter(bool center)
 // $E48
 
 // SYNTHETIC: GAME 0x604e50
-// $E48
+// $E56

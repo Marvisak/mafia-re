@@ -214,7 +214,8 @@ void C_door::GameInit()
     for (int i = frame->NumChildren(); i--;)
     {
         C_actor **p = GetFrameActor(frame->GetChild(i));
-        if (p && *p && (*p)->GetType() == ACTOR_DOOR)
+        const bool &is_door = p && *p && (*p)->GetType() == ACTOR_DOOR;
+        if (is_door)
         {
             door_flags |= DOORF_IN_GAMEINIT;
             (*p)->GameInit();
@@ -304,16 +305,17 @@ void C_door::GameInit()
     I3D_bvolume bvol2;
     frame->GetHRBoundVolume(bvol2);
     ext = bvol2.bbox.max - bvol2.bbox.min;
+    // The flip at 0x43a44a also negates the two zero components.
     if (ext.x > ext.z)
     {
         normal = S_vector(0.0f, 0.0f, 1.0f);
-        if (fabs(bvol2.bbox.min.x) > fabs(bvol2.bbox.max.x))
+        if (fabs(bvol2.bbox.min.x) > (float)fabs(bvol2.bbox.max.x))
             normal *= -1.0f;
     }
     else
     {
         normal = S_vector(1.0f, 0.0f, 0.0f);
-        if (fabs(bvol2.bbox.min.z) < fabs(bvol2.bbox.max.z))
+        if (fabs(bvol2.bbox.min.z) < (float)fabs(bvol2.bbox.max.z))
             normal *= -1.0f;
     }
     S_matrix rotation = frame->GetMatrix();
@@ -334,11 +336,11 @@ void C_door::GameInit()
     // The leaf's far edge from the hinge: the box's side of the greatest distance along x or z, and the point 0.4 m
     // beyond it
     frame->GetHRBoundVolume(bvol);
-    S_vector edge;
     float reach = fabs(bvol.bbox.min.x);
     leaf_end = S_vector(bvol.bbox.min.x - .4f, 0.0f, 0.0f);
-    edge = S_vector(bvol.bbox.min.x, 0.0f, 0.0f);
-    float t = fabs(bvol.bbox.max.x);
+    S_vector edge(bvol.bbox.min.x, 0.0f, 0.0f);
+    const float max_x = bvol.bbox.max.x;
+    float t = fabs(max_x);
     if (t > reach)
     {
         reach = t;
@@ -362,7 +364,7 @@ void C_door::GameInit()
     {
         if (linked)
         {
-            using_object.pos = (frame->GetWorldPos() + linked->frame->GetWorldPos()) * .5f;
+            using_object.pos = (frame->GetWorldPos() + linked->GetFrame()->GetWorldPos()) * .5f;
             using_object.radius_sq = edge.Magnitude() + .15f > .75f ? edge.Magnitude() + .15f : .75f;
         }
         else
@@ -613,7 +615,7 @@ void C_door::ChangeState()
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x43bd60
-// $E25
+// $E26
 
 // SYNTHETIC: GAME 0x43bd80
-// $E24
+// $E25

@@ -44,8 +44,8 @@ void C_bottle::DuplicateFrom(C_actor *act)
 // falls too fast: at a hit it is put back off the surface, slows to the bounce's share and leaves along the surface's
 // reflection, or comes to rest on a floor at a low speed; without a hit it moves on and falls faster. Then it turns
 // about its axis.
-// Open: two stack slots are in another order. The first Magnitude's IsMrgZeroLess parameter shares len's slot in the
-// original, the normalizations' sq in ours.
+// The first Magnitude is written out here: the original inlines it and shares len's slot with the IsMrgZeroLess
+// parameter, where a call to Magnitude() leaves its sq in ours.
 // FUNCTION: GAME 0x4123f0
 void C_bottle::AI(uint time)
 {

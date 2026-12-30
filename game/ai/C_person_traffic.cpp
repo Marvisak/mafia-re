@@ -4,12 +4,18 @@
 // vectors' destructors (0x44c560, 0x44c5e0) test and set a guard byte they share (0x63d760), a bit each, as
 // C_actor.cpp's do.
 
+#define GAME_S_VECTOR_COLLISION_ZYX
+#define GAME_S_VECTOR_LENGTH_XZY
+#define GAME_S_VECTOR_NORMALIZE_SAVED_XYZ
+#define GAME_I3D_FRAME_WORLD_DIR_XYZ
+
 // The engine's math first: under /YX the vector operators' copies then come due among the file's functions, as the
 // original's do, and the functions behind them are compiled knowing them (TryGoToAssHole, RailwayInStation).
 // windows.h whole in front of it: lean (as ls3df.h would include it), the caches' Open, whose kept copy of the
 // sounds' is this file's, takes other registers.
 #include <windows.h>
 #include "I3D/I3d_math.h"
+#include "vc6_inlining.h"
 #include "ai/C_person_traffic.h"
 
 #include <float.h>
@@ -97,51 +103,56 @@ void C_don_ocas::GameInit()
 // Whether the actor at pos moving by dir runs into a pedestrian, a sphere of radius + 1.2 around his chest moving
 // by his direction by his animation's speed (the parameters' names are ours): the part of the move where they first
 // meet into dist, for the last pedestrian that does. The pedestrian is indexed at each use and the centre and the
-// test spelled as PS2's. Open: the original calls the S_vector constructor of `d - dir` out of line (its budget).
+// test spelled as PS2's. Keep the constructor for the relative movement out of line.
 // FUNCTION: GAME 0x44c6a0
 bool C_don_ocas::IsPossibleColl(C_actor *act, S_vector pos, S_vector dir, float radius, float &dist, C_actor **coll)
 {
     bool ret = false;
     for (int i = C_traffic_generator::array.size(); i--;)
     {
-        if (!C_traffic_generator::array[i]->IsActive() || !C_traffic_generator::array[i]->GetFrame() ||
-            C_traffic_generator::array[i]->IsDead())
+        C_traffic_element *e = C_traffic_generator::array[i];
+        if (!e->IsActive() || !e->GetFrame() || e->IsDead())
             continue;
-        S_vector d = C_traffic_generator::array[i]->GetDir();
-        d.Normalize();
-        switch (C_traffic_generator::array[i]->GetAnim())
+        S_vector move = e->GetDir();
+        move.NormalizeZYX();
+        switch (e->GetAnim())
         {
         case ANIM_RUN1:
-            d *= 20.0f;
+            move *= 20.0f;
             break;
         case ANIM_WALK1:
-            d *= 7.0f;
+            move *= 7.0f;
             break;
         default:
-            if (C_traffic_generator::array[i]->GetMachine()->track != -1)
-                d = C_traffic_generator::array[i]->GetAnimEnd();
+            if (e->GetMachine()->track != -1)
+                move = e->GetAnimEnd();
             else
-                d *= .1f;
+                move *= .1f;
             break;
         }
-        if (C_traffic_generator::array[i]->IsHitWait())
+        if (e->IsHitWait())
             continue;
-        S_vector center = C_traffic_generator::array[i]->GetPos() + S_vector(0.0f, .7f, 0.0f);
+        const S_vector &epos = e->GetPos();
+        S_vector center(epos.x, epos.y + .7f, epos.z);
         S_vector a = center - pos;
-        S_vector b = d - dir;
+#pragma inline_depth(0)
+        S_vector b(move.x - dir.x, move.y - dir.y, move.z - dir.z);
+#pragma inline_depth()
         float r = radius + 1.2f;
+        float c = a.Magnitude2ZYX();
+        float r2 = r * r;
         float t;
-        if (a.Dot(a) <= r * r)
+        if (c <= r2)
             t = 0.0f;
         else
         {
-            float aa = b.Dot(b);
+            float aa = b.Magnitude2ZYX();
             if (aa <= 0.0f)
                 t = -1.0f;
             else
             {
                 float bb = b.Dot(a) * 2.0f;
-                float disc = bb * bb - (a.Dot(a) - r * r) * aa * 4.0f;
+                float disc = bb * bb - (c - r2) * aa * 4.0f;
                 if (disc < 0.0f)
                     t = disc;
                 else
@@ -228,15 +239,19 @@ bool C_don_ocas::Hit(int type, const S_vector &v1, const S_vector &v2, const S_v
         e->EndMavaniNaTaxi();
         if (type == HIT_STROKE)
         {
+            // The original reads the hand id from memory twice (0x44cd66/0x44cd70); the volatile reads keep VC6
+            // from merging them into one register load.
             if (act && (act->GetType() == ACTOR_PLAYER || act->GetType() == ACTOR_ENTITY) &&
                 ((C_human *)act)->GetStrikeIndex() == -1 &&
-                (((C_human *)act)->GetInventory().GetRightHand().id == GAMEITEM_BASEBALL_BAT ||
-                    ((C_human *)act)->GetInventory().GetRightHand().id == GAMEITEM_KNIFE))
+                (*(volatile ushort *)&((C_human *)act)->GetInventory().GetRightHand().id == GAMEITEM_BASEBALL_BAT ||
+                    *(volatile ushort *)&((C_human *)act)->GetInventory().GetRightHand().id == GAMEITEM_KNIFE))
             {
-                S_vector dir = e->GetFrame()->GetWorldDir();
-                float angle = dir.AngleTo(act->GetWorldDir());
-                S_vector apos = act->GetWorldPos();
-                S_vector diff = e->GetFrame()->GetWorldPos() - apos;
+                S_vector dir;
+                // Keep both direction temporaries alive through AngleTo, as in the original.
+                float angle = (dir = e->GetFrame()->GetWorldDir()).AngleTo(act->GetWorldDir());
+                // The original evaluates the frame position before the actor position.
+                const S_vector &fpos = e->GetFrame()->GetWorldPos();
+                S_vector diff = fpos - act->GetWorldPos();
                 dir = e->GetFrame()->GetWorldDir();
                 float angle_to = dir.AngleTo(diff);
                 if (angle < PI * .4f && angle_to < PI * .3f)
@@ -509,7 +524,8 @@ bool C_traffic_generator::SaveGameSave(void **buf)
 // FUNCTION: GAME 0x44e120
 bool C_traffic_generator::SaveGameLoad(void **buf)
 {
-    for (int i = 0; i < num_elements; i++)
+    int i, j;
+    for (i = 0; i < num_elements; i++)
     {
         if (elements[i].IsActive())
             elements[i].Deactivate();
@@ -523,10 +539,15 @@ bool C_traffic_generator::SaveGameLoad(void **buf)
     num_active = 0;
     spawn_timer = g->spawn_timer;
     *(char **)buf += sizeof(*g);
-    for (int j = 0; j < g->num_active; j++)
+    i = 0;
+    if (g->num_active <= 0)
+        return true;
+    for (; i < g->num_active; i++)
     {
         S_traffic_element_savegame *s = (S_traffic_element_savegame *)*buf;
-        int n = s->index;
+        // The original loads the 16-bit index with a zero-extending 16-bit move (0x44e1c0 mov di,[ebp]);
+        // a signed int n makes VC6 sign-extend it instead.
+        uint n = s->index;
         if (elements[n].GetFrame())
         {
             elements[n].GetFrame()->SetPos(s->pos);
@@ -539,17 +560,20 @@ bool C_traffic_generator::SaveGameLoad(void **buf)
             elements[n].SetDir(s->dir);
             elements[n].SetVelocity(s->velocity);
             elements[n].SetAnimPos(s->anim_pos);
-            elements[n].SetVisible(s->visible);
+            // The original copies the saved 0/1 byte straight to the member (0x44e2bf mov [edi+edx+0x50],al);
+            // the SetVisible(bool) setter makes VC6 test it and store setne instead.
+            *(uchar *)&elements[n].visible = s->visible;
             elements[n].dist = s->dist;
             elements[n].SetKeepAlive(s->keep_alive);
             elements[n].SetNode(s->node);
             elements[n].SetTarget(s->target);
             elements[n].node_width = s->node_width;
             elements[n].SetPrevNode(s->prev_node);
-            // The original walks the record's points with a pointer
-            S_vector *src = s->way;
-            for (int k = 0; k < 4; k++, src++)
-                elements[n].way[k] = *src;
+            // The original walks the record's points with a source pointer and a byte offset ending at 0x30
+            // (0x44e30b xor eax,eax; 0x44e343 cmp eax,0x30), not with a separate integer counter.
+            for (j = 0; j < 4; j++)
+                *(S_vector *)((uchar *)elements + n * sizeof(C_traffic_element) + 0x80 + j * sizeof(S_vector)) =
+                    s->way[j];
             elements[n].SetNumWay(s->num_way);
             elements[n].alpha = 1.0f;
             elements[n].SetAlphaDir(s->alpha_dir);
@@ -948,10 +972,8 @@ static inline float DistToLine(const S_vector &orig, const S_vector &dir, const 
 // s, nobody in it or stealing it, no other pedestrian walking to it) within 20 m and ahead of it, if the car lies within
 // 5 m of the line it walks along: the way to the car's placement and two of its navigation points, each put on the
 // ground. One pedestrian at most, as PS2's.
-// The car's mask is a local (the original calls it first). p2 is the car's position, then the navigation point and
-// the ground's hit: one variable, as PS2's. Open: the code generator's temporaries take another register from the
-// placement call on, the first navigation point's square comes x, z, y where the original's comes z, y, x, and the
-// position's third word is copied after the element's frame is loaded.
+// Read the mask first. Keep the parked position separate from the navigation points.
+// The ground test reuses p2 after the waypoints have been copied.
 // FUNCTION: GAME 0x44f0e0
 void C_traffic_generator::TryGoToAssHole()
 {
@@ -985,13 +1007,13 @@ void C_traffic_generator::TryGoToAssHole()
             }
             if (best_i > -1)
             {
-                S_vector p2 = parking[best_i]->frame->GetWorldPos();
+                S_vector park_pos = parking[best_i]->frame->GetWorldPos();
                 S_vector dir = array[i]->target - array[i]->frame->GetWorldPos();
-                if (DistToLine(array[i]->target, dir, p2) < 5.0f &&
+                if (DistToLine(array[i]->target, dir, park_pos) < 5.0f &&
                     parking[best_i]->car->GetPlacementFromTCK1(0, array[i]->way[0], array[i]->way_dir, true))
                 {
                     array[i]->car = parking[best_i]->car;
-                    S_vector p1, p3, p4;
+                    S_vector p1, p2, p3, p4;
                     parking[best_i]->car->GetNavigationPoints(0.5f, p1, p2, p3, p4);
                     p1 *= parking[best_i]->car->frame->GetMatrix();
                     p2 *= parking[best_i]->car->frame->GetMatrix();
@@ -1308,11 +1330,7 @@ void C_traffic_generator::Explosion(S_vector &pos, float range, float power)
                     {
                         I3D_frame *part = array[i]->GetFrame()->GetChild(j);
                         const S_vector &wp = part->GetWorldPos();
-                        S_vector to_part;
-                        to_part.x = wp.x - pos.x;
-                        to_part.y = wp.y - pos.y;
-                        to_part.z = wp.z - pos.z;
-                        if (!gifCollision.TestLineHStatic(pos, to_part, &hit, &normal, 0))
+                        if (!gifCollision.TestLineHStatic(pos, wp - pos, &hit, &normal, 0))
                             goto visible;
                     }
                     continue;
@@ -1630,10 +1648,11 @@ bool C_traffic_element::ObejdiTuPicovinu(C_actor *act, I3D_frame *frm)
             fwd *= 2.0f;
             side *= 1.5f;
             const S_vector &node_pos = act_mission->GetWebPath()->GetNodes()[prev_node].pos;
-            S_vector2 np(node_pos.x, node_pos.z);
+            float nx = node_pos.x, nz = node_pos.z;
             S_vector2 left(pos.x + side.x, pos.z + side.z);
             S_vector2 right(pos.x - side.x, pos.z - side.z);
-            S_vector2 to_target(target.x - np.x, target.z - np.y);
+            S_vector2 to_target(target.x - nx, target.z - nz);
+            S_vector2 np(nx, nz);
             float dl = (float)fabs(left.DistanceToLine(np, to_target));
             float dr = (float)fabs(right.DistanceToLine(np, to_target));
             if (dr < dl)
@@ -1644,10 +1663,9 @@ bool C_traffic_element::ObejdiTuPicovinu(C_actor *act, I3D_frame *frm)
             detour = true;
             for (int i = num_way; i--;)
             {
-                S_vector down(0.0f, -3.0f, 0.0f);
-                S_vector from = way[i] + S_vector(0.0f, 1.0f, 0.0f);
                 S_vector hit;
-                if (gifCollision.TestLineV(from, down, &hit, NULL, 0, 0))
+                if (gifCollision.TestLineV(way[i] + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -3.0f, 0.0f),
+                    &hit, NULL, 0, 0))
                 {
                     way[i] = hit;
                     way[i].y += 0.05f;
@@ -1824,15 +1842,15 @@ void C_traffic_element::MavaNaTaxi(uint time)
         dir.Normalize();
         anim_next = ANIM_BREATH01A;
     }
-    else if (angle > 0.0f)
-    {
-        turn *= -1.0f;
-        anim_next = ANIM_RIGHT1;
-        RotateDir(dir, turn);
-    }
     else
     {
-        anim_next = ANIM_LEFT1;
+        if (angle > 0.0f)
+        {
+            turn *= -1.0f;
+            anim_next = ANIM_RIGHT1;
+        }
+        else
+            anim_next = ANIM_LEFT1;
         RotateDir(dir, turn);
     }
     dir = to_car;
@@ -1849,16 +1867,19 @@ void C_traffic_element::MavaNaTaxi(uint time)
         I3D_frame *back = frame->FindChildFrame("back1", ENUMF_ALL);
         if (back)
         {
-            strcpy(name, back->m_pProperty ? back->m_pProperty : "");
-            if (strlen(name) >= 3 && (uchar)(name[0] - 'A') == 1)
-                male = false;
+            strcpy(name, back->GetProperty());
+            if (strlen(name) >= 3)
+            {
+                uchar kind = (uchar)(name[0] - 'A');
+                if (kind == 1)
+                    male = false;
+            }
         }
         I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-        // The original reads game directly here, not through GetGame()
         act_mission->GetGame()->DelFrameForShadow(frame, SHADOW_TYPE_HUMAN);
         model->Duplicate(frame);
-        E_shadow_type shadow = (E_shadow_type)(model_type[0] == 1 ? SHADOW_MODEL_WOMAN : SHADOW_MODEL_MAN);
-        act_mission->GetGame()->AddFrameForShadow(frame, SHADOW_TYPE_HUMAN, shadow, NULL, NULL);
+        act_mission->GetGame()->AddFrameForShadow(frame, SHADOW_TYPE_HUMAN,
+            (E_shadow_type)(model_type[0] == 1 ? SHADOW_MODEL_WOMAN : SHADOW_MODEL_MAN), NULL, NULL);
         model->SetPos(frame->GetPos());
         model->SetRot(frame->GetRot());
         model->LinkTo(frame->GetParent(), 0);
@@ -1870,6 +1891,7 @@ void C_traffic_element::MavaNaTaxi(uint time)
             entity->voice_type = (male ? HUMAN_VOICE_TRAFFIC_MALE : HUMAN_VOICE_TRAFFIC_FEMALE) + rnd(3);
             entity->SetHumanType(HUMAN_TYPE_CIVILIAN);
             C_chunk chunk;
+            // STRING: GAME 0x6326f8
             if (chunk.OpenFile("system\\taxi_pas.dat", false))
             {
                 entity->LoadSourceCode(&chunk);
@@ -1985,17 +2007,52 @@ inline void C_traffic_element::EndOfAnim()
     }
 }
 
+// DistanceToLine for the pedestrian's sidestep. The final length adds X and Z first at 0x45614b.
+static __forceinline float SideStepDistance(const S_vector &point, const S_vector &start, const S_vector &seg)
+{
+    float len = seg.Magnitude2();
+    if (len < MRG_ZERO)
+        return -1e+16f;
+    float u = seg.Dot(point - start) / len;
+    return (start + seg * u - point).MagnitudeXZY();
+}
+
+// The two neck directions use X, Z, Y at 0x453f35 and 0x45402d.
+static __forceinline void NormalizeNeckDirection(S_vector &v)
+{
+    float sq = v.x * v.x + v.z * v.z;
+    sq += v.y * v.y;
+    if (fabs(sq - 1.0f) < MRG_ZERO)
+        return;
+    if (sq < MRG_ZERO) {
+        if (v.x != 0.0f)
+            v.x = v.x < 0.0f ? -1.0f : 1.0f;
+        else if (v.z != 0.0f)
+            v.z = v.z < 0.0f ? -1.0f : 1.0f;
+        else
+            v.y = v.y < 0.0f ? -1.0f : 1.0f;
+        return;
+    }
+    sq = 1.0f / (float)sqrt(sq);
+    v.x *= sq;
+    v.y *= sq;
+    v.z *= sq;
+}
+
 // The pedestrian by the time passed: falling, the model's animations and the track's collisions, the panic, the cars
 // that come near (a car is driven while its driver's seat has a mass), the walk along the web's nodes with its detours
 // around the player, the cars and the other pedestrians
 // FUNCTION: GAME 0x452cd0
 void C_traffic_element::Tick(uint time)
 {
+    int actor_index;
+    int remaining;
     // The mission's game, scene and web are read as its members here, not through GetGame() and the others: the
     // original's code is worse with the accessors. The shared locals: time in ms and in seconds (set where the pedestrian is alive and not falling), the step the
     // walk takes (a speed of the walk, the scale and the time), and the vector to the point it walks to
     float fms;
     float t;
+    float collision_distance;
     float spd;
     S_vector d;
     bool blocked;
@@ -2056,7 +2113,7 @@ void C_traffic_element::Tick(uint time)
                         float dz = cp.z - fp.z;
                         if (dy2 * dy2 + dz * dz + dx * dx < 900.0f)
                         {
-                            I3D_sound *sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
+                            I3D_sound *const &sound = (I3D_sound *)driver->CreateFrame(FRAME_SOUND);
                             if (sound)
                             {
                                 sound->SetPos(hit_pos);
@@ -2082,10 +2139,12 @@ void C_traffic_element::Tick(uint time)
             frame->SetDir(dir, 0.0f);
             frame->Update();
             act_mission->scene->SetFrameSectorPos(frame, frame->GetWorldPos());
-            ((I3D_bsphere &)coll.bsphere).pos = frame->GetWorldPos() + S_vector(0.0f, 0.9f, 0.0f);
+            const S_vector &world_pos = frame->GetWorldPos();
+#pragma inline_depth(0)
+            ((I3D_bsphere &)coll.bsphere).pos = world_pos + S_vector(0.0f, 0.9f, 0.0f);
+#pragma inline_depth()
             inv_matrix = frame->GetMatrix();
-            m1 = inv_matrix;
-            inv_matrix.Inverse(m1);
+            inv_matrix.Invert();
             if (!coll_wait && in_coll)
                 gifCollision.DynUpdate(&coll);
             frame->Tick(time);
@@ -2112,9 +2171,9 @@ void C_traffic_element::Tick(uint time)
                 return;
             }
             hit_wait = false;
-            for (int i = C_actor::global_actors.size(); i--;)
+            for (actor_index = C_actor::global_actors.size(); actor_index--;)
             {
-                C_actor *a = C_actor::global_actors[i];
+                C_actor *a = C_actor::global_actors[actor_index];
                 if (a->type == ACTOR_CAR && a->act_state != ACTSTATE_NONE)
                 {
                     const S_vector &cp = a->GetFrame()->GetWorldPos();
@@ -2244,19 +2303,29 @@ void C_traffic_element::Tick(uint time)
                     uint r = machine->Tick(time);
                     if (machine && (machine->track != -1 || machine->prev_track != -1))
                     {
+#pragma inline_depth(0)
+                        // Both animation paths call the vector helpers out of line.
                         S_vector mv(pos.x - anim_pos.x, pos.y - anim_pos.y, pos.z - anim_pos.z);
                         if (mv.Magnitude2() > 0.0049f)
+#pragma inline_depth()
                         {
                             gifCollision.DynSetNextCollOwner(&coll, 0);
                             S_vector hp;
                             S_vector hn;
+#pragma inline_depth(0)
                             int h = gifCollision.TestSphereB(anim_pos + S_vector(0.0f, 0.6f, 0.0f), mv, 0.5f, &hp,
                                 &hn, DYNCOLLF_UPPER, 0);
+#pragma inline_depth()
                             gifCollision.DynSetNextCollOwner(NULL, 0);
                             if (h)
                             {
+#pragma inline_depth(0)
                                 hp -= S_vector(0.0f, 0.6f, 0.0f);
-                                machine->GetTrackOffset() += hp - pos;
+#pragma inline_depth()
+                                S_vector &track_offset = machine->GetTrackOffset();
+#pragma inline_depth(0)
+                                track_offset += hp - pos;
+#pragma inline_depth()
                                 pos = hp;
                             }
                         }
@@ -2264,7 +2333,8 @@ void C_traffic_element::Tick(uint time)
                     }
                     if (r & 1)
                     {
-                        if (anim_after == 0)
+                        const bool no_followup = anim_after == 0;
+                        if (no_followup)
                         {
                             EndOfAnim();
                             return;
@@ -2278,7 +2348,8 @@ void C_traffic_element::Tick(uint time)
 
             // The model's tick, while it is seen, moved by a track or in a timed state (anim_once): the neck
             // (dog_head is set) made small; a track again moves it (collisions) and that is all
-            if (visible || (machine && (machine->track != -1 || machine->prev_track != -1)) || anim_once)
+            if (visible || (GetMachine() && (GetMachine()->track != -1 || GetMachine()->prev_track != -1)) ||
+                anim_once)
             {
                 frame->Tick(time);
                 if (dog_head)
@@ -2295,21 +2366,30 @@ void C_traffic_element::Tick(uint time)
                     }
                 }
             }
-            if (machine && (machine->track != -1 || machine->prev_track != -1))
+            if (GetMachine() && (GetMachine()->track != -1 || GetMachine()->prev_track != -1))
             {
+#pragma inline_depth(0)
                 S_vector mv(pos.x - anim_pos.x, pos.y - anim_pos.y, pos.z - anim_pos.z);
                 if (mv.Magnitude2() > 0.0049f)
+#pragma inline_depth()
                 {
                     gifCollision.DynSetNextCollOwner(&coll, 0);
                     S_vector hp;
                     S_vector hn;
+#pragma inline_depth(0)
                     int h = gifCollision.TestSphereB(anim_pos + S_vector(0.0f, 0.6f, 0.0f), mv, 0.5f, &hp, &hn,
                         DYNCOLLF_UPPER, 0);
+#pragma inline_depth()
                     gifCollision.DynSetNextCollOwner(NULL, 0);
                     if (h)
                     {
+#pragma inline_depth(0)
                         hp -= S_vector(0.0f, 0.6f, 0.0f);
-                        machine->GetTrackOffset() += hp - pos;
+#pragma inline_depth()
+                        S_vector &track_offset = machine->GetTrackOffset();
+#pragma inline_depth(0)
+                        track_offset += hp - pos;
+#pragma inline_depth()
                         pos = hp;
                     }
                 }
@@ -2322,7 +2402,8 @@ void C_traffic_element::Tick(uint time)
             if (anim_once)
             {
                 anim_time -= time;
-                if (anim_time > 0)
+                const bool playing = anim_time > 0;
+                if (playing)
                     return;
                 EndOfAnim();
                 return;
@@ -2395,8 +2476,7 @@ void C_traffic_element::Tick(uint time)
                         look = look_at->GetWorldPos() - nk->GetWorldPos();
                         m1 = frame->GetMatrix();
                         m1(3).x = m1(3).y = m1(3).z = 0.0f;
-                        S_matrix wm_copy = m1;
-                        m1.Inverse(wm_copy);
+                        m1.Invert();
                         look *= m1;
                     }
                 }
@@ -2422,11 +2502,14 @@ void C_traffic_element::Tick(uint time)
                 }
                 if (turn)
                 {
-                    float f = fms * (PI / 1000.0f) / ang;
-                    look.Normalize();
-                    cur.Normalize();
+                    // 0x453f09 scales the elapsed time before dividing by the angle.
+                    float f = fms * (PI / 1000.0f);
+                    f /= ang;
+                    NormalizeNeckDirection(look);
+                    NormalizeNeckDirection(cur);
                     float g = 1.0f - f;
-                    neck->SetDir(cur * g + look * f, 0.0f);
+                    look = cur * g + look * f;
+                    neck->SetDir(look, 0.0f);
                 }
             }
 neck_done:
@@ -2435,26 +2518,32 @@ neck_done:
             // angle to the car's way and a scream
             {
                 C_car *near_car = NULL;
-                for (int i = act_mission->game->GetActiveActors().size(); i--;)
+                // Keep the same actor list across callbacks for this scan (0x4541c9).
+                std::vector<C_actor *> &actors = act_mission->game->GetActiveActors();
+                for (actor_index = actors.size(); actor_index--;)
                 {
-                    C_actor *a = act_mission->game->GetActiveActors()[i];
+                    C_actor *a = actors[actor_index];
                     if (a->type == ACTOR_CAR)
                     {
-                        float range =
-                            C_traffic_generator::t_horn > 0 ? (((C_car *)a)->speed > 1.0f ? 50.0f : 10.0f) : -1.0f;
-                        near_car = ((C_car *)a)->ChcesMeSejmout(pos, range);
+                        collision_distance = 10.0f;
+                        if (((C_car *)a)->speed > 1.0f)
+                            collision_distance = 50.0f;
+                        if (C_traffic_generator::t_horn <= 0)
+                            collision_distance = -1.0f;
+                        near_car = ((C_car *)a)->ChcesMeSejmout(pos, collision_distance);
                         if (near_car)
                         {
                             if (C_traffic_generator::t_horn)
-                                break;
+                                goto check_tracks;
                             float r = 900.0f;
-                            float ca = dir.AngleTo(near_car->GetFrame()->GetWorldDir());
+                            // This car uses XYZ for direction and XZY for distance. The traffic car below uses YZX and ZYX.
+                            float ca = dir.AngleTo(near_car->GetFrame()->GetWorldDirXYZ());
                             if (ca < PI / 4.0)
                                 r = 540.0f;
                             if (ca < PI * 3.0 / 4.0)
                                 r *= 0.8f;
-                            if (!((near_car->GetFrame()->GetWorldPos() - pos).Magnitude2() > r))
-                                break;
+                            if (!((near_car->GetFrame()->GetWorldPos() - pos).Magnitude2XZY() > r))
+                                goto check_tracks;
                             near_car = NULL;
                         }
                     }
@@ -2464,7 +2553,7 @@ neck_done:
                         if (near_car)
                         {
                             if (C_traffic_generator::t_horn)
-                                break;
+                                goto check_tracks;
                             float r = 400.0f;
                             float ca = dir.AngleTo(near_car->GetFrame()->GetWorldDir());
                             if (ca < PI / 4.0)
@@ -2472,14 +2561,17 @@ neck_done:
                             if (ca < PI * 3.0 / 4.0)
                                 r *= 0.75f;
                             if (!((near_car->GetFrame()->GetWorldPos() - pos).Magnitude2() > r))
-                                break;
+                                goto check_tracks;
                             near_car = NULL;
                         }
                     }
                 }
-                if (near_car && machine->track == -1 && machine->prev_track == -1 && !anim_once)
+                if (!near_car)
+                    goto wait_or_walk;
+check_tracks:
+                if (machine->track == -1 && machine->prev_track == -1 && !anim_once)
                 {
-                    S_vector cd = near_car->GetVelocity();
+                    const S_vector &cd = near_car->GetVelocity();
                     float ca = dir.AngleTo(cd);
                     if (ca < PI / 4)
                         anim_next = ANIM_USKOK_LEFT_BACK;
@@ -2495,10 +2587,20 @@ neck_done:
                     S_vector2 pp(pos.x, pos.z);
                     S_vector2 cp2(near_car->GetPos().x, near_car->GetPos().z);
                     S_vector2 side(-cd.z, cd.x);
-                    side.Normalize();
-                    if (side.Dot(pp) - cp2.Dot(side) < 0.0f)
+#pragma inline_depth(0)
+                    float length = side.Magnitude();
+#pragma inline_depth()
+                    if (length > MRG_ZERO)
+                    {
+                        side.x /= length;
+                        side.y /= length;
+                    }
+                    float projection = side.Dot(pp);
+#pragma inline_depth(0)
+                    if (projection - cp2.Dot(side) < 0.0f)
+#pragma inline_depth()
                         anim_next++;
-                    if (anim != anim_next)
+                    if (anim_next != anim)
                         SetAnim();
                     C_traffic_generator::ElementNewScream(voice, rnd(6) + VOICE_JUMP_ASIDE, pos, 5.0f, 40.0f, 0.5f,
                         0.4f);
@@ -2506,6 +2608,7 @@ neck_done:
                 }
             }
 
+wait_or_walk:
             // Waiting (wait_time); then the walk along the node's line (line_walk), until it has gone too far
             // from the line (node_width)
             if (wait_time > 0)
@@ -2521,16 +2624,37 @@ neck_done:
                 anim_next = ANIM_STRAFL1;
                 C_web_node *na = &act_mission->web_path->nodes[prev_node];
                 C_web_node *nb = &act_mission->web_path->nodes[node];
-                S_vector seg = nb->pos - na->pos;
+                S_vector waypoint;
+                S_vector seg = nb->GetPos() - na->GetPos();
                 S_vector mv = S_vector(-dir.z, 0.0f, dir.x) * t;
                 seg.Normalize();
-                S_vector np = mv + pos;
-                float dl = np.DistanceToLine(na->GetPos(), seg);
-                pos = np;
+                waypoint = mv + pos;
+                // DistanceToLine with the same out-of-line vector operations as 0x454ac8 and 0x454b05.
+                S_vector origin;
+                origin = na->GetPos();
+                float len2 = seg.Magnitude2();
+                float dl;
+                if (len2 < MRG_ZERO)
+                    dl = -1e+16f;
+                else
+                {
+#pragma inline_depth(0)
+                    const S_vector delta = waypoint - origin;
+#pragma inline_depth()
+                    // VC6 adds Z and Y before X here (0x454af6).
+                    float u = seg.Dot(delta) / len2;
+#pragma inline_depth(0)
+                    dl = (origin + seg * u - waypoint).Magnitude();
+#pragma inline_depth()
+                }
+                pos = waypoint;
                 if (dl > node_width)
                 {
-                    line_walk = false;
+                    // The original 0x454b4b-0x454b61 evaluates rnd(500)+500 and only then stores
+                    // line_walk = false (mov [ebp+0x194],0 at 0x454b5a comes after call 0x408450 /
+                    // add eax,0x1f4); the donor de7efb780 C_person_traffic.cpp writes wait_time first.
                     wait_time = rnd(500) + 500;
+                    line_walk = false;
                     return;
                 }
             }
@@ -2586,18 +2710,19 @@ neck_done:
                     }
                     else if (!on_sidewalk)
                     {
-                        for (int i = act_mission->game->GetActiveActors().size(); i--;)
+                        std::vector<C_actor *> &street_actors = act_mission->game->GetActiveActors();
+                        for (actor_index = street_actors.size(); actor_index--;)
                         {
-                            C_actor *a = act_mission->game->GetActiveActors()[i];
+                            C_actor *const &a = street_actors[actor_index];
                             if (a->type != ACTOR_TRAFFIC_CAR)
                                 continue;
                             S_vector nd = dir;
                             nd.Normalize();
                             S_vector v2(nd.x * 5.0f, nd.y * 5.0f, nd.z * 5.0f);
                             S_vector v1(pos.x, pos.y + 1.0f, pos.z);
-                            float cdist = -1.0f;
+                            collision_distance = -1.0f;
                             C_actor *cact = NULL;
-                            if (a->IsPossibleColl(NULL, v1, v2, 0.7f, cdist, &cact) && cact &&
+                            if (a->IsPossibleColl(NULL, v1, v2, 0.7f, collision_distance, &cact) && cact &&
                                 cact->type == ACTOR_CAR && ((C_car *)cact)->speed > 5.0f)
                             {
                                 wait_time = 3000;
@@ -2625,7 +2750,11 @@ neck_done:
                 d.y = target.y - pos.y;
                 d.z = target.z - pos.z;
                 float tol = num_way > -1 ? 0.3f : node_width;
-                if (tol * tol > d.Magnitude2())
+                // At 0x455023 the X and Y squares are rounded first. The comparison uses the full
+                // Z product, then Normalize reuses all three stored squares (0x4550cc).
+                const float x2 = d.x * d.x;
+                const float y2 = d.y * d.y;
+                if (x2 + d.z * d.z + y2 < tol * tol)
                 {
                     if (generator && (act_mission->web_path->nodes[node].flags & WEBF_CROSSING) &&
                         !IS_POLICE_KIND(model_type[2]) && model_type[2] != TRAFFIC_KIND_MAFIOSO)
@@ -2674,9 +2803,9 @@ neck_done:
                     {
                         // The player and the entities (a detour round them, the neck turned to them) and the
                         // railways in the way (back to the last node), the actors from the last; then the cars
-                        for (int i = C_actor::global_actors.size(); i--;)
+                        for (remaining = C_actor::global_actors.size(); remaining; --remaining)
                         {
-                            C_actor *a = C_actor::global_actors[i];
+                            C_actor *a = C_actor::global_actors[remaining - 1];
                             if (a->act_state != ACTSTATE_ACTIVE)
                                 continue;
                             if (a->type == ACTOR_PLAYER || a->type == ACTOR_ENTITY)
@@ -2702,7 +2831,8 @@ neck_done:
                                     detour = false;
                                     SetNewNode();
                                 }
-                                if (pd2 < 0.04f)
+                                // At 0x455969 the skip is taken below 0.04, after the outer 0.25 cutoff.
+                                if (!(pd2 < 0.04f))
                                 {
                                     if (ObejdiTuPicovinu(a, a->frame))
                                         break;
@@ -2762,25 +2892,26 @@ neck_done:
                                 node_width = (act_mission->web_path->nodes[node].width & 0xffff) / 100.0f;
                             }
                         }
-                        for (int j = C_actor::global_actors.size(); j--;)
+                        for (actor_index = C_actor::global_actors.size(); actor_index--;)
                         {
-                            C_actor *a = C_actor::global_actors[j];
+                            C_actor *a = C_actor::global_actors[actor_index];
                             if (a->act_state == ACTSTATE_NONE || a->type != ACTOR_CAR)
                                 continue;
-                            const S_vector &fp = frame->GetWorldPos();
-                            S_vector my_pos = fp;
+                            S_vector my_pos = S_vector(frame->GetWorldPos());
                             const S_vector &cp = a->GetFrame()->GetWorldPos();
-                            S_vector d3;
-                            d3.x = cp.x - my_pos.x;
-                            d3.y = cp.y - my_pos.y;
-                            d3.z = cp.z - my_pos.z;
+                            S_vector d3(cp.x - my_pos.x, cp.y - my_pos.y, cp.z - my_pos.z);
                             if (car == (C_car *)a)
                                 continue;
-                            if (!(d3.z * d3.z + d3.y * d3.y + d3.x * d3.x < 9.0f))
+                            // Sum Y, Z and X in order for the three-metre cutoff.
+                            float distance_sq = d3.y * d3.y;
+                            distance_sq += d3.z * d3.z;
+                            distance_sq += d3.x * d3.x;
+                            if (!(distance_sq < 9.0f))
                                 continue;
-                            S_vector cdir = a->GetFrame()->GetMatrix()(2);
-                            cdir.Normalize();
-                            if (!(d3.AngleTo(cdir) < 1.5f && aang < 0.5f))
+                            // The pedestrian's forward direction uses Y, Z, X for the squared length at 0x455671.
+                            S_vector facing = frame->GetMatrix()(2);
+                            facing.Normalize();
+                            if (!(d3.AngleTo(facing) < 1.5f && aang < 0.5f))
                                 continue;
                             my_pos.y += 0.8f;
                             d3.y = 0.0f;
@@ -2834,7 +2965,7 @@ neck_done:
                     {
                         if (act_mission->web_path->nodes[node].flags & WEBF_CROSSING)
                         {
-                            target = act_mission->web_path->nodes[prev_node].pos;
+                            target = act_mission->web_path->nodes[prev_node].GetPos();
                             int old_node = node;
                             node = prev_node;
                             prev_node = old_node;
@@ -2853,30 +2984,24 @@ neck_done:
                         {
                             if (!look_at)
                                 look_at = e->frame->FindChildFrame("neck", ENUMF_ALL);
-                            S_vector side;
-                            side.x = -d.z * (t * 0.5f);
-                            side.y = 0.0f * (t * 0.5f);
-                            side.z = d.x * (t * 0.5f);
+                            S_vector side = S_vector(-d.z, 0.0f, d.x) * (t * 0.5f);
                             const S_vector &la = act_mission->web_path->nodes[prev_node].pos;
                             const S_vector &lb = act_mission->web_path->nodes[node].pos;
-                            S_vector seg;
-                            seg.x = lb.x - la.x;
-                            seg.y = lb.y - la.y;
-                            seg.z = lb.z - la.z;
+                            S_vector seg = lb - la;
                             seg.Normalize();
-                            S_vector np;
-                            np.x = side.x + pos.x;
-                            np.y = side.y + pos.y;
-                            np.z = side.z + pos.z;
-                            if (np.DistanceToLine(la, seg) <= node_width)
+                            S_vector np = side + pos;
+                            if (SideStepDistance(np, la, seg) <= node_width)
                                 pos = np;
                         }
                     }
 walk:
-                    // The step along its way, the walk's animation, now and then a call ("Karle_hoj")
-                    pos.x = d.x * spd + pos.x;
-                    pos.y = d.y * spd + pos.y;
-                    pos.z = d.z * spd + pos.z;
+                    // The step at 0x4561bf rounds Z before adding the position. X and Y stay on the x87 stack.
+                    d.x *= spd;
+                    d.y *= spd;
+                    d.z *= spd;
+                    pos.x += d.x;
+                    pos.y += d.y;
+                    pos.z += d.z;
                     anim_next = running ? ANIM_RUN1 : ANIM_WALK1;
                     if (greet_timer > 0)
                         greet_timer -= time;
@@ -2898,8 +3023,7 @@ walk:
                     ((I3D_bsphere &)coll.bsphere).pos = S_vector(wp.x, wp.y + 0.9f, wp.z);
                 }
                 inv_matrix = frame->GetMatrix();
-                m1 = inv_matrix;
-                inv_matrix.Inverse(m1);
+                inv_matrix.Invert();
                 if (!coll_wait && in_coll)
                     gifCollision.DynUpdate(&coll);
             }
@@ -2910,10 +3034,13 @@ walk:
                 frame->SetDir(dir, 0.0f);
                 frame->Update();
                 act_mission->GetScene()->SetFrameSector(frame);
-                ((I3D_bsphere &)coll.bsphere).pos = frame->GetWorldPos() + S_vector(0.0f, 0.9f, 0.0f);
+                S_vector lift(0.0f, 0.9f, 0.0f);
+                const S_vector &world_pos = frame->GetWorldPos();
+#pragma inline_depth(0)
+                ((I3D_bsphere &)coll.bsphere).pos = world_pos + lift;
+#pragma inline_depth()
                 inv_matrix = frame->GetMatrix();
-                m1 = inv_matrix;
-                inv_matrix.Inverse(m1);
+                inv_matrix.Invert();
                 if (!coll_wait && in_coll)
                     gifCollision.DynUpdate(&coll);
             }
@@ -2922,7 +3049,8 @@ walk:
     else
     {
         // Not active or without a model: out of the collisions
-        if (in_coll)
+        const int &colliding = in_coll != 0;
+        if (colliding)
         {
             gifCollision.DynErase(&coll);
             in_coll = false;
@@ -2977,8 +3105,9 @@ bool C_traffic_element::SetModel(I3D_model *model)
         if (strlen(prop) == 6)
         {
             strupr(prop);
-            scale = atoi(&prop[3]) / 100.0f;
-            frame->SetScale(S_vector(scale, scale, scale));
+            const float *sc = &scale;
+            scale = atoi(&prop[3]) * .01f;
+            frame->SetScale(S_vector(*sc, *sc, *sc));
             frame->Update();
             model_type[0] = prop[0] - 'A';
             model_type[1] = prop[1] - 'A';
@@ -2994,7 +3123,8 @@ bool C_traffic_element::SetModel(I3D_model *model)
     coll.bbox.max = S_vector(.5f, 1.8f, .5f);
     coll.matrix = (S_matrix *)&frame->GetMatrix();
     inv_matrix = frame->GetMatrix();
-    inv_matrix.Inverse(S_matrix(inv_matrix));
+    S_matrix &t = inv_matrix;
+    inv_matrix.Inverse(S_matrix(t));
     coll.inv_matrix = &inv_matrix;
     coll.owner = act_mission->GetGame()->GetDonOcas();
     coll.flags = DYNCOLLF_HUMAN;
@@ -3055,8 +3185,11 @@ bool C_traffic_element::CreateModel(char *name, C_traffic_generator *gen)
         if (strlen(prop) == 6)
         {
             strupr(prop);
+            // The original stores the scale and reloads the member through an address taken before the store
+            // (fstps then three flds [this+0x154]); the captured pointer keeps VC6 from forwarding the product.
+            const float *sc = &scale;
             scale = atoi(&prop[3]) / 100.0f;
-            frame->SetScale(S_vector(scale, scale, scale));
+            frame->SetScale(S_vector(*sc, *sc, *sc));
             frame->Update();
             model_type[0] = prop[0] - 'A';
             model_type[1] = prop[1] - 'A';
@@ -3072,7 +3205,10 @@ bool C_traffic_element::CreateModel(char *name, C_traffic_generator *gen)
     coll.bbox.max = S_vector(.5f, 1.8f, .5f);
     coll.matrix = (S_matrix *)&frame->GetMatrix();
     inv_matrix = frame->GetMatrix();
-    inv_matrix.Inverse(S_matrix(inv_matrix));
+    // The original copies the member at this+0x10c into the by-value argument; a named reference keeps the
+    // second rep movsl reading this+0x10c instead of folding back to the frame matrix.
+    S_matrix &t = inv_matrix;
+    inv_matrix.Inverse(S_matrix(t));
     coll.inv_matrix = &inv_matrix;
     coll.owner = act_mission->GetGame()->GetDonOcas();
     coll.flags = DYNCOLLF_HUMAN;
@@ -3277,10 +3413,11 @@ static inline bool PlaceOk(C_traffic_element *e, bool b)
             float ang = e->GetDir().AngleTo(other->GetPos() - from->GetPos());
             if (ang < best)
             {
-                to = other;
-                e->SetNode(conn->GetNode());
                 best = ang;
-                e->SetNodeWidth((web->GetNodes()[conn->GetNode()].width & 0xffff) / 100.0f);
+                to = other;
+                const int node = conn->GetNode();
+                e->SetNode(node);
+                e->SetNodeWidth((web->GetNodes()[node].width & 0xffff) / 100.0f);
             }
         }
     }
@@ -3288,8 +3425,8 @@ static inline bool PlaceOk(C_traffic_element *e, bool b)
         return false;
     e->SetPrevNode(start);
     e->SetTarget(to->GetPos());
-    float d1 = (e->GetPos() - from->GetPos()).Magnitude();
-    S_vector way_vec;
+    S_vector way_vec = e->GetPos() - from->GetPos();
+    float d1 = way_vec.Magnitude();
     way_vec = to->GetPos() - from->GetPos();
     float t = way_vec.Magnitude();
     if (t > d1)
@@ -3299,12 +3436,18 @@ static inline bool PlaceOk(C_traffic_element *e, bool b)
     e->SetPos(from->GetPos() + way_vec * t);
     if (C_traffic_generator::GetNearElementDist2(e->pos) < 4.0f)
         return false;
-    std::vector<C_actor *> &actors = act_mission->GetGame()->GetActiveActors();
-    for (int j = actors.size(); j--;)
+    const std::vector<C_actor *> &actors = act_mission->GetGame()->GetActiveActors();
+    int count = actors.size();
+    if (count)
     {
-        S_vector p = actors[j]->GetPos();
-        if ((p - e->GetPos()).Magnitude2() < 25.0f)
-            return false;
+        std::vector<C_actor *>::const_iterator it = actors.begin() + count;
+        while (count--)
+        {
+            S_vector p = (*--it)->GetPos();
+            S_vector delta = p - e->GetPos();
+            if (delta.Magnitude2() < 25.0f)
+                return false;
+        }
     }
     if (!b && e->GetGenerator())
     {
@@ -3340,14 +3483,14 @@ bool C_traffic_element::Activate(bool forced, float near_dist, float far_dist)
         speed = 30.0f;
     else if (speed < 5.0f)
         speed = 0.0f;
-    float r = speed / 30.0f;
+    float r = speed;
+    r /= 30.0f;
     float k = r * 0.3f + 1.0f;
     near_dist *= k;
     far_dist *= k;
-    float tt = (30.0f - speed) / 30.0f;
-    angle = tt * angle * PI;
+    angle = ((30.0f - speed) / 30.0f) * angle * PI;
     angle = (rnd(2) == 0 ? 1.0f : -1.0f) * angle;
-    dir = -act_mission->GetScene()->GetActiveCamera()->GetWorldDir();
+    dir = -act_mission->GetScene()->GetActiveCamera()->GetWorldDirXYZ();
     dir.y = 0.0f;
     dir.Normalize();
     S_quat q;
@@ -3362,10 +3505,10 @@ bool C_traffic_element::Activate(bool forced, float near_dist, float far_dist)
         dist_cam = rnd() * (far_dist - near_dist) + near_dist;
     pos -= dir * dist_cam;
     float a = rnd() * (2.0f * PI);
+    dir = S_vector((float)cos(a), 0.0f, (float)sin(a));
     dog_head = NULL;
     umbrella = NULL;
     waving = false;
-    dir = S_vector((float)cos(a), 0.0f, (float)sin(a));
     if (PlaceOk(this, forced))
     {
         active = true;
@@ -3377,7 +3520,8 @@ bool C_traffic_element::Activate(bool forced, float near_dist, float far_dist)
         frame->SetDir(dir, 0.0f);
         frame->Update();
         I3D_scene *scene = act_mission->GetScene();
-        scene->SetFrameSectorPos(frame, frame->GetWorldPos());
+        I3D_frame *placed = frame;
+        scene->SetFrameSectorPos(placed, placed->GetWorldPos());
         frame->Tick(1);
         machine = C_traffic_generator::AddElement(this);
         if (machine)
@@ -3610,7 +3754,8 @@ void C_traffic_element::Hit(int type, const S_vector &hit_dir, uint part, C_acto
         {
             if (machine->track != -1)
                 return;
-            float angle = dir.AngleTo(hit_dir);
+            S_vector dir2 = hit_dir;
+            float angle = dir.AngleTo(dir2);
             if (angle < PI / 4)
                 anim_next = ANIM_USKOK_LEFT_BACK;
             else if (angle > PI * 3 / 4)
@@ -3618,15 +3763,16 @@ void C_traffic_element::Hit(int type, const S_vector &hit_dir, uint part, C_acto
             else
             {
                 S_vector2 look(dir.x, dir.z);
-                S_vector2 hit(hit_dir.x, hit_dir.z);
+                S_vector2 hit(dir2.x, dir2.z);
                 if (AngleTo2(look, hit) > 0.0f)
                     anim_next = ANIM_USKOK_BACK_RIGHT;
                 else
                     anim_next = ANIM_USKOK_FRONT_LEFT;
             }
-            S_vector2 d2(hit_dir.x, hit_dir.z);
-            S_vector2 p(act->GetPos().x, act->GetPos().z);
+            // The original's stack layout: hp first, then d2, then p's two GetPos temporaries.
             S_vector2 hp(pos.x, pos.z);
+            S_vector2 d2(dir2.x, dir2.z);
+            S_vector2 p(act->GetPos().x, act->GetPos().z);
             if (hp.DistanceToLine(p, d2) < 0.0f)
                 anim_next++;
             if (anim != anim_next)
@@ -4081,7 +4227,7 @@ void C_traffic_element::CreateMafianos(int type, const S_vector &hit_pos, uint p
 // $E91
 
 // SYNTHETIC: GAME 0x459e60
-// $E91
+// $E94
 
 // SYNTHETIC: GAME 0x459e80
-// $E90
+// $E93

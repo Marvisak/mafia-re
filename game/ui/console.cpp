@@ -90,17 +90,18 @@ void C_console::Tick(uint time)
     }
 }
 
-// One vertex of a character's quad (the name is ours). Through an inline function's parameters, as the original's
-// texture coordinates go through the FPU, which VC6 copies with integer moves where they are assigned directly.
-static inline void SetCharVertex(int i, float x, float y, uint color, float u, float v)
+// Use the shared index inside the helper. VC6 then stores X and Y before
+// Z, RHW and color on each vertex, as at 0x4f633e. Passing the texture
+// coordinates by value keeps them on the FPU.
+static inline void SetCharVertex(float x, float y, uint color, float u, float v)
 {
-    __vert[i].x = x;
-    __vert[i].y = y;
-    __vert[i].z = 0.0f;
-    __vert[i].rhw = 1.0f;
-    __vert[i].color = color;
-    __vert[i].u = u;
-    __vert[i].v = v;
+    __vert[__vert_count].x = x;
+    __vert[__vert_count].y = y;
+    __vert[__vert_count].z = 0.0f;
+    __vert[__vert_count].rhw = 1.0f;
+    __vert[__vert_count].color = color;
+    __vert[__vert_count].u = u;
+    __vert[__vert_count].v = v;
 }
 
 // The lines from y down (or from a line above it up), each until one would leave the screen; a line with a place of its
@@ -108,10 +109,8 @@ static inline void SetCharVertex(int i, float x, float y, uint color, float u, f
 // width is a gap of 0.4 of the height. The constants of the color's alpha and the gap's sign fold into the code: 0xff
 // into r (add edi, 0xffffff00), the subtraction into a product by -0.4. The characters' loop is a while (true) with
 // the test first, which VC6 doesn't rotate (the original jumps back to the test from both steps).
-// Open: the registers (ours spills this to use ebx in the characters' loop, keeps the line's offset in esi where the
-// original keeps it on the stack and the length in esi), the constants' registers in the vertices (the original's z
-// from a zero register, rhw from ecx after the first), and the character's width, which VC6 reuses from the zero test
-// where the original multiplies again.
+// Open: VC6 spills the glyph for the first signed extension. The original
+// extends CL directly at 0x4f62c2 and 0x4f630f.
 // FUNCTION: GAME 0x4f6040
 void C_console::Render()
 {
@@ -152,8 +151,7 @@ void C_console::Render()
         {
             if (j >= len || j < 0)
                 break;
-            char c = text_lines[i].text[j];
-            if (size * fnt_table[c].width == 0.0f)
+            if (size * fnt_table[text_lines[i].text[j]].width == 0.0f)
             {
                 if (right_aligned)
                     cx -= (int)(size * .4);
@@ -162,20 +160,27 @@ void C_console::Render()
             }
             else
             {
-                int w = (int)(size * fnt_table[c].width);
+                const char glyph = text_lines[i].text[j];
+                int w = (int)(size * fnt_table[glyph].width);
                 if (right_aligned)
                     cx -= w;
-                SetCharVertex(__vert_count, (float)cx, cy, color, fnt_table[c].left, fnt_table[c].top);
+                SetCharVertex((float)cx, cy, color,
+                    fnt_table[glyph].left, fnt_table[glyph].top);
                 __vert_count++;
-                SetCharVertex(__vert_count, (float)(cx + w), cy + size, color, fnt_table[c].right, fnt_table[c].bottom);
+                SetCharVertex((float)(cx + w), cy + size, color,
+                    fnt_table[glyph].right, fnt_table[glyph].bottom);
                 __vert_count++;
-                SetCharVertex(__vert_count, (float)cx, cy + size, color, fnt_table[c].left, fnt_table[c].bottom);
+                SetCharVertex((float)cx, cy + size, color,
+                    fnt_table[glyph].left, fnt_table[glyph].bottom);
                 __vert_count++;
-                SetCharVertex(__vert_count, (float)cx, cy, color, fnt_table[c].left, fnt_table[c].top);
+                SetCharVertex((float)cx, cy, color,
+                    fnt_table[glyph].left, fnt_table[glyph].top);
                 __vert_count++;
-                SetCharVertex(__vert_count, (float)(cx + w), cy, color, fnt_table[c].right, fnt_table[c].top);
+                SetCharVertex((float)(cx + w), cy, color,
+                    fnt_table[glyph].right, fnt_table[glyph].top);
                 __vert_count++;
-                SetCharVertex(__vert_count, (float)(cx + w), cy + size, color, fnt_table[c].right, fnt_table[c].bottom);
+                SetCharVertex((float)(cx + w), cy + size, color,
+                    fnt_table[glyph].right, fnt_table[glyph].bottom);
                 __vert_count++;
                 if (!right_aligned)
                     cx += w;
@@ -199,6 +204,11 @@ void C_console::Render()
         __vert_count = 0;
     }
 }
+
+// CYCLE 1058 (a): Render's body ends at the `ret` 0x4f6583; 0x4f6584-0x4f658f are the next
+// row's head bytes. Boundary marker at the first byte past the body (the cycle-964/1050 device).
+// GLOBAL: GAME 0x4f6584
+// C_console_Render_unknown_4f6584
 
 // A console registered again counts one more (PS2's flag, which VC6 threads into a return)
 // FUNCTION: GAME 0x4f6590

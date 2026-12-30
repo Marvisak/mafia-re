@@ -1,6 +1,5 @@
 // The player's controls (PC only, the name is ours; the file at 0x4efb40-0x4f1b4c, which starts with the class's
-// constructor, docs/game-files.md), written whole. Open: GetLastInput's registers (where flags and &last_input are
-// kept in the joysticks' loop, and two stack slots swapped).
+// constructor, docs/game-files.md), written whole.
 
 #include "input/controls.h"
 #include "ui/g_textdb.h"
@@ -605,9 +604,22 @@ S_control *C_controls::GetLastInput(uint flags, bool update)
     }
     uint shift_keys = igraph->GetShiftKeys(false);
     uchar key = igraph->ReadKey();
-    uint buttons = igraph->GetMouseButtons();
+    // The joystick scan starts after all mouse tests. Its two values reuse the mouse slots at esp+14h and esp+18h.
+    struct S_mouse_input {
+        uint buttons;
+        int ry;
+    };
+    struct S_joy_input {
+        float value;
+        uint skip_buttons;
+    };
+    union {
+        S_mouse_input mouse;
+        S_joy_input joy;
+    };
+    mouse.buttons = igraph->GetMouseButtons();
     int rx = igraph->Mouse_rx();
-    int ry = igraph->Mouse_ry();
+    mouse.ry = igraph->Mouse_ry();
     int rz = igraph->Mouse_rz();
     if (!(flags & LASTINPUT_NO_KEYS) && (shift_keys || key))
     {
@@ -635,7 +647,7 @@ S_control *C_controls::GetLastInput(uint flags, bool update)
     }
     if (!(flags & LASTINPUT_NO_MOUSE_BUTTONS))
     {
-        if (buttons & MBUT_LEFT)
+        if (mouse.buttons & MBUT_LEFT)
         {
             last_input.device = CONTROL_MOUSE;
             last_input.code = MBUT_LEFT;
@@ -643,7 +655,7 @@ S_control *C_controls::GetLastInput(uint flags, bool update)
             last_input.half = CONTROL_AXIS_FULL;
             return &last_input;
         }
-        if (buttons & MBUT_RIGHT)
+        if (mouse.buttons & MBUT_RIGHT)
         {
             last_input.device = CONTROL_MOUSE;
             last_input.code = MBUT_RIGHT;
@@ -651,7 +663,7 @@ S_control *C_controls::GetLastInput(uint flags, bool update)
             last_input.half = CONTROL_AXIS_FULL;
             return &last_input;
         }
-        if (buttons & MBUT_MIDDLE)
+        if (mouse.buttons & MBUT_MIDDLE)
         {
             last_input.device = CONTROL_MOUSE;
             last_input.code = MBUT_MIDDLE;
@@ -678,7 +690,7 @@ S_control *C_controls::GetLastInput(uint flags, bool update)
             last_input.half = CONTROL_AXIS_NEGATIVE;
             return &last_input;
         }
-        if (ry > MOUSE_MOVE_MIN)
+        if (mouse.ry > MOUSE_MOVE_MIN)
         {
             last_input.device = CONTROL_MOUSE;
             last_input.code = CONTROL_MOUSE_Y;
@@ -686,7 +698,7 @@ S_control *C_controls::GetLastInput(uint flags, bool update)
             last_input.half = CONTROL_AXIS_POSITIVE;
             return &last_input;
         }
-        if (ry < -MOUSE_MOVE_MIN)
+        if (mouse.ry < -MOUSE_MOVE_MIN)
         {
             last_input.device = CONTROL_MOUSE;
             last_input.code = CONTROL_MOUSE_Y;
@@ -711,10 +723,14 @@ S_control *C_controls::GetLastInput(uint flags, bool update)
             return &last_input;
         }
     }
-    for (i = joys.size(); i--;)
+    i = joys.size();
+    for (;;)
     {
+        if (!i--)
+            break;
         int n = 0;
-        if (!(flags & LASTINPUT_NO_JOY_BUTTONS))
+        joy.skip_buttons = flags & LASTINPUT_NO_JOY_BUTTONS;
+        if (!joy.skip_buttons)
         {
             uint bits = joys[i].state.buttons[0];
             while (!(bits & 1) && n < 32)
@@ -757,7 +773,8 @@ S_control *C_controls::GetLastInput(uint flags, bool update)
         {
             for (int axis = 0; axis < JOY_NUM_AXES; axis++)
             {
-                float value = joys[i].joy->GetAxisState(axis);
+                joy.value = joys[i].joy->GetAxisState(axis);
+                const float &value = joy.value;
                 float start;
                 switch (axis)
                 {
@@ -917,7 +934,7 @@ static void WideToChar(char *dst, const wchar_t *src, int size)
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x4f1b20
-// $E19
+// $E20
 
 // SYNTHETIC: GAME 0x4f1b40
-// $E18
+// $E19

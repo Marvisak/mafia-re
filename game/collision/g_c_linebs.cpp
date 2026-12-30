@@ -5,17 +5,19 @@
 // between FindCollsByFrame and FindDynamicCollsInLine; nothing calls them on the PC, so the linker dropped them.
 
 #include "collision/g_c_glob.h"
+#include "vc6_inlining.h"
 
 // A volume that isn't a face, near pos (PS2's): an oriented box, a box with an oriented box in it and an axis-aligned
 // box, each by the sphere around it, its half diagonal widened by radius, which has to reach pos; the volume then goes
 // into colls unless it is there already. min and max are the caller's bounds, which it doesn't read. The cases come in
 // the order the inline budget gives: the axis-aligned box last, where the original calls operator/, Magnitude, the
-// difference and Square out of line. Open: ours inlines them (a little more budget than the original's), and the
-// oriented box's sum loads max.x before min.x in the original.
+// difference and Square out of line. The sums for the oriented and axis-aligned centers still load the X
+// components in the opposite order from the original.
 // FUNCTION: GAME 0x5c9e70
 void g_collision::LocalityInNonface(g_volume_triface *vol, const S_vector &pos, const S_vector &min,
     const S_vector &max, float radius, std::vector<g_collision_header *> &colls)
 {
+    VC6_LIMIT_INLINING(2);
     switch (vol->flags & VOLF_TYPE)
     {
     case VOLTYPE_OBB:
@@ -174,17 +176,33 @@ uint g_collision::FindCollsByFrame(I3D_frame *frm, std::vector<g_collision_heade
     return colls.size();
 }
 
+// DistanceToLine with the squared length and the quotient in the same slot. The PC adds the Y and Z
+// products first at 0x5caa67 and 0x5caae0. The references keep both sums on the x87 stack in VC6.
+static inline float DistanceFromLineToPoint(const S_vector &point, const S_vector &from, const S_vector &dir)
+{
+    float projection = (dir.z * dir.z + dir.y * dir.y) + dir.x * dir.x;
+    if (projection < MRG_ZERO)
+        return -1e+16f;
+    const S_vector &delta = point - from;
+    const float &yz = delta.y * dir.y + delta.z * dir.z;
+    float x_term = dir.x;
+    x_term *= delta.x;
+    const float &dot = yz + x_term;
+    projection = dot / projection;
+    return (from + dir * projection - point).Magnitude();
+}
+
 // The moving objects the line from from along dir hits, into colls (PS2's), and their number: those in the grid's
 // cells under the line's bounds and a cell around them, but those with one of flags and the next test's owners, whose
 // bounding sphere the line passes within its radius and overlaps in x and z, tested as LineInDynamics tests them (the
-// tracks left out), each against the whole line. Open: the original keeps DistanceToLine's quotient, whose address the
-// out-of-line operator* takes, in len_2's slot (LineInDynamicsInnerDyn, with the same inline, gives it a slot of its
-// own), so ours has a frame 4 bytes larger, and the sphere's dot product sums its terms in another order.
+// tracks left out), each against the whole line.
 // FUNCTION: GAME 0x5ca790
 uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &dir,
     std::vector<g_collision_header *> &colls, uint flags)
 {
-    colls.clear();
+    // VC6 inlines the range erase here and leaves the last insertion's three size calls out of line.
+    VC6_LIMIT_INLINING(6);
+    colls.erase(colls.begin(), colls.end());
     if (!dyn_grid)
         return 0;
     tCLineParam p;
@@ -198,7 +216,7 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
     p.min_z = Min(from.z, p.to.z);
     p.max_x = Max(from.x, p.to.x);
     p.max_z = Max(from.z, p.to.z);
-    p.dir_sq = dir.Magnitude2();
+    p.dir_sq = (dir.z * dir.z + dir.y * dir.y) + dir.x * dir.x;
     int x0 = (int)((p.min_x - dyn_grid->min_x) / dyn_grid->cell_size_x - 1.0f);
     int x1 = (int)((p.max_x - dyn_grid->min_x) / dyn_grid->cell_size_x + 2.0f);
     int z0 = (int)((p.min_z - dyn_grid->min_z) / dyn_grid->cell_size_z - 1.0f);
@@ -215,12 +233,14 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
     {
         for (int x = x0; x < x1; x++)
         {
+            // Keep this cell for the whole inner loop, even if the grid entry changes.
             tDynamicPolicko *cell = dyn_grid->cells[x + z * dyn_grid->width];
             if (!cell)
                 continue;
-            for (uint i = 0; i < cell->objects.size(); i++)
+            const std::vector<tDynamicCollObject *> &objects = cell->objects;
+            for (uint i = 0; i < objects.size(); i++)
             {
-                tDynamicCollObject *obj = cell->objects[i];
+                tDynamicCollObject *obj = objects[i];
                 p.t = 1.0f;
                 if (obj->flags & p.flags)
                     continue;
@@ -235,14 +255,16 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
                 }
                 if (owner)
                     continue;
-                if (DYNCOLL_BSPHERE(obj).pos.DistanceToLine(p.from, p.dir) >
-                    DYNCOLL_BSPHERE(obj).radius)
+                float dl = DistanceFromLineToPoint(DYNCOLL_BSPHERE(obj).pos, p.from, p.dir);
+                if (dl > DYNCOLL_BSPHERE(obj).radius)
                     continue;
                 if (DYNCOLL_BSPHERE(obj).pos.x + DYNCOLL_BSPHERE(obj).radius < p.min_x)
                     continue;
                 if (DYNCOLL_BSPHERE(obj).pos.x - DYNCOLL_BSPHERE(obj).radius > p.max_x)
                     continue;
-                if (DYNCOLL_BSPHERE(obj).pos.z + DYNCOLL_BSPHERE(obj).radius < p.min_z)
+                // At 0x5cab63 VC6 loads the radius first for the near Z bound.
+                const float radius = DYNCOLL_BSPHERE(obj).radius;
+                if (radius + DYNCOLL_BSPHERE(obj).pos.z < p.min_z)
                     continue;
                 if (DYNCOLL_BSPHERE(obj).pos.z - DYNCOLL_BSPHERE(obj).radius > p.max_z)
                     continue;
@@ -251,23 +273,27 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
                 case DYNCOLL_SPHERE:
                 case DYNCOLL_SPHERE_OUTSIDE:
                 {
-                    S_vector d = DYNCOLL_BSPHERE(obj).pos - p.from;
+                    S_vector d;
+                    d = DYNCOLL_BSPHERE(obj).pos - p.from;
                     float b = d.Dot(p.dir);
                     float r = DYNCOLL_BSPHERE(obj).radius;
-                    float disc = b * b - (d.x * d.x + d.y * d.y + d.z * d.z - r * r) * p.dir_sq;
-                    if (disc < 0.0f)
+                    // The discriminant at 0x5cabec combines X and Z first.
+                    float x_sq = d.x * d.x;
+                    float disc = b * b - ((x_sq + d.z * d.z) + d.y * d.y - r * r) * p.dir_sq;
+                    const int &misses_sphere = disc < 0.0f;
+                    if (misses_sphere)
                         break;
                     float t = (b - sqrt(disc)) / p.dir_sq;
                     if (t < 0.0f)
                         break;
                     if (t >= p.t)
                         break;
-                    colls.push_back((g_collision_header *)obj);
+                    colls.insert(colls.end(), (g_collision_header *)obj);
                     break;
                 }
                 case DYNCOLL_AABB:
                     if (LineInAABox(obj->bbox.min, obj->bbox.max, p))
-                        colls.push_back((g_collision_header *)obj);
+                        colls.insert(colls.end(), (g_collision_header *)obj);
                     break;
                 case DYNCOLL_OBB:
                 {
@@ -276,7 +302,7 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
                     lp.to *= *obj->inv_matrix;
                     lp.dir = lp.to - lp.from;
                     if (LineInAABox(obj->bbox.min, obj->bbox.max, lp))
-                        colls.push_back((g_collision_header *)obj);
+                        colls.insert(colls.end(), (g_collision_header *)obj);
                     break;
                 }
                 }
@@ -289,7 +315,7 @@ uint g_collision::FindDynamicCollsInLine(const S_vector &from, const S_vector &d
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
 // .CRT$XCU entries and what they call, in the table's order (tools/enames.py keeps the names current)
 // SYNTHETIC: GAME 0x5caf80
-// $E20
+// $E24
 
 // SYNTHETIC: GAME 0x5cafa0
-// $E19
+// $E23

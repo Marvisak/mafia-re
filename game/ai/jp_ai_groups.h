@@ -318,7 +318,7 @@ public:
 // What the fights' Tick calls out of line: the parties' insert(P, x) (its push_back's, with insert(P, 1, x) inlined
 // in it, which calls the helpers below out of line), _Destroy (its erase's) and implicit operator= (the erase's
 // copy).
-// Open: ours inlines the push_back's insert(P, x), so it has none of those helpers
+// The out-of-line insert and its helpers are instantiated at the end of jp_ai_groups.cpp.
 // TEMPLATE: GAME 0x536490
 // ?insert@?$vector@Uai_fight_followship@@V?$allocator@Uai_fight_followship@@@std@@@std@@QAEPAUai_fight_followship@@PAU3@ABU3@@Z
 
@@ -397,7 +397,7 @@ public:
 // The parties' destructor, folded with the police actions' (both a vector at 0x18): the original kept AIManager's
 // file's copy
 // SYNTHETIC: GAME 0x538c30
-// ??1ai_police_action@@QAE@XZ
+// ??1ai_fight_followship@@QAE@XZ
 
 // The members' capacity, which the file's functions call out of line
 // TEMPLATE: GAME 0x538500
@@ -405,4 +405,4 @@ public:
 
 // A copy of 4-byte elements, folded with every other one: the original kept a later file's copy
 // TEMPLATE: GAME 0x564750
-// ?copy@std@@YIPAPAUS_box_dest@C_game@@PAPAU23@00@Z
+// ?copy@std@@YIPAPAVC_actor@@PBQAV2@0PAPAV2@@Z

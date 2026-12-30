@@ -7,7 +7,13 @@
 // menus' name functions (0x5564d0, 0x556f30, 0x556f40, 0x556f50, g_m_func.h's in-class copies, after the functions
 // that construct the menus) and the file's end (0x559950, 0x559970). C_racing's segments are C_racing_optimal_path.cpp's.
 
+#define GAME_TRAFFIC_TAKEOVER
+#define GAME_S_VECTOR_NORMALIZE_SAVED_X
+#if defined(_MSC_VER) && _MSC_VER == 1200
+#define GAME_S_VECTOR_CTOR_OUTOFLINE
+#endif
 #include "ui/racing.h"
+#include "vc6_inlining.h"
 
 #include "actors/C_actor.h"
 #include "actors/C_human.h"
@@ -602,17 +608,19 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
     best_race_record = 0;
     start_lane_length = delay + (index * 5 + 10) * 10;
     recover_step = 5;
-    char start_name[0x20];
+    char start_name[0x34];
     // STRING: GAME 0x636358
     sprintf(start_name, "start%i", index);
     start_frame = act_mission->GetScene()->GetPrimarySector()->FindChildFrame(start_name, ENUMF_ALL);
-    float ax = CRacing->GetCurrentCircuit()->GetLeftPath()[0]->pos.x;
-    float az = CRacing->GetCurrentCircuit()->GetLeftPath()[0]->pos.z;
+    C_web_node *a = CRacing->GetCurrentCircuit()->GetLeftPath()[0];
+    S_vector2 origin(a->pos.x, a->pos.z);
     C_web_node *b = CRacing->GetCurrentCircuit()->GetRightPath()[0];
-    S_vector2 d(b->pos.x - ax, b->pos.z - az);
-    S_vector2 p(CRacing->GetCurrentCircuit()->GetLeftPath()[0]->pos.x,
-        CRacing->GetCurrentCircuit()->GetLeftPath()[0]->pos.z);
-    S_vector2 n(-d.y, d.x);
+    S_vector2 dv(b->GetPos().x - origin.x, b->GetPos().z - origin.y);
+    float pz = CRacing->GetCurrentCircuit()->GetLeftPath()[0]->GetPos().z;
+    float px = CRacing->GetCurrentCircuit()->GetLeftPath()[0]->GetPos().x;
+    S_vector2 p(px, pz);
+    S_vector2 d(dv.x, dv.y);
+    S_vector2 n(-dv.y, dv.x);
     S_vector2 q(start_frame->GetPos().x, start_frame->GetPos().z);
     S_vector2 hit;
     float t, s;
@@ -620,19 +628,23 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
         track_pos = t;
     else
         track_pos = 0.5f;
+    // The car model and the driver use the same flag, saved before CreateFrame (0x54ecf4).
     bool human_car = is_player;
     car_model = (I3D_model *)::driver->CreateFrame(FRAME_MODEL);
     uint car_index, level, variant;
     char model_name[0x20];
     mafiaCarDatabase.GetCarParams(car_id, &car_index, &level, &variant);
     mafiaCarDatabase.GetCarModel(car_id, model_name, !human_car);
-    LS3D_RESULT res = model_cache.Open(car_model, model_name, 0, NULL, NULL, NULL);
-    if (res != I3D_OK)
+    // OpenForTakeover keeps vector::erase out of line at the first lookup.
+    LS3D_RESULT result;
+    if (model_cache.OpenForTakeover(car_model, model_name, 0, NULL, NULL, NULL) != I3D_OK)
     {
         mafiaCarDatabase.GetCarModel(car_id, model_name, false);
-        res = model_cache.Open(car_model, model_name, 0, NULL, NULL, NULL);
+        result = model_cache.OpenRaceFallback(car_model, model_name, 0, NULL, NULL, NULL);
     }
-    if (res == I3D_OK)
+    else
+        result = I3D_OK;
+    if (result == I3D_OK)
     {
         char car_name[0x14];
         // STRING: GAME 0x636348
@@ -648,18 +660,20 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
         car->SetTrafficCar(false);
         if (car->Init(car_model))
         {
-            I3D_frame *frm = car->frame;
             float back = -car->GetAiPointFront().z;
-            frm->SetPos(frm->GetPos() + frm->GetDir() * back);
-            frm->Update();
+            car->frame->SetPos(car->frame->GetPos() + car->frame->GetDir() * back);
+            car->frame->Update();
             act_mission->GetGame()->AddTemporaryActor(car);
             car->SetActState(ACTSTATE_ACTIVE);
             car->SetActualLevel(level);
             if (!CRacing->IsDamage())
-                car->unbreakable = CARF_UNBREAKABLE;
+            {
+                C_car *race_car = car;
+                race_car->unbreakable = CARF_UNBREAKABLE;
+            }
             car->CalmVehicle(20);
             car->SetEngineOn(true, false);
-            car->show_energy = 1;
+            car->SetShowEnergy(1);
         }
         else
         {
@@ -732,7 +746,8 @@ void C_opponent::GameInit(I3D_animation_set *anim_set, uint index)
                 person_model->StopAnimation(0);
             }
             human_model = person_model;
-            act_mission->game->AddDriverMan(person_model, car, 0, car->IsFormula());
+            act_mission->game->AddDriverMan(person_model, car, 0,
+                car->GetSeats().size() && !car->GetSeats()[0].door);
             CreateDriver(true);
             driver->next_node = 0;
         }
@@ -772,19 +787,26 @@ void C_opponent::CreateDriver(bool at_start)
 // FUNCTION: GAME 0x54fcd0
 void C_opponent::Recover()
 {
-    if (recover_step == RECOVER_DONE && CRacing->GetRaceState() == RACE_STATE_RUN && car && !finished)
+    if (recover_step != RECOVER_DONE)
+        return;
+    C_racing *race = CRacing;
+    if (race->GetRaceState() == RACE_STATE_RUN && car && !finished)
     {
         C_racing_gate *cur_gate = gate;
         C_web_node *n0 = cur_gate->GetNode();
         S_vector2 a(n0->GetPos().x, n0->GetPos().z);
         S_vector d1 = cur_gate->GetPrev()->GetNode()->GetPos() - n0->GetPos();
-        S_vector2 p1 = S_vector2(d1.x, d1.z) * (1.0f - gate_progress) + a;
+        S_vector2 offset(d1.x, d1.z);
+        // Both sides use this factor. VC6 keeps it in the FPU for p1, then reloads the float for p2 (0x54fdcd).
+        volatile float weight = 1.0f - gate_progress;
+        S_vector2 p1;
+        p1 = offset * weight + a;
         C_web_node *n1 = cur_gate->GetSideNode();
         S_vector2 b(n1->GetPos().x, n1->GetPos().z);
-        S_vector d2 = cur_gate->GetPrev()->GetSideNode()->GetPos() - n1->GetPos();
-        S_vector2 p2 = S_vector2(d2.x, d2.z) * (1.0f - gate_progress) + b;
+        const S_vector &d2 = cur_gate->GetPrev()->GetSideNode()->GetPos() - n1->GetPos();
+        S_vector2 p2 = S_vector2(d2.x, d2.z) * weight + b;
 
-        C_web_node *prev = CRacing->GetCurrentCircuit()->GetLeftPath()[0];
+        C_web_node *prev = race->GetCurrentCircuit()->GetLeftPath()[0];
         uint i = 1;
         for (; i < CRacing->GetCurrentCircuit()->GetLeftPath().size(); i++)
         {
@@ -802,13 +824,13 @@ void C_opponent::Recover()
             prev = cur;
         }
 
-        S_vector2 hit;
         prev = CRacing->GetCurrentCircuit()->GetLeftPath()[i - 1];
         for (; i < CRacing->GetCurrentCircuit()->GetLeftPath().size(); i++)
         {
             C_web_node *cur = CRacing->GetCurrentCircuit()->GetLeftPath()[i];
             S_vector2 q(prev->GetPos().x, prev->GetPos().z);
             S_vector2 r(cur->GetPos().x, cur->GetPos().z);
+            S_vector2 hit;
             if (PrusecikUsecek(q, r - q, p1, p2 - p1, hit, 0.0f, 1.0f, -1.0f, 2.0f))
             {
                 C_web_node *prev_b = CRacing->GetCurrentCircuit()->GetRightPath()[i - 1];
@@ -817,8 +839,12 @@ void C_opponent::Recover()
                 S_vector2 z(cur_b->GetPos().x, cur_b->GetPos().z);
                 S_vector2 hit_b;
                 hit_b.Intersection(y, z - y, p1, p2 - p1);
-                S_vector pos((hit_b.x - hit.x) * 0.5f + hit.x, car->GetPos().y, (hit_b.y - hit.y) * 0.5f + hit.y);
-                S_vector dir(r.x - q.x, car->GetDir().y, r.y - q.y);
+                S_vector2 centre((hit_b.x - hit.x) * 0.5f + hit.x, (hit_b.y - hit.y) * 0.5f + hit.y);
+                S_vector pos(centre.x, car->GetPos().y, centre.y);
+                S_vector dir;
+                dir.x = r.x - q.x;
+                dir.z = r.y - q.y;
+                dir.y = car->GetDir().y;
                 DoRecover(pos, dir);
                 if (driver)
                     driver->SetNextNode(i);
@@ -829,17 +855,24 @@ void C_opponent::Recover()
 
         C_web_node *first = CRacing->GetCurrentCircuit()->GetLeftPath()[0];
         S_vector2 q(prev->GetPos().x, prev->GetPos().z);
-        S_vector2 r(first->GetPos().x, first->pos.z);
+        // The closing segment takes z from an inlined copy and x from a separate GetPos (0x550460).
+        const S_vector first_pos(first->pos.x, first->pos.y, first->pos.z);
+        S_vector2 r(first->GetPos().x, first_pos.z);
+        S_vector2 hit;
         if (PrusecikUsecek(q, r - q, p1, p2 - p1, hit, 0.0f, 1.0f, -1.0f, 2.0f))
         {
             C_web_node *prev_b = CRacing->GetCurrentCircuit()->GetRightPath()[i - 1];
             C_web_node *first_b = CRacing->GetCurrentCircuit()->GetRightPath()[0];
-            S_vector2 y(prev_b->pos.x, prev_b->pos.z);
-            S_vector2 z(first_b->pos.x, first_b->pos.z);
+            S_vector2 y(prev_b->GetPos().x, prev_b->GetPos().z);
+            S_vector2 z(first_b->GetPos().x, first_b->GetPos().z);
             S_vector2 hit_b;
             hit_b.Intersection(y, z - y, p1, p2 - p1);
-            S_vector pos((hit_b.x - hit.x) * 0.5f + hit.x, car->GetPos().y, (hit_b.y - hit.y) * 0.5f + hit.y);
-            S_vector dir(r.x - q.x, car->GetDir().y, r.y - q.y);
+            S_vector2 centre((hit_b.x - hit.x) * 0.5f + hit.x, (hit_b.y - hit.y) * 0.5f + hit.y);
+            S_vector pos(centre.x, car->GetPos().y, centre.y);
+            S_vector dir;
+            dir.x = r.x - q.x;
+            dir.z = r.y - q.y;
+            dir.y = car->GetDir().y;
             DoRecover(pos, dir);
             if (driver)
                 driver->SetNextNode(i);
@@ -901,10 +934,31 @@ void C_opponent::TickRecover(uint time)
     car->SetTransparency(alpha);
 }
 
+#if defined(_MSC_VER) && _MSC_VER == 1200
+// Keep the constructor out of Recover. VC6 needs its definition for the inlined vector
+// operations in CreateDriverPath.
+inline S_vector::S_vector(float x, float y, float z) : x(x), y(y), z(z) {}
+#endif
+
+// At 0x550c12 the node loads all three coordinates before the lane subtraction.
+static __forceinline S_vector LanePoint(const C_web_node *node)
+{
+    const float x = node->pos.x;
+    const float y = node->pos.y;
+    const float z = node->pos.z;
+    S_vector result;
+    result.x = x;
+    result.y = y;
+    result.z = z;
+    return result;
+}
+
 // Fills the driver's path nodes from the circuit's segments and the two way point lists
 // FUNCTION: GAME 0x5508f0
 void C_opponent::CreateDriverPath(bool at_start)
 {
+    // The final distance calculation still calls the vector constructor at 0x551511.
+    VC6_LIMIT_INLINING(2);
     driver->GetPath().clear();
     uint half = CRacing->GetCurrentCircuit()->GetGates().size() / 2;
     uint index, level, variant;
@@ -912,85 +966,89 @@ void C_opponent::CreateDriverPath(bool at_start)
     std::vector<C_racing_osegment *> *segs = &CRacing->GetOsegment(GetSegmentIdFromCarIdG(car_id));
     std::vector<C_web_node *> &pa = CRacing->GetCurrentCircuit()->GetLeftPath();
     std::vector<C_web_node *> &pb = CRacing->GetCurrentCircuit()->GetRightPath();
-    S_vector last_pos(0.0f, 0.0f, 0.0f);
-    float total = 0.0f;
-    int seg_i = 0;
-    uint j = 0;
-    for (uint i = 0; i < pa.size(); i++)
+
+    // Scoping the path locals preserves the order of the three GetCarParams output slots in VC6.
     {
-        S_vector prev_pos(0.0f, 0.0f, 0.0f);
-        float prev_width = 0.0f;
-        bool first = false;
-        if (j == 0)
+        S_vector last_pos(0.0f, 0.0f, 0.0f);
+        int seg_i = 0;
+        uint j = 0;
+        float total = 0.0f;
+        for (uint i = 0; i < pa.size(); i++)
         {
-            first = true;
-            int p = seg_i - 1;
-            if (p < 0)
-                p = segs->size() - 1;
-            C_racing_osegment *ps = (*segs)[p];
-            prev_pos = ps->GetPos(ps->GetCount() - 1);
-            prev_width = ps->GetWidth(ps->GetCount() - 1);
+            S_vector prev_pos(0.0f, 0.0f, 0.0f);
+            float prev_width = 0.0f;
+            bool first = false;
+            if (j == 0)
+            {
+                first = true;
+                int p = seg_i - 1;
+                if (p < 0)
+                    p = segs->size() - 1;
+                C_racing_osegment *ps = (*segs)[p];
+                prev_pos = ps->GetPos(ps->GetCount() - 1);
+                prev_width = ps->GetWidth(ps->GetCount() - 1);
+            }
+            C_racing_osegment *seg = (*segs)[seg_i];
+            float cur_width = seg->GetWidth(j);
+            S_vector cur_pos = seg->GetPos(j);
+            j++;
+            if (j == seg->GetCount() - 1)
+            {
+                j = 0;
+                seg_i++;
+            }
+            if (first)
+            {
+                cur_pos = (prev_pos - cur_pos) * 0.5f + cur_pos;
+                cur_width = (prev_width - cur_width) * 0.5f + cur_width;
+            }
+            S_car_node node;
+            memset(&node, 0, sizeof(node));
+            if (at_start && i == 0)
+            {
+                node.pos[0] = pa[i]->GetPos() + track_pos * (LanePoint(pb[i]) - pa[i]->GetPos());
+                node.pos[0].y = cur_pos.y;
+            }
+            else if (at_start && i == pa.size() - 1)
+            {
+                node.pos[0] = LanePoint(pa[i]) + track_pos * (LanePoint(pb[i]) - pa[i]->GetPos());
+                node.pos[0].y = cur_pos.y;
+            }
+            else if (lap <= 1 && gate->GetNumber() < half && (float)(uint)start_lane_length > total)
+            {
+                node.pos[0] = LanePoint(pa[i]) + track_pos * (LanePoint(pb[i]) - pa[i]->GetPos());
+                node.pos[0].y = cur_pos.y;
+                total += (node.pos[0] - last_pos).Magnitude2();
+            }
+            else if (lap <= 1 && gate->GetNumber() < half && (float)(uint)(start_lane_length + 500) > total)
+            {
+                float k = (total - (float)(uint)start_lane_length) / 500.0f;
+                S_vector mid = LanePoint(pa[i]) + track_pos * (pb[i]->GetPos() - pa[i]->GetPos());
+                node.pos[0] = (cur_pos - mid) * k + mid;
+                node.pos[0].y = cur_pos.y;
+                total += (node.pos[0] - last_pos).Magnitude2();
+            }
+            else
+            {
+                node.pos[0] = cur_pos;
+            }
+            node.speed = cur_width;
+            if (i != 0)
+                node.distance[0] = (last_pos - node.pos[0]).Magnitude();
+            last_pos = node.pos[0];
+            if (pa.size() > i)
+                node.pos[1] = pa[i]->GetPos();
+            if (pb.size() > i)
+                node.pos[2] = pb[i]->GetPos();
+            node.cur_lane = 0;
+            node.num_lanes = 1;
+            node.num_type2 = 1;
+            node.reach_radius = 3.0f;
+            node.priority = false;
+            driver->GetPath().push_back(node);
         }
-        C_racing_osegment *seg = (*segs)[seg_i];
-        float cur_width = seg->GetWidth(j);
-        S_vector cur_pos = seg->GetPos(j);
-        j++;
-        if (j == seg->GetCount() - 1)
-        {
-            seg_i++;
-            j = 0;
-        }
-        if (first)
-        {
-            cur_pos = (prev_pos - cur_pos) * 0.5f + cur_pos;
-            cur_width = (prev_width - cur_width) * 0.5f + cur_width;
-        }
-        S_car_node node;
-        memset(&node, 0, sizeof(node));
-        if (at_start && i == 0)
-        {
-            node.pos[0] = pa[i]->GetPos() + (pb[i]->pos - pa[i]->GetPos()) * track_pos;
-            node.pos[0].y = cur_pos.y;
-        }
-        else if (at_start && i == pa.size() - 1)
-        {
-            node.pos[0] = pa[i]->GetPos() + (pb[i]->pos - pa[i]->GetPos()) * track_pos;
-            node.pos[0].y = cur_pos.y;
-        }
-        else if (lap <= 1 && gate->GetNumber() < half && (float)(uint)start_lane_length > total)
-        {
-            node.pos[0] = pa[i]->pos + (pb[i]->pos - pa[i]->GetPos()) * track_pos;
-            node.pos[0].y = cur_pos.y;
-            total += (node.pos[0] - last_pos).Magnitude2();
-        }
-        else if (lap <= 1 && gate->GetNumber() < half && (float)(uint)(start_lane_length + 500) > total)
-        {
-            float k = (total - (float)(uint)start_lane_length) / 500.0f;
-            S_vector mid = pa[i]->pos + (pb[i]->GetPos() - pa[i]->GetPos()) * track_pos;
-            node.pos[0] = (cur_pos - mid) * k + mid;
-            node.pos[0].y = cur_pos.y;
-            total += (node.pos[0] - last_pos).Magnitude2();
-        }
-        else
-        {
-            node.pos[0] = cur_pos;
-        }
-        node.speed = cur_width;
-        if (i != 0)
-            node.distance[0] = (last_pos - node.pos[0]).Magnitude();
-        last_pos = node.pos[0];
-        if (pa.size() > i)
-            node.pos[1] = pa[i]->GetPos();
-        if (pb.size() > i)
-            node.pos[2] = pb[i]->GetPos();
-        node.cur_lane = 0;
-        node.num_lanes = 1;
-        node.num_type2 = 1;
-        node.reach_radius = 3.0f;
-        node.priority = false;
-        driver->GetPath().push_back(node);
+        driver->GetPath()[0].distance[0] = (last_pos - driver->GetPath()[0].pos[0]).Magnitude();
     }
-    driver->GetPath()[0].distance[0] = (last_pos - driver->GetPath()[0].pos[0]).Magnitude();
     if (driver->GetNextNode() == driver->GetPath().size())
         driver->SetNextNode(0);
 }
@@ -1319,6 +1377,8 @@ void C_racing::AddOpponent(uint car_id, uint name_index)
 // FUNCTION: GAME 0x552360
 void C_racing::GenerateOpponents(uint count)
 {
+    C_opponent **race_cars = champ_opponents;
+    uint i, color;
     mafiaCarDatabase.LoadDetails();
     if (count == -1)
     {
@@ -1326,57 +1386,61 @@ void C_racing::GenerateOpponents(uint count)
             return;
         count = current_circuit->GetRacerCount();
     }
-    if (human_opponent.GetCarId() != -1 && human_opponent.GetCarId() != 0)
+    if (human_opponent.car_id == -1 || !human_opponent.car_id)
+        goto unload_details;
     {
-        std::vector<uint> cars;
         std::vector<uint> list;
+        std::vector<uint> cars;
         champ_opponent_count = 0;
-        if (mafiaCarDatabase.GetCarDetails(human_opponent.GetCarId())->carcyclopedia_mask != 0x2000000)
+        if (mafiaCarDatabase.GetCarDetails(human_opponent.car_id)->carcyclopedia_mask != 0x2000000)
             cars.push_back(human_opponent.car_id);
         else
         {
-            uint car_class = mafiaCarDatabase.GetCarClass(human_opponent.GetCarId());
-            for (uint bit = 0; bit < 0x20; bit++)
+            uint car_class = mafiaCarDatabase.GetCarClass(human_opponent.car_id);
+            uint mask = car_class;
+            for (i = 0; i < 0x20; i++)
             {
-                if (car_class & (1 << bit))
+                if (car_class & (1u << i))
                 {
-                    car_class = 1 << bit;
+                    mask = 1u << i;
                     break;
                 }
             }
-            mafiaCarDatabase.GetCarsByClass(car_class, &list, NULL);
-            uint color = 0;
-            bool found;
+            mafiaCarDatabase.GetCarsByClass(mask, &list, NULL);
+            bool any;
+            color = 0;
             do
             {
-                found = false;
-                for (uint i = 0; i < list.size(); i++)
+                any = false;
+                for (i = 0; i < list.size(); i++)
                 {
-                    if (color <= mafiaCarDatabase.GetCarMaxColor(list[i]))
-                    {
-                        found = true;
-                        uint id = mafiaCarDatabase.GetIDByParams(list[i], 0, color);
-                        cars.push_back(id);
-                    }
+                    if (color > mafiaCarDatabase.GetCarMaxColor(list[i]))
+                        continue;
+                    any = true;
+                    cars.push_back(mafiaCarDatabase.GetIDByParams(list[i], 0, color));
                 }
                 color++;
-            } while (found);
+            } while (any);
         }
-        for (uint i = 0; i < count; i++)
+        for (i = 0; i < count; i++)
         {
-            if (champ_opponents[i])
-                delete champ_opponents[i];
+            if (race_cars[i])
+                delete race_cars[i];
             uint car = cars[i % cars.size()];
             if (mission_race && i == 0)
                 car = MISSION_RACE_CAR;
             else if (!car)
                 continue;
             C_opponent *opponent = new C_opponent(car);
-            FillOpponentNameModel(opponent, mission_race && i == 0 ? i : -1);
-            champ_opponents[i] = opponent;
+            if (mission_race && i == 0)
+                FillOpponentNameModel(opponent, i);
+            else
+                FillOpponentNameModel(opponent, -1);
+            race_cars[i] = opponent;
             champ_opponent_count++;
         }
     }
+unload_details:
     mafiaCarDatabase.UnloadDetails();
 }
 
@@ -1806,13 +1870,16 @@ void C_racing::ActivateRacers()
         opponents[i]->SetPosition(i + 1);
     act_mission->GetGame()->SetHuman(human_opponent.GetHuman());
     C_game *game = act_mission->GetGame();
-    game->SetPlayer(game->camera_human = human_opponent.GetHuman());
-    game->GetCamera().SetPlayer(human_opponent.GetHuman());
+    C_human *player = human_opponent.GetHuman();
+    game->SetPlayer(game->camera_human = player);
+    game->GetCamera().SetPlayer(player);
     act_mission->GetGame()->GetCamera().SetCar(human_opponent.GetCar());
     human_opponent.GetCar()->RefreshActivePlayer();
     act_mission->GetGame()->GetCamera().SetModeChanged();
-    mafiaIndicators.RaceSetBestTime(current_circuit &&
-        current_circuit->GetBestTimes().size() > 0 ? current_circuit->GetBestTimes()[0]->GetTime() : 0);
+    if (current_circuit && current_circuit->GetBestTimes().size() > 0)
+        mafiaIndicators.RaceSetBestTime(current_circuit->GetBestTimes()[0]->GetTime());
+    else
+        mafiaIndicators.RaceSetBestTime(0);
     mafiaIndicators.RaceSetLaps(human_opponent.GetLap() + 1, laps);
     mafiaIndicators.RaceSetPosition(human_opponent.GetPosition(), opponent_count);
     mafiaIndicators.RaceSetTime(race_time);
@@ -1830,15 +1897,15 @@ void C_racing::ActivateRacers()
         mafiaIndicators.RadarSetLeftEdge(&CRacing->GetCurrentCircuit()->GetLeftPath());
         mafiaIndicators.RadarSetRightEdge(&CRacing->GetCurrentCircuit()->GetRightPath());
     }
-    mafiaIndicators.show_flags |= INDF_TACHOMETR | INDF_PLAYER | INDF_RADAR | INDF_RACE;
-    mafiaIndicators.show_flags &= ~INDF_CROSSHAIR;
-    if (CRacing->damage)
+    mafiaIndicators.AddFlags(INDF_TACHOMETR | INDF_PLAYER | INDF_RADAR | INDF_RACE);
+    mafiaIndicators.RemoveFlags(INDF_CROSSHAIR);
+    if (CRacing->IsDamage())
     {
-        mafiaIndicators.show_flags |= INDF_CAR_DAMAGE;
+        mafiaIndicators.AddFlags(INDF_CAR_DAMAGE);
         mafiaIndicators.SetCarDamage(0.0f);
     }
     else
-        mafiaIndicators.show_flags &= ~INDF_CAR_DAMAGE;
+        mafiaIndicators.RemoveFlags(INDF_CAR_DAMAGE);
 }
 
 // FUNCTION: GAME 0x553240
@@ -1964,8 +2031,8 @@ void C_opponent::TickObjizdecka(uint time)
                     driver->next_node = 0;
                 if (driver->next_node == -1)
                     driver->next_node = driver->path.size() - 1;
-                ojed_skipped = 0;
                 ojed_route = driver->next_node;
+                ojed_skipped = 0;
                 ojed_test_node = driver->next_node;
                 Ojed(driver->blocking_car);
                 // (GetPos here compares worse than the plain copies)
@@ -2003,8 +2070,8 @@ void C_opponent::TickObjizdecka(uint time)
         {
             S_vector a = car->GetPos();
             S_vector b = ojed_car->GetPos();
-            S_vector d = b - a;
-            if (d.Magnitude2() > 16.0f && !ojed_steps && ojed_car->GetSpeed() * 1.2f > car->speed)
+            S_vector d(b.x - a.x, b.y - a.y, b.z - a.z);
+            if (d.Magnitude2() > 16.0f && !ojed_steps && car->GetSpeed() < ojed_car->GetSpeed() * 1.2f)
             {
                 EndOjed();
                 return;
@@ -2083,9 +2150,17 @@ void C_opponent::ObjzTestNodeValid(S_car_node &node, uint index)
     S_vector2 start(a1.x, a1.z);
     S_vector2 dir(a2.x - a1.x, a2.z - a1.z);
     S_vector2 hit;
-    if (PrusecikUsecek(pos, rel, start, dir, hit, -0.1f, 1.1f, 0.0f, 1.0f) ||
-        PrusecikUsecek(pos, rel, S_vector2(b1.x, b1.z), S_vector2(b2.x - b1.x, b2.z - b1.z), hit, -0.1f, 1.1f, 0.0f, 1.0f))
+    if (PrusecikUsecek(pos, rel, start, dir, hit, -0.1f, 1.1f, 0.0f, 1.0f))
         ojed_flags |= ojed_state;
+    else
+    {
+        start.x = b1.x;
+        start.y = b1.z;
+        dir.x = b2.x - b1.x;
+        dir.y = b2.z - b1.z;
+        if (PrusecikUsecek(pos, rel, start, dir, hit, -0.1f, 1.1f, 0.0f, 1.0f))
+            ojed_flags |= ojed_state;
+    }
 }
 
 // FUNCTION: GAME 0x554050
@@ -2220,18 +2295,29 @@ void C_opponent::OjedMeZeZadu(C_car *other)
     }
 }
 
+// Keep the two ground-plane components as arguments so the position reads precede both stores.
+static inline void SetOjedDir(S_vector2 &dir, float x, float z)
+{
+    dir.x = x;
+    dir.y = z;
+}
+
 // FUNCTION: GAME 0x554cc0
 void C_opponent::Ojed(C_car *other)
 {
     ojed_flags = 0;
     ojed_car = other;
+    // Use v first for the displacement and then for our heading.
+    S_vector2 v;
+    S_vector2 other_dir;
     do {
-        S_vector2 v(ojed_car->GetPos().x - car->GetPos().x, ojed_car->GetPos().z - car->GetPos().z);
-        S_vector2 other_dir(ojed_car->GetDir().x, ojed_car->GetDir().z);
+        SetOjedDir(v, ojed_car->GetPos().x - car->GetPos().x, ojed_car->GetPos().z - car->GetPos().z);
+        SetOjedDir(other_dir, ojed_car->GetDir().x, ojed_car->GetDir().z);
         float angle1 = AngleTo2(other_dir, v);
         if (angle1 < 0.0f)
             angle1 += 2 * PI;
-        v = S_vector2(car->GetDir().x, car->GetDir().z);
+        v.x = car->GetDir().x;
+        v.y = car->GetDir().z;
         float angle2 = AngleTo2(other_dir, v);
         if (angle2 < 0.0f)
             angle2 += 2 * PI;
@@ -2292,32 +2378,55 @@ void C_opponent::Ojed(C_car *other)
         if (!ojed_state)
             return;
 
-        float dot = (driver->path[GetNextDriverRoute()].pos[0] - driver->GetPath()[driver->GetNextNode()].pos[0])
-                        .Dot(driver->GetPath()[driver->GetNextNode()].pos[0] - ojed_node2.pos[0]);
-        float node_dist2 = (driver->GetPath()[driver->GetNextNode()].pos[0] - ojed_node2.pos[0]).Magnitude2();
-        float car_dist2 = (driver->GetPath()[driver->GetNextNode()].pos[0] - car->GetPos()).Magnitude2()
+        // Keep the displacement before the route lookup. VC6 adds the X and Z products before Y in the
+        // first projection (0x555200), which can change the sign near a perpendicular segment.
+        float dot;
+        {
+            const S_vector delta = driver->path[driver->next_node].pos[0] - ojed_node2.pos[0];
+            const S_car_node *road = &driver->path[0];
+            const uint next = GetNextDriverRoute();
+            const S_vector &from = road[driver->next_node].pos[0];
+            dot = (driver->path[next].pos[0] - from).Dot(delta);
+        }
+        float node_dist2 = (driver->path[driver->next_node].pos[0] - ojed_node2.pos[0]).Magnitude2();
+        float car_dist2 = (driver->path[driver->next_node].pos[0] - car->GetPos()).Magnitude2()
                           - (ojed_car->GetPos() - car->GetPos()).Magnitude2();
         while ((dot < 0.0f || node_dist2 < 64.0f) && car_dist2 < 400.0f)
         {
             driver->next_node = GetNextDriverRoute();
-            dot = (driver->path[GetNextDriverRoute()].pos[0] - driver->GetPath()[driver->GetNextNode()].pos[0])
-                      .Dot(driver->GetPath()[driver->GetNextNode()].pos[0] - ojed_node2.pos[0]);
-            node_dist2 = (driver->GetPath()[driver->GetNextNode()].pos[0] - ojed_node2.pos[0]).Magnitude2();
-            ojed_skipped++;
-            car_dist2 = (driver->GetPath()[driver->GetNextNode()].pos[0] - car->GetPos()).Magnitude2()
+            {
+                const S_vector delta = driver->path[driver->next_node].pos[0] - ojed_node2.pos[0];
+                const S_car_node *road = &driver->path[0];
+                const uint next = GetNextDriverRoute();
+                const S_vector &from = road[driver->next_node].pos[0];
+                dot = (driver->path[next].pos[0] - from).Dot(delta);
+            }
+            node_dist2 = (driver->path[driver->next_node].pos[0] - ojed_node2.pos[0]).Magnitude2();
+            car_dist2 = (driver->path[driver->next_node].pos[0] - car->GetPos()).Magnitude2()
                         - (ojed_car->GetPos() - car->GetPos()).Magnitude2();
+            ojed_skipped++;
         }
 
+        // Each candidate advances independently. As with the driver above, the first test and the loop
+        // use separate vector temporaries in VC6.
         uint k = ojed_test_node;
-        while ((driver->path[GetNextDriverRoute(k)].pos[0] - driver->GetPath()[k].pos[0])
-                   .Dot(driver->GetPath()[k].pos[0] - ojed_node2.pos[0])
-               < 0.0f)
+        dot = (driver->path[GetNextDriverRoute(k)].pos[0] - driver->path[k].pos[0])
+                  .Dot(driver->path[k].pos[0] - ojed_node2.pos[0]);
+        while (dot < 0.0f)
+        {
             k = GetNextDriverRoute(k);
+            dot = (driver->path[GetNextDriverRoute(k)].pos[0] - driver->path[k].pos[0])
+                      .Dot(driver->path[k].pos[0] - ojed_node2.pos[0]);
+        }
         uint m = ojed_test_node;
-        while ((driver->path[GetNextDriverRoute(m)].pos[0] - driver->GetPath()[m].pos[0])
-                   .Dot(driver->GetPath()[m].pos[0] - ojed_node1.pos[0])
-               < 0.0f)
+        dot = (driver->path[GetNextDriverRoute(m)].pos[0] - driver->path[m].pos[0])
+                  .Dot(driver->path[m].pos[0] - ojed_node1.pos[0]);
+        while (dot < 0.0f)
+        {
             m = GetNextDriverRoute(m);
+            dot = (driver->path[GetNextDriverRoute(m)].pos[0] - driver->path[m].pos[0])
+                      .Dot(driver->path[m].pos[0] - ojed_node1.pos[0]);
+        }
         ojed_test_node = m;
         ObjzTestNodeValid(ojed_node1, m);
         ObjzTestNodeValid(ojed_node2, k);
@@ -2326,25 +2435,28 @@ void C_opponent::Ojed(C_car *other)
     } while (ojed_flags & ojed_state);
 
     driver->ignored_target = driver->GetBlockingCar();
-    driver->GetPath().insert(driver->GetPath().begin() + driver->GetNextNode(), ojed_node2);
-    driver->GetPath().insert(driver->GetPath().begin() + driver->GetNextNode(), ojed_node1);
+    driver->path.insert(driver->path.begin() + driver->next_node, ojed_node2);
+    driver->path.insert(driver->path.begin() + driver->next_node, ojed_node1);
     ojed_end_node = driver->next_node + 2;
     driver->follow_path = false;
     ojed_route = driver->next_node;
-    driver->GetPath()[ojed_end_node].distance[0] =
-        (driver->GetPath()[ojed_end_node].pos[0] - ojed_node2.pos[0]).Magnitude();
-    driver->GetPath()[ojed_route].distance[0]
+    driver->path[ojed_end_node].distance[0] =
+        (driver->path[ojed_end_node].pos[0] - ojed_node2.pos[0]).Magnitude();
+    driver->path[ojed_route].distance[0]
         = (driver->path[GetPrevDriverRoute(ojed_route)].pos[0] - driver->path[ojed_route].pos[0]).Magnitude();
 
     S_car_node *node = &driver->path[driver->next_node];
     float dist2 = (node->pos[0] - car->GetAIPos(true)).Magnitude2();
-    S_vector to_node = node->pos[0] - car->GetPos();
+    S_vector to_node = driver->path[driver->next_node].pos[0] - car->GetPos();
     ojed_steps = 0;
-    float reach2 = driver->path[driver->next_node].reach_radius * driver->path[driver->next_node].reach_radius;
+    const float radius = driver->path[driver->next_node].reach_radius;
+    // The reference keeps VC6's temporary and the two initializer names at the end of the file.
+    const float &reach2 = radius * radius;
     while (dist2 < reach2 || to_node.Dot(car->GetVelocityRef()) < 0.0f)
     {
         driver->next_node++;
-        if (driver->next_node == driver->path.size())
+        bool at_end = driver->next_node == driver->path.size();
+        if (at_end)
             driver->next_node = 0;
         dist2 = (driver->path[driver->next_node].pos[0] - car->GetAIPos(true)).Magnitude2();
         to_node = driver->path[driver->next_node].pos[0] - car->GetAIPos(true);
@@ -2552,9 +2664,9 @@ void C_racing::Tick(uint time)
     }
     if (!human_opponent.IsFinished())
     {
-        C_car *car = human_opponent.GetCar();
-        float speed = car->GetSpeed();
-        TickSegments(time, car->GetPos(), prev_car_pos - car->GetPos(), speed);
+        float speed = human_opponent.GetCar()->GetSpeed();
+        S_vector movement = prev_car_pos - human_opponent.GetCar()->GetPos();
+        TickSegments(time, human_opponent.GetCar()->GetPos(), movement, speed);
     }
     // the original's loop: without it the function compiles worse (PS2 has no such code)
     for (i = 0; i < opponent_count; i++)
@@ -2614,9 +2726,9 @@ void C_racing::FlushText(char *text, uint text_id, uint time)
 
 // The lap's time among the circuit's best times; open: the time and this (the new times) swap ebx and ebp
 // FUNCTION: GAME 0x556640
-bool C_racing::TestBestLap(C_opponent *opponent, uint time)
+bool C_racing::TestBestLap(C_opponent *opponent, uint now)
 {
-    time -= opponent->GetLapStartTime();
+    uint time = now - opponent->GetLapStartTime();
     if (time < opponent->GetBestLapTime() || !opponent->GetBestLapTime())
         opponent->SetBestLapTime(time);
     char *text = NULL;
@@ -2717,7 +2829,7 @@ bool C_racing::EndRace()
         if (!human_opponent.IsDead())
         {
             human_opponent.CreateDriver(false);
-            human_opponent.GetDriver()->SetNextNode(1);
+            human_opponent.GetDriver()->next_node = 1;
         }
         ((C_player *)human_opponent.GetHuman())->LockControls(true);
         human_opponent.GetCar()->SetOwner(NULL, 0, 0.0f);
@@ -2728,9 +2840,12 @@ bool C_racing::EndRace()
     switch (race_mode)
     {
     case RACE_MODE_PRACTICE:
-        laps = saved_laps;
+    {
+        const int saved = saved_laps;
+        laps = saved;
         repeat_race = false;
         return true;
+    }
     case RACE_MODE_QUALIFYING:
         GenerateQualification();
         if (human_opponent.IsDead())
@@ -2750,12 +2865,14 @@ bool C_racing::EndRace()
             current_champ_circuit->SetLockState(ER_LOCK_PASSED);
             for (i = 0; i < current_champ->GetCircuits().size(); i++)
             {
-                if (current_champ_circuit == current_champ->GetCircuits()[i])
+                const std::vector<C_champ_circuit *> &circuits = current_champ->GetCircuits();
+                if (current_champ_circuit == circuits[i])
                 {
-                    if (i + 1 < current_champ->GetCircuits().size())
+                    if (i + 1 < circuits.size())
                     {
                         C_champ_circuit *next = current_champ->GetCircuits()[i + 1];
-                        if (next->GetLockState())
+                        const int &lock = next->GetLockState();
+                        if (lock)
                             next->SetLockState(ER_LOCK_OPEN);
                     }
                     else
@@ -2765,11 +2882,8 @@ bool C_racing::EndRace()
                             uint j;
                             for (j = 0; j < champs.size(); j++)
                             {
-                                if (champs[j] == current_champ)
-                                    break;
-                            }
-                            if (j < champs.size())
-                            {
+                                if (champs[j] != current_champ)
+                                    continue;
                                 if (j + 1 < champs.size())
                                 {
                                     if (champs[j + 1]->GetLockState())
@@ -2781,7 +2895,9 @@ bool C_racing::EndRace()
                                     }
                                 }
                                 champs[j]->SetLockState(ER_LOCK_PASSED);
-                                bonus_car = champs[j]->GetBonusCar();
+                                int reward = champs[j]->GetBonusCar();
+                                bonus_car = reward;
+                                break;
                             }
                         }
                         break;
@@ -2794,10 +2910,13 @@ bool C_racing::EndRace()
     GM_Menu *menu = new GM_SingleRaceResults;
     while (menu)
     {
+        // The jump at 0x556dff uses the six entries at 0x556f18 through 0x556f2f.
         switch (GM_Menu::ExecuteMenu(menu, true, true))
         {
         case RACEMENU_RESULT_CONTINUE:
-            laps = saved_laps;
+        {
+            const int saved = saved_laps;
+            laps = saved;
             if (race_mode == RACE_MODE_QUALIFYING)
             {
                 race_mode = RACE_MODE_RACE;
@@ -2811,6 +2930,7 @@ bool C_racing::EndRace()
             }
             menu = new GM_ChampionshipResults;
             break;
+        }
         case RACEMENU_RESULT_RETRY:
             repeat_race = true;
             return true;
@@ -3067,87 +3187,88 @@ void C_racing::SetDamage(bool damage)
 // FUNCTION: GAME 0x5574e0
 void C_racing::CreatePodium()
 {
-    int place;
-    for (place = 1; place <= PODIUM_PLACES; place++)
+    uint i;
+    int slot, place;
+    for (slot = 0, place = 1; slot < PODIUM_PLACES; slot++, place++)
     {
-        for (uint i = 0; i < opponent_count; i++)
+        for (i = 0; i < opponent_count; i++)
         {
             if (opponents[i]->GetId() != place)
                 continue;
-            podium_frames[place - 1] = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+            podium_frames[slot] = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
             const char *name = opponents[i]->GetHumanModel()->GetFileName();
             const char *file = strrchr(name, '\\');
             if (file)
                 file++;
-            if (model_cache.Open(podium_frames[place - 1], file, 0, NULL, NULL, NULL) == I3D_OK)
+            if (model_cache.Open(podium_frames[slot], file, 0, NULL, NULL, NULL) == I3D_OK)
             {
                 C_human *human = new C_human;
                 C_actor **holder = new C_actor *;
                 *holder = human;
-                SetFrameActor(podium_frames[place - 1], holder);
+                SetFrameActor(podium_frames[slot], holder);
                 char buf[0x100];
                 // STRING: GAME 0x63652c
                 sprintf(buf, "FMVZavod0%i", place);
-                podium_frames[place - 1]->SetName(buf);
-                if (human->Init(podium_frames[place - 1]))
+                podium_frames[slot]->SetName(buf);
+                if (human->Init(podium_frames[slot]))
                 {
                     act_mission->GetGame()->AddTemporaryActor(human);
                     act_mission->AddActor(human, true);
-                    podium_actors[place - 1] = human;
+                    podium_actors[slot] = human;
                 }
                 else
                 {
                     human->Release();
-                    podium_frames[place - 1]->Release();
-                    podium_frames[place - 1] = NULL;
+                    podium_frames[slot]->Release();
+                    podium_frames[slot] = NULL;
                 }
             }
             else
             {
-                podium_frames[place - 1]->Release();
-                podium_frames[place - 1] = NULL;
+                podium_frames[slot]->Release();
+                podium_frames[slot] = NULL;
             }
             break;
         }
     }
-    for (place = 1; place <= PODIUM_PLACES; place++)
+    for (slot = PODIUM_PLACES, place = 1; slot < PODIUM_PLACES * 2; slot++, place++)
     {
-        for (uint i = 0; i < opponent_count; i++)
+        for (i = 0; i < opponent_count; i++)
         {
             if (opponents[i]->GetId() != place)
                 continue;
-            podium_frames[place + 2] = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+            podium_frames[slot] = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
             const char *name = opponents[i]->car_model->GetFileName();
             const char *file = strrchr(name, '\\');
             if (file)
                 file++;
-            if (model_cache.Open(podium_frames[place + 2], file, 0, NULL, NULL, NULL) == I3D_OK)
+            if (model_cache.Open(podium_frames[slot], file, 0, NULL, NULL, NULL) == I3D_OK)
             {
                 C_car *car = new C_car;
                 C_actor **holder = new C_actor *;
                 *holder = car;
-                SetFrameActor(podium_frames[place + 2], holder);
+                SetFrameActor(podium_frames[slot], holder);
                 char buf[0x100];
                 // STRING: GAME 0x636520
                 sprintf(buf, "FMVcar0%i", place);
-                podium_frames[place + 2]->SetName(buf);
-                if (car->Init(podium_frames[place + 2]))
+                podium_frames[slot]->SetName(buf);
+                if (car->Init(podium_frames[slot]))
                 {
                     act_mission->GetGame()->AddTemporaryActor(car);
                     act_mission->AddActor(car, true);
-                    podium_actors[place + 2] = car;
+                    podium_actors[slot] = car;
                 }
                 else
                 {
                     car->Release();
-                    podium_frames[place + 2]->Release();
-                    podium_frames[place + 2] = NULL;
+                    podium_frames[slot]->Release();
+                    podium_frames[slot] = NULL;
                 }
             }
             else
             {
-                podium_frames[place + 2]->Release();
-                podium_frames[place + 2] = NULL;
+                podium_frames[slot]->Release();
+                podium_frames[slot] = NULL;
             }
             break;
         }
@@ -3263,15 +3384,43 @@ bool C_racing::InternTestGate(C_racing_gate *gate, S_vector &pos, float &t)
 // FUNCTION: GAME 0x558190
 void C_racing::DoGates(C_opponent *opponent)
 {
-    char text[0x24];
+    char text[0x34];
+    C_racing_gate *gate;
     switch (TestGate(opponent))
     {
-    case 1:
+    case GATE_NOT_FOUND:
     {
-        C_racing_gate *old_gate = opponent->GetGate();
-        if (old_gate->GetNumber() == GetCurrentCircuit()->GetGates().size() / 2)
-            opponent->SetRecreatePath(true);
-        if (opponent->GetGate() == GetCurrentCircuit()->GetFirstGate() && !opponent->IsStarting())
+        int index = TestAllGates(opponent);
+        if (index != -1)
+            opponent->SetGate(current_circuit->GetGates()[index]);
+        return;
+    }
+    case -1:
+    {
+        C_racing_gate *prev = opponent->GetGate()->GetPrev();
+        if (prev == GetCurrentCircuit()->GetFirstGate())
+        {
+            opponent->lap--;
+            if (opponent == &human_opponent)
+                mafiaIndicators.RaceSetLaps(human_opponent.GetLap() + 1, laps);
+            opponent->SetStarting(false);
+            opponent->SetLapStarted(false);
+        }
+        opponent->SetGate(prev);
+        return;
+    }
+    case 1:
+        break;
+    default:
+        return;
+    }
+
+    gate = opponent->GetGate();
+    if (gate->GetNumber() == GetCurrentCircuit()->GetGates().size() / 2)
+        opponent->SetRecreatePath(true);
+    if (opponent->GetGate() == GetCurrentCircuit()->GetFirstGate())
+    {
+        if (!opponent->IsStarting())
         {
             opponent->lap++;
             if (opponent == &human_opponent)
@@ -3290,66 +3439,40 @@ void C_racing::DoGates(C_opponent *opponent)
                 opponent->Finish(opponent->GetPosition(), race_time);
             }
         }
-        for (uint i = 0; i < current_circuit->GetGates().size(); i++)
-            current_circuit->GetGates()[i]->SetPassTime(0);
-        C_racing_gate *gate = opponent->GetGate();
-        if (gate->IsTimed())
+    }
+    for (uint i = 0; i < current_circuit->GetGates().size(); i++)
+        current_circuit->GetGates()[i]->SetPassTime(0);
+    if (opponent->GetGate()->IsTimed())
+    {
+        if (opponent->GetGate()->GetPassTime() == 0)
         {
-            if (gate->GetPassTime() == 0)
+            const uint lap = (opponent->GetGate()->PassTime() = race_time - opponent->GetLapStartTime());
+            if (opponent == &human_opponent && !opponent->IsFinished())
             {
-                uint lap = race_time - opponent->GetLapStartTime();
-                gate->SetPassTime(lap);
-                if (opponent == &human_opponent && !opponent->IsFinished())
-                {
-                    sprintf(text, "%s %d:%02d:%03d", textDatabase.GetText(RACING_TEXT_CHECKPOINT), lap / 1000 / 60, lap / 1000 % 60, lap % 1000);
-                    if (!CRacing->human_opponent.IsFinished())
-                        mafiaIndicators.RaceFlashText(text, 2.0f);
-                }
-                opponent->GetGate()->SetPassTime(lap);
-            }
-            else if (opponent == &human_opponent && !opponent->IsFinished())
-            {
-                uint lap = race_time - opponent->GetLapStartTime();
-                uint diff = abs((int)(gate->GetPassTime() - lap));
-                uint ms = lap % 1000;
-                // STRING: GAME 0x636538
-                sprintf(text, "%s %d:%02d:%03d  -%d:%02d:%03d", textDatabase.GetText(RACING_TEXT_CHECKPOINT), lap / 1000 / 60, lap / 1000 % 60, ms, diff / 1000 / 60, diff / 1000 % 60, ms);
+                sprintf(text, "%s %d:%02d:%03d", textDatabase.GetText(RACING_TEXT_CHECKPOINT), lap / 1000 / 60, lap / 1000 % 60, lap % 1000);
                 if (!CRacing->human_opponent.IsFinished())
                     mafiaIndicators.RaceFlashText(text, 2.0f);
             }
+            opponent->GetGate()->SetPassTime(lap);
         }
-        C_racing_gate *next = old_gate->GetNext();
-        opponent->SetGate(next);
-        if (next == GetCurrentCircuit()->GetFirstGate()->GetNext()->GetNext())
+        else if (opponent == &human_opponent && !opponent->IsFinished())
         {
-            opponent->SetStarting(false);
-            opponent->SetLapStarted(true);
-            if (opponent->GetDriver())
-                opponent->SetRecreatePath(true);
+            uint lap = race_time - opponent->GetLapStartTime();
+            uint diff = abs((int)(opponent->GetGate()->GetPassTime() - lap));
+            uint ms = lap % 1000;
+            // STRING: GAME 0x636538
+            sprintf(text, "%s %d:%02d:%03d  -%d:%02d:%03d", textDatabase.GetText(RACING_TEXT_CHECKPOINT), lap / 1000 / 60, lap / 1000 % 60, ms, diff / 1000 / 60, diff / 1000 % 60, ms);
+            if (!CRacing->human_opponent.IsFinished())
+                mafiaIndicators.RaceFlashText(text, 2.0f);
         }
-        break;
     }
-    case -1:
+    opponent->SetGate(gate->GetNext());
+    if (opponent->GetGate() == GetCurrentCircuit()->GetFirstGate()->GetNext()->GetNext())
     {
-        C_racing_gate *prev = opponent->GetGate()->GetPrev();
-        if (prev == GetCurrentCircuit()->GetFirstGate())
-        {
-            opponent->lap--;
-            if (opponent == &human_opponent)
-                mafiaIndicators.RaceSetLaps(human_opponent.GetLap() + 1, laps);
-            opponent->SetStarting(false);
-            opponent->SetLapStarted(false);
-        }
-        opponent->SetGate(prev);
-        break;
-    }
-    case GATE_NOT_FOUND:
-    {
-        int index = TestAllGates(opponent);
-        if (index != -1)
-            opponent->SetGate(current_circuit->GetGates()[index]);
-        break;
-    }
+        opponent->SetStarting(false);
+        opponent->SetLapStarted(true);
+        if (opponent->GetDriver())
+            opponent->SetRecreatePath(true);
     }
 }
 
@@ -3543,6 +3666,8 @@ inline C_opponent *C_racing::GetOpponentFromCar(C_car *car)
     return result;
 }
 
+// Both passes look up the driver in reverse opponent order. A driver already passing this car is skipped
+// before either curve test (0x558abd, 0x558da4).
 // FUNCTION: GAME 0x5588a0
 C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
 {
@@ -3561,7 +3686,7 @@ C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
     while (i)
     {
         C_actor *actor = game->GetActiveActors()[--i];
-        if (actor->GetType() == ACTOR_CAR && actor != car)
+        if (actor->GetType() == ACTOR_CAR && car != actor)
         {
             float car_speed = car->GetSpeed() * 3.6f;
             float other_speed = ((C_car *)actor)->GetSpeed() * 3.6f;
@@ -3570,15 +3695,19 @@ C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
             if ((car_pos - other_pos).Magnitude() < other_speed + car_speed)
             {
                 C_driver *other_driver = NULL;
-                C_opponent *opponent = GetOpponentFromCar((C_car *)actor);
-                if (opponent)
+                for (uint n = opponent_count; n--;)
                 {
-                    other_driver = opponent->GetDriver();
-                    if (other_driver && opponent->GetOjedCar() == car)
-                        continue;
+                    if (opponents[n]->GetCar() == (C_car *)game->GetActiveActors()[i])
+                    {
+                        C_opponent *opponent = opponents[n];
+                        other_driver = opponent->GetDriver();
+                        if (other_driver && opponent->GetOjedCar() == car)
+                            goto next_active;
+                        break;
+                    }
                 }
                 float radius = 0.95f;
-                if (((C_car *)actor)->GetSpeed() < 0.5f)
+                if (((C_car *)game->GetActiveActors()[i])->GetSpeed() < 0.5f)
                     radius = 1.1f;
                 FillDriverCurve((C_car *)game->GetActiveActors()[i], other_driver, &other_curve, false, radius);
                 float t = gifCollision.TestCurveCurve(&own_curve, 0.95f, &other_curve, radius);
@@ -3596,6 +3725,7 @@ C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
                 }
             }
         }
+next_active:;
     }
     std::vector<C_actor *> &inactive = act_mission->GetGame()->GetInactiveActors();
     FillDriverCurve(car, driver, &own_curve, true, 0.95f);
@@ -3603,7 +3733,7 @@ C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
     while (i)
     {
         C_actor *actor = inactive[--i];
-        if (actor->GetType() == ACTOR_CAR && actor != car)
+        if (actor->GetType() == ACTOR_CAR && car != actor)
         {
             float car_speed = car->GetSpeed() * 3.6f;
             float other_speed = ((C_car *)actor)->GetSpeed() * 3.6f;
@@ -3612,12 +3742,16 @@ C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
             if ((car_pos - other_pos).Magnitude() < other_speed + car_speed)
             {
                 C_driver *other_driver = NULL;
-                C_opponent *opponent = GetOpponentFromCar((C_car *)actor);
-                if (opponent)
+                for (uint n = opponent_count; n--;)
                 {
-                    other_driver = opponent->GetDriver();
-                    if (other_driver && opponent->GetOjedCar() == car)
-                        continue;
+                    if (opponents[n]->GetCar() == (C_car *)inactive[i])
+                    {
+                        C_opponent *opponent = opponents[n];
+                        other_driver = opponent->GetDriver();
+                        if (other_driver && opponent->GetOjedCar() == car)
+                            goto next_inactive;
+                        break;
+                    }
                 }
                 FillDriverCurve((C_car *)inactive[i], other_driver, &other_curve, false, 1.1f);
                 float t = gifCollision.TestCurveCurve(&own_curve, 0.95f, &other_curve, 1.1f);
@@ -3635,8 +3769,22 @@ C_car *C_racing::TestniPredvidaciKolize(C_car *car, C_driver *driver)
                 }
             }
         }
+next_inactive:;
     }
     return result;
+}
+
+// Both path lengths in FillDriverCurve accumulate the squares in Z, Y, X order.
+static inline float CurveLength(const S_vector &v)
+{
+    float sq = v.z * v.z;
+    sq += v.y * v.y;
+    sq += v.x * v.x;
+    if (IsMrgZeroLess(sq))
+        return 0.0f;
+    if (fabs(sq - 1.0f) < MRG_ZERO)
+        return 1.0f;
+    return (float)sqrt(sq);
 }
 
 // The curve of spheres of the car's way in the next seconds: its front or rear (an AI position moved by its direction,
@@ -3666,8 +3814,9 @@ void C_racing::FillDriverCurve(C_car *car, C_driver *driver, std::vector<g_colli
         uint idx = driver->GetNextNode();
         float rem = reach;
         S_vector np = driver->GetPath()[idx].pos[0];
-        S_vector d = np - pt.pos;
-        float dist = d.Magnitude();
+        S_vector d;
+        d = np - pt.pos;
+        float dist = CurveLength(d);
         while (dist < rem)
         {
             rem -= dist;
@@ -3679,7 +3828,7 @@ void C_racing::FillDriverCurve(C_car *car, C_driver *driver, std::vector<g_colli
                 idx = 0;
             np = driver->GetPath()[idx].pos[0];
             d = np - pt.pos;
-            dist = d.Magnitude();
+            dist = CurveLength(d);
         }
         d = np - pt.pos;
         d.Normalize();
@@ -3690,14 +3839,19 @@ void C_racing::FillDriverCurve(C_car *car, C_driver *driver, std::vector<g_colli
     }
     else
     {
-        S_vector v = car->GetVelocityRef();
-        v.Normalize();
+        S_vector v;
+        v = car->GetVelocityRef();
+        v.NormalizeWithSavedX();
         v *= (float)fabs(reach + 0.1f);
         pt.pos += v;
         pt.t = 1.0f;
         curve->insert(curve->end(), 1, pt);
     }
 }
+
+// FillDriverCurve returns at 0x5595e3. Ten alignment bytes separate its return from SaveBestTimes.
+// GLOBAL: GAME 0x5595e6
+// C_racing_FillDriverCurve_unknown_5595e6
 
 // FUNCTION: GAME 0x5595f0
 bool C_championship::SaveBestTimes(int stream)
@@ -3766,7 +3920,7 @@ bool C_champ_circuit::LoadBestTimes(int stream)
 // $E74
 
 // SYNTHETIC: GAME 0x559950
-// $E74
+// $E77
 
 // SYNTHETIC: GAME 0x559970
-// $E73
+// $E76

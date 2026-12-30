@@ -147,6 +147,21 @@ public:
         return ret;
     }
 
+#ifdef GAME_EFFECTS_MODEL_NAME
+    // Both particle factories check Size() before taking a writable model name.
+    // VC6 loads the reference count into a register here, unlike operator[] below.
+    char *MutableData()
+    {
+        const int refs = rep->ref;
+        if (refs != 1) {
+            C_rep *new_rep = new (rep->Size()) C_rep(rep->data, rep->Size());
+            rep->Release();
+            rep = new_rep;
+        }
+        return rep->data;
+    }
+#endif
+
     // A character to change: the buffer is made the string's own first, its length read through Size() for new and
     // the copy alike, as H&D's MakeUniqueCopy. Open: OpenBin's copy (past the inline cap) passes rep->size to the copy.
     // FUNCTION: GAME 0x44b170
@@ -159,6 +174,14 @@ public:
         }
         return rep->data[pos];
     }
+
+#ifdef GAME_C_STR_SITE_INLINE
+    // The driver's sound cache (C_human.cpp) inlines the conversion inside OpenDriverSound.
+    __forceinline const char *StrSite() const
+    {
+        return rep ? rep->data : (const char *)&rep;
+    }
+#endif
 
     // Unsigned, as Insanity3D's size_t: IGraph::CreateITexture's Size() > 0 is an unsigned compare
     uint Size() const
@@ -198,6 +221,10 @@ public:
     // al, which switch (*cp2) merges into one register, and the local spends the budget after which the caches' Create
     // calls C_rep's constructor out of line. The loop left with a break to return !*cp1 after it gives the sound
     // cache's Open another layout of Match's result.
+#if defined(GAME_WRECK_CACHE) && defined(_MSC_VER) && _MSC_VER == 1200
+    // The mask comparison only reads the strings. In the car's copy VC6 discards the extra unwind state for the mask.
+    __declspec(nothrow)
+#endif
     // FUNCTION: GAME 0x4035d0
     bool Match(const C_str &s) const
     {

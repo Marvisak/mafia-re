@@ -6,11 +6,21 @@
 // The copy of C_str's buffer's operator new that OpenBin calls (0x5454c0) adds its two parameters, the buffer's size 9
 // (packed, common/C_str.h) and the length.
 
+// Keep enough of VC6's inline budget for the nested object reads in OpenBin.
+#define GAME_CHUNK_READ_HEADER
+
 // The engine's headers first (behind windows.h whole): under /YX two more of their copies then come in the
 // original's order among the file's.
 #include <windows.h>
+// Limit recursive inlining to the engine includes. This inlines more of the vector
+// cleanup in ~C_game while keeping the map's recursive _Erase out of line.
+#pragma inline_recursion(on)
 #include "I3D/I3D.h"
+#pragma inline_recursion(off)
 #include "mission/Mission.h"
+#include "I3D_cache.h"
+// Including the chunk methods before game.h keeps both car-vector cleanups inline in ~C_game.
+#include "C_chunk.h"
 #include "mission/game.h"
 #include "mission/tshift.h"
 #include "ai/pathweb.h"
@@ -49,9 +59,7 @@
 #include "ui/g_m_func.h"
 #include "ui/g_indicators.h"
 #include "ui/Load_progress.h"
-#include "C_chunk.h"
 #include "C_fstr.h"
-#include "I3D_cache.h"
 #include "Winstuff.h"
 
 #include <string.h>
@@ -860,9 +868,9 @@ static inline S_quat ReadQuatOld(C_chunk &chunk)
 // directly, no call can have been. The chunk methods' accessors (C_chunk.h) give the budget the rest of the function
 // spends. A single value is read through the chunk's ReadDword and ReadFloat, whose nested Read and Descend the budget
 // leaves out of line (PS2's the same), the light's mode too.
-// Open: a little budget before the model's chunk: the original inlines the frame name's Release, the light's cone's and
-// range's size() and the model's name[i - 1] and name = (const char *)name (all but the new buffer's operator new),
-// which ours call; the strings' copy loop's registers; most stack slots.
+// ReadHeader lets VC6 inline the five scene header reads without charging the usual cost. That leaves room for
+// the frame name's Release, the light cone and range size checks and all three accesses to the model name.
+// Open: register choices, stack slots and the sharing of chunk cleanup paths.
 // FUNCTION: GAME 0x541030
 int C_mission::OpenBin(const char *dir, uint flags)
 {
@@ -876,7 +884,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
         return OPENBIN_NOFILE;
     t_frame_map frames;
     scene->EnumFrames(cbFrameMap, (uint)&frames, ENUMF_ALL | ENUMF_BACKDROP, NULL);
-    frames[scene->GetPrimarySector()->GetName()] = scene->GetPrimarySector();
+    frames[scene->primary_sector->GetName()] = scene->primary_sector;
     frames[scene->backdrop_sector->GetName()] = scene->backdrop_sector;
     frames[scene->omni_sector->GetName()] = scene->omni_sector;
     I3D_camera *cam = scene->GetActiveCamera();
@@ -911,16 +919,16 @@ int C_mission::OpenBin(const char *dir, uint flags)
             switch (type)
             {
             case CT_VERSION:
-                chunk.Read(&version, sizeof(version));
-                chunk.Read(&version_minor, sizeof(version_minor));
+                chunk.ReadHeader(&version, sizeof(version));
+                chunk.ReadHeader(&version_minor, sizeof(version_minor));
                 break;
             case CT_MISSION_DATA:
-                chunk.Read(&unknown_0, sizeof(unknown_0) + sizeof(unknown_4));
+                chunk.ReadHeader(&unknown_0, sizeof(unknown_0) + sizeof(unknown_4));
                 break;
             case CT_BG_COLOR:
             {
                 S_vector color;
-                chunk.Read(&color, sizeof(color));
+                chunk.ReadHeader(&color, sizeof(color));
                 color = S_vector(0.0f, 0.0f, 0.0f);
                 scene->bg_color = color;
                 break;
@@ -930,7 +938,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
             case CT_CAMERA_ORTHO_SCALE:
             {
                 float value;
-                chunk.Read(&value, sizeof(value));
+                chunk.ReadHeader(&value, sizeof(value));
                 switch (type)
                 {
                 case CT_CAMERA_FOV:
@@ -1027,13 +1035,23 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                 scale = ReadVector3(chunk);
                                 obj_flags |= OBJF_SCALE;
                                 break;
-                            // The light leaves its sectors first: CT_LIGHT_SECTOR gives them
+                            // CT_LIGHT_SECTOR supplies the new list. DeleteLight unlinks both objects
+                            // and moves the last sector into the vacated slot.
                             case CT_LIGHT:
                                 if (frm && frm->GetType() == FRAME_LIGHT)
                                 {
                                     I3D_light *light = (I3D_light *)frm;
                                     while (light->sectors.size())
-                                        light->sectors[0]->DeleteLight(light);
+                                    {
+                                        I3D_sector *sector = light->sectors.begin()[0];
+                                        if (sector)
+                                            sector->DeleteLight(light);
+#if !defined(_MSC_VER) || _MSC_VER != 1200
+                                        // The original retries a null entry. Avoid spinning on a broken list.
+                                        else
+                                            break;
+#endif
+                                    }
                                     while (chunk.Size())
                                     {
                                         if (!chunk.RAscend(type))
@@ -1091,9 +1109,9 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                             else
                                             {
                                                 S_sound_light_sector s;
-                                                s.frm = light;
                                                 s.name = new char[strlen(name) + 1];
                                                 strcpy(s.name, name);
+                                                s.frm = light;
                                                 sectors.push_back(s);
                                             }
                                             break;
@@ -1262,7 +1280,8 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                             chunk.Read(&data, sizeof(data));
                                             ((I3D_sector *)frm)->SetSoundData((I3D_SECTOR_SOUND_DATA_INDEX)index, data);
                                         }
-                                        chunk.Descend();
+                                        if (!chunk.Descend())
+                                            break;
                                     }
                                     obj_flags |= OBJF_SECTOR;
                                 }
@@ -1341,7 +1360,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
                             // The file's name without its extension: an empty one removes the model. The model's frames
                             // are added to the map.
                             case CT_MODEL:
-                                if (frm && frm->GetType() == FRAME_MODEL)
+                                if (frm && frm->m_Type == FRAME_MODEL)
                                 {
                                     chunk.ReadString(name);
                                     if (!name[0])
@@ -1360,8 +1379,8 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                     }
                                     if (i)
                                         name[i - 1] = 0;
-                                    // Copied again, so the string's size is the shortened length
                                     name = (const char *)name;
+                                    // Copied again, so the string's size is the shortened length
                                     // STRING: GAME 0x63620c
                                     name += ".i3d";
                                     if (model_cache.Open((I3D_model *)frm, name, 0, NULL, NULL, NULL) >= I3D_OK)

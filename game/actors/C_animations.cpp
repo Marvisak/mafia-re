@@ -3,11 +3,11 @@
 // and the slots, SetAnim, Tick, the extended animation, the tracks' placements and StageBlendingTick; then the
 // headers' first copies (the anim cache's Create and its items' helpers, the vectors' templates).
 // The tracks' destructor (0x40dfb0, registered by 0x40dfa0) tests and sets a guard byte (0x63d2d4) of its own, as
-// C_actor's static members' do. Open: nothing names the atexit registration the initializer jumps to; the anim
-// cache's Create (0x4104f0) is as far off as the other caches' (game/I3D_cache.h).
+// C_actor's static members' do. Open: nothing names the atexit registration the initializer jumps to.
 
 // The caches' and the pedestrians' headers first: the tracks' fill and copy_backward (S_track's assignment inlined)
 // call the keys' capacity and size in the order of their names' numbers, counting what came before S_track.
+#define GAME_ANIMATION_CACHE_EXTERN_COPY
 #include "I3D_cache.h"
 #include "ai/C_person_traffic.h"
 #include "actors/C_animations.h"

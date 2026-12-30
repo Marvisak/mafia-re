@@ -27,7 +27,6 @@ struct S_dyn_pose
 // 0x401c60, which the object's constructor calls for each of the three.
 struct S_dyn_part
 {
-    S_dyn_part();
     S_dyn_pose pose;                    // 0x0
     S_vector velocity;                  // 0x4c
     S_vector rot_velocity;              // 0x58, in the world's axes
@@ -132,7 +131,7 @@ public:
     int ResolveContacts(int part);
     // The mass, the inertia and the damping from the frame's box and density (the density, the damping and the other
     // factors from Init)
-    void InitMass();
+    int InitMass();
     // The frame's place copied into the frame by a part's pose, and the rotation by its directions
     void PlaceFrame(S_dyn_pose &pose);
     // A matrix's elements within a thousand

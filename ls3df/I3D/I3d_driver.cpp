@@ -709,7 +709,7 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
 
 // GLOBAL: LS3DF 0x100bfc98
 // GLOBAL: LS3DF11 0x100bcdb8
-// $S26
+// S26
 
 // The line from each corner of a bound box to its frame's origin: 3.76's debug draw, which nothing calls in 1.2. The
 // linker drops it, but its corners and their guard stay in .bss where the original has them (after the zero vector

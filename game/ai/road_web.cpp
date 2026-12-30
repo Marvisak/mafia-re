@@ -2,7 +2,10 @@
 // constructor, docs/game-files.md): the crossings and the nodes between them, read from the mission's road.bin, and
 // the paths the traffic and the chases drive along them.
 
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #include "ai/road_web.h"
+
+#include <string.h>
 
 #include "C_chunk.h"
 #include "actors/C_actor.h"
@@ -130,6 +133,7 @@ bool C_roads::MergeData(C_chunk *chunk)
 // FUNCTION: GAME 0x55a620
 void C_roads::RecompileDistances()
 {
+    int idx;
     int i, j;
     for (i = nodes.size(); i--; )
     {
@@ -146,33 +150,34 @@ void C_roads::RecompileDistances()
             std::vector<int> path;
             ushort cur = crossings[i].conns[j];
             ushort prev = i;
-            ushort last = NEARNODE_NONE;
-            int idx = cur & NEARNODE_INDEX;
+            idx = cur & NEARNODE_INDEX;
             float dist = (crossings[i].pos - nodes[idx].pos).Magnitude();
+            ushort last = NEARNODE_NONE;
             while (true)
             {
                 if (cur & NEARNODE_FLAG)
                 {
                     nodes[idx].cross0 = i;
-                    path.push_back(idx);
+                    path.push_back(cur & NEARNODE_INDEX);
                 }
-                ushort next = nodes[idx].conns[0];
-                if (next == prev || next == NEARNODE_NONE)
-                    next = nodes[idx].conns[1];
-                if (next == prev || next == NEARNODE_NONE)
+                ushort old = cur;
+                cur = nodes[idx].conns[0];
+                if (cur == prev || cur == NEARNODE_NONE)
+                    cur = nodes[old & NEARNODE_INDEX].conns[1];
+                if (cur == prev || cur == NEARNODE_NONE)
                     break;
-                prev = cur;
-                if (next & NEARNODE_FLAG)
+                prev = old;
+                if (cur & NEARNODE_FLAG)
                 {
-                    idx = next & NEARNODE_INDEX;
-                    dist += (nodes[idx].pos - nodes[cur & NEARNODE_INDEX].pos).Magnitude();
-                    cur = next;
+                    idx = cur & NEARNODE_INDEX;
+                    // The segment between two nodes adds Z and Y before X (0x55a8e5).
+                    dist += (nodes[idx].pos - nodes[prev & NEARNODE_INDEX].pos).MagnitudeZYX();
                     continue;
                 }
-                dist += (nodes[cur & NEARNODE_INDEX].pos - crossings[next].pos).Magnitude();
-                last = next;
+                dist += (nodes[prev & NEARNODE_INDEX].pos - crossings[cur].pos).Magnitude();
+                last = cur;
                 for (uint k = path.size(); k > 0; k--)
-                    nodes[path[k - 1]].cross1 = next;
+                    nodes[path[k - 1]].cross1 = cur;
                 break;
             }
             crossings[i].lanes[j].distance = dist;
@@ -211,8 +216,12 @@ void C_roads::RecompileDistances()
         }
         if (crossings[i].conns[0] == NEARNODE_NONE)
             continue;
+        // Keep the initial and current headings together. VC6 aligns the frame to eight bytes.
+        S_vector2 heading[2];
+        S_vector2 &initial = heading[0];
+        S_vector2 &current = heading[1];
         S_vector v;
-        S_vector2 ref, cur;
+        float a[3];
         S_road_node &n0 = nodes[crossings[i].conns[0] & NEARNODE_INDEX];
         if (n0.conns[0] != NEARNODE_NONE && n0.conns[1] != NEARNODE_NONE)
         {
@@ -223,8 +232,7 @@ void C_roads::RecompileDistances()
         }
         else
             v = crossings[i].pos - n0.pos;
-        ref = S_vector2(v.x, v.z);
-        float a[3];
+        initial = S_vector2(v.x, v.z);
         ushort c;
         for (j = 1; j < ROAD_CROSSING_CONNS; j++)
         {
@@ -240,8 +248,8 @@ void C_roads::RecompileDistances()
             }
             else
                 v = n.pos - crossings[i].pos;
-            cur = S_vector2(v.x, v.z);
-            a[j - 1] = AngleTo2(cur, ref);
+            current = S_vector2(v.x, v.z);
+            a[j - 1] = AngleTo2(current, initial);
         }
         if (j > 2)
         {
@@ -326,7 +334,9 @@ void C_roads::RecompileDistances()
         }
         // Each road's angle from the one before it
         crossings[i].lanes[0].angle = 0.0f;
-        float angle, prevangle = 0.0f;
+        // The sort is finished. Reuse its first two angles for the current and previous headings.
+        float &angle = a[0], &prevangle = a[1];
+        prevangle = 0.0f;
         for (j = 1; j < ROAD_CROSSING_CONNS; j++)
         {
             if (crossings[i].conns[j] == NEARNODE_NONE)
@@ -341,8 +351,8 @@ void C_roads::RecompileDistances()
             }
             else
                 v = n.pos - crossings[i].pos;
-            cur = S_vector2(v.x, v.z);
-            angle = AngleTo2(cur, ref);
+            current = S_vector2(v.x, v.z);
+            angle = AngleTo2(current, initial);
             crossings[i].lanes[j].angle = angle + PI - prevangle;
             prevangle = angle + PI;
         }
@@ -903,10 +913,36 @@ bool C_roads::FindPath(ushort from, ushort to, std::vector<ushort> &path)
     return true;
 }
 
+// The original keeps the connection slots in the sort below as a value load plus an explicit indexed store rather
+// than through a reference local. This dead guarded inline (every call passes constant 0) spends the inliner's
+// budget so that shape survives; the guard folds away, so no instruction survives at n = 0.
+static inline void SpendInlineBudget(int n)
+{
+    if (n)
+    {
+        S_vector(0.0f, 0.0f, 0.0f).Magnitude2();
+    }
+}
+
 // Selection sort of the nodes by x; each swap renumbers the roads' references to the two nodes
 // FUNCTION: GAME 0x55c890
 void C_roads::SortNodesByX()
 {
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
+    SpendInlineBudget(0);
     if (IsSorted())
         return;
     for (uint i = 0; i < nodes.size(); i++)
@@ -925,26 +961,26 @@ void C_roads::SortNodesByX()
         {
             for (int e = ROAD_NODE_CONNS; e--;)
             {
-                ushort &end = nodes[n].conns[e];
+                ushort end = nodes[n].conns[e];
                 if (end == a)
-                    end = b;
+                    nodes[n].conns[e] = b;
                 else if (end == b)
-                    end = a;
+                    nodes[n].conns[e] = a;
             }
         }
         for (int c = crossings.size(); c--;)
         {
             for (int e = ROAD_CROSSING_CONNS; e--;)
             {
-                ushort &conn = crossings[c].conns[e];
+                ushort conn = crossings[c].conns[e];
                 if (conn == a)
-                    conn = b;
+                    crossings[c].conns[e] = b;
                 else if (conn == b)
-                    conn = a;
+                    crossings[c].conns[e] = a;
             }
         }
         S_road_node *tmp = new S_road_node;
-        *tmp = nodes[i];
+        memcpy(tmp, &nodes[i], sizeof(*tmp));
         nodes[i] = nodes[min];
         nodes[min] = *tmp;
         delete tmp;

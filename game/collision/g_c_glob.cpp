@@ -4,7 +4,13 @@
 // function, the level's loading, the moving objects' grid and the box test. PS2's PreallocPrepare, its first function,
 // isn't on the PC.
 
+// The `sq` sums of _TestDBox's three inlined Normalize calls (original 0x5c49b2 loads/squares z, then y, then x;
+// the header's plain Normalize emits (x2 + y2) + z2). This TU is the switch's only definer; see S_vector::
+// NormalizeStepwiseYZX in I3d_math.h. attempt/mafia-re cycle 1528 measured the donor's same device at 97.27 -> 98.21
+// object, 97.08 -> 98.02 linked.
+#define GAME_S_VECTOR_NORMALIZE_YZX
 #include "collision/g_c_glob.h"
+#include "vc6_inlining.h"
 
 #include "mission/Mission.h"
 #include "rw_data.h"
@@ -390,6 +396,34 @@ void g_collision::DynErase(tDynamicCollObject *obj)
     }
 }
 
+// Use VC6 vector members through pointers to members, keeping the cell type unchanged.
+struct t_dyn_cell_objects : std::vector<tDynamicCollObject *>
+{
+    static void reserve_exact(std::vector<tDynamicCollObject *> &items, size_type n)
+    {
+#if _MSC_VER == 1200
+        // Keep the sequence from VC98/Include/VECTOR::reserve, including the final size()
+        // calculation, which VC6 expands here. Use the standard implementation on other compilers.
+        if (items.capacity() < n)
+        {
+            iterator &first = items.*(&t_dyn_cell_objects::_First);
+            iterator &last = items.*(&t_dyn_cell_objects::_Last);
+            iterator &end = items.*(&t_dyn_cell_objects::_End);
+            allocator_type &alloc = items.*(&t_dyn_cell_objects::allocator);
+            iterator s = alloc.allocate(n, (void *)0);
+            (items.*(&t_dyn_cell_objects::_Ucopy))(first, last, s);
+            (items.*(&t_dyn_cell_objects::_Destroy))(first, last);
+            alloc.deallocate(first, end - first);
+            end = s + n;
+            last = s + (first == 0 ? 0 : last - first);
+            first = s;
+        }
+#else
+        items.reserve(n);
+#endif
+    }
+};
+
 // The object moved into the cell of its sphere's position, where that isn't the one it is in
 // FUNCTION: GAME 0x5c3ac0
 void g_collision::DynUpdate(tDynamicCollObject *obj)
@@ -428,7 +462,7 @@ void g_collision::DynUpdate(tDynamicCollObject *obj)
         else
         {
             cell = new tDynamicPolicko;
-            cell->objects.reserve(8);
+            t_dyn_cell_objects::reserve_exact(cell->objects, 8);
         }
         dyn_grid->cells[x + y * dyn_grid->width] = cell;
         cell->x = x;
@@ -476,10 +510,12 @@ void g_collision::DynWipeOut()
         {
             for (uint x = 0; x < dyn_grid->width; x++)
             {
-                if (dyn_grid->cells[x + y * dyn_grid->width] &&
-                    dyn_grid->cells[x + y * dyn_grid->width]->objects.size())
+                if (!dyn_grid->cells[x + y * dyn_grid->width])
+                    continue;
+                std::vector<tDynamicCollObject *> &objects = dyn_grid->cells[x + y * dyn_grid->width]->objects;
+                if (objects.size())
                 {
-                    dyn_grid->cells[x + y * dyn_grid->width]->objects.clear();
+                    objects.clear();
                     dyn_queue.push_back(dyn_grid->cells[x + y * dyn_grid->width]);
                     dyn_grid->cells[x + y * dyn_grid->width] = NULL;
                 }
@@ -762,15 +798,16 @@ bool g_collision::_TestDBox(const I3D_bbox &bbox, const S_matrix &m0, const S_ma
     S_vector h = (v1 + v2) * 0.5f;
     S_vector e1 = dir.Cross(h);
     S_vector e2 = e1.Cross(e0);
-    e0.Normalize();
-    e1.Normalize();
-    e2.Normalize();
+    e0.NormalizeStepwiseYZX();
+    e1.NormalizeStepwiseYZX();
+    e2.NormalizeStepwiseYZX();
     S_vector corners[8];
     int k;
     GetCorners(bbox, corners);
     corners[0] *= m0;
-    p.bbox.min = corners[0];
-    p.bbox.max = corners[0];
+    p.bbox.min.x = p.bbox.max.x = corners[0].x;
+    p.bbox.min.y = p.bbox.max.y = corners[0].y;
+    p.bbox.min.z = p.bbox.max.z = corners[0].z;
     for (k = 1; k < 8; k++)
     {
         corners[k] *= m0;
@@ -787,6 +824,8 @@ bool g_collision::_TestDBox(const I3D_bbox &bbox, const S_matrix &m0, const S_ma
         MinMax(corners[k].y, p.bbox.min.y, p.bbox.max.y);
     }
     p.center = (bbox.max + bbox.min) * 0.5f * m1;
+    // Keep the vector constructors in the two radius calculations out of line.
+    VC6_LIMIT_INLINING(1);
     p.radius = (p.center - corners[7]).Dot(p.center - corners[7]);
     p.center2 = p.center + v2 * 20.0f;
     p.radius2 = (p.center2 - corners[7]).Dot(p.center2 - corners[7]);

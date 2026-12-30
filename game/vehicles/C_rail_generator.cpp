@@ -1,7 +1,7 @@
 // The rail vehicles' generator (PS2 C_rail_generator.cpp), file 87 of docs/game-files.md: 0x596420-0x5983dc, in PS2's
 // order: the statics' initializers, then the generator. GameInit has PS2's InitTracks and CreateTracks inlined, GameDone
 // DoneTracks; PS2's GetFreeMetro, GetFreeRailHuman, ISFree, ChangeSceneInit/Done and Get*TracksCount have no PC copy.
-// Open: GameInit's registers and frame slots and its first push_back's budget, AI's S_vector constructors (the budget).
+// Open: GameInit's frame slots, AI's S_vector constructors (the budget).
 
 #include "vehicles/C_rail_generator.h"
 
@@ -93,7 +93,9 @@ inline C_web_path *C_rail_generator::GetCheckpoints()
 // FUNCTION: GAME 0x596860
 void C_rail_generator::GameInit()
 {
-    uint i;
+    // The track and passenger loops reuse the two vehicle counters.
+    uint k;
+    uint i, m;
     for (i = 0; i < num_vehicles; i++)
     {
         // STRING: GAME 0x636eec
@@ -101,7 +103,7 @@ void C_rail_generator::GameInit()
         if (!model)
         {
             model = (I3D_model *)::driver->CreateFrame(FRAME_MODEL);
-            if (model_cache.Open(model, "salina.i3d", 0, NULL, NULL, NULL) != I3D_OK)
+            if (model_cache.OpenFrame(model, "salina.i3d", 0, NULL, NULL, NULL) != I3D_OK)
             {
                 model->Release();
                 model = NULL;
@@ -109,7 +111,7 @@ void C_rail_generator::GameInit()
         }
         if (model)
         {
-            char name[24];
+            char name[20];
             // STRING: GAME 0x636ee0
             sprintf(name, "Salina%u", i);
             model->SetName(name);
@@ -119,7 +121,11 @@ void C_rail_generator::GameInit()
             {
                 tram->SetNumWagons(0);
                 tram->GameInit();
-                actor_tram.push_back(tram);
+                // Both inserts call the single-element overload (0x4824c0), as does the track below.
+                std::vector<C_railway *>::iterator tail = actor_tram.end();
+#pragma inline_depth(0)
+                actor_tram.insert(tail, tram);
+#pragma inline_depth()
             }
             else
             {
@@ -128,7 +134,7 @@ void C_rail_generator::GameInit()
             }
         }
     }
-    for (i = 0; i < num_vehicles; i++)
+    for (m = 0; m < num_vehicles; m++)
     {
         I3D_model *model = act_mission->FrmActBuff_GetModel("metro.i3d");
         if (!model)
@@ -142,9 +148,9 @@ void C_rail_generator::GameInit()
         }
         if (model)
         {
-            char name[24];
+            char name[20];
             // STRING: GAME 0x636ed8
-            sprintf(name, "metro%u", i);
+            sprintf(name, "metro%u", m);
             model->SetName(name);
             model->SetOn(false);
             C_railway *train = new C_railway;
@@ -163,7 +169,8 @@ void C_rail_generator::GameInit()
     }
     // The tracks: the closed way through each stop (WEBF_STOP), the other plain stops on it taken off the list
     std::vector<C_web_node *> nodes;
-    for (i = 0; i < GetCheckpoints()->NumNodes(); i++)
+    uint num_nodes;
+    for (i = 0; (num_nodes = GetCheckpoints()->NumNodes(), i < num_nodes); i++)
     {
         C_web_node *node = &GetCheckpoints()->nodes[i];
         if (node->flags & WEBF_STOP)
@@ -189,10 +196,13 @@ void C_rail_generator::GameInit()
         {
             if (cur->id == RAIL_METRO_ID)
                 track->metro = true;
-            track->nodes.push_back(cur);
+            std::vector<C_web_node *>::iterator tail = track->nodes.end();
+#pragma inline_depth(0)
+            track->nodes.insert(tail, cur);
+#pragma inline_depth()
             if (cur->flags == WEBF_STOP)
             {
-                for (uint k = 0; k < nodes.size(); k++)
+                for (k = 0; k < nodes.size(); k++)
                 {
                     if (nodes[k] == cur)
                     {
@@ -214,13 +224,13 @@ void C_rail_generator::GameInit()
             delete track;
     }
     // The semaphores: the nodes of a tram's track nearest the road crossings with a light
-    for (uint t = 0; t < rail_tracks.size(); t++)
+    for (i = 0; i < rail_tracks.size(); i++)
     {
-        if (rail_tracks[t]->metro)
+        if (rail_tracks[i]->metro)
             continue;
-        for (int c = 0; c < (int)act_mission->GetRoads()->crossings.size(); c++)
+        for (m = 0; (int)m < (int)act_mission->GetRoads()->crossings.size(); m++)
         {
-            S_road_crossing *crossing = &act_mission->GetRoads()->crossings[(ushort)c];
+            S_road_crossing *const &crossing = &act_mission->GetRoads()->crossings[(ushort)m];
             if (!crossing->semaphore)
                 continue;
             for (int k = 0; k < 4; k++)
@@ -228,27 +238,34 @@ void C_rail_generator::GameInit()
                 ushort cn = crossing->conns[k];
                 if (cn == NEARNODE_NONE)
                     continue;
-                if (!rail_tracks[t]->nodes.size())
+                if (!rail_tracks[i]->nodes.size())
                     continue;
                 S_road_node *rn = &act_mission->GetRoads()->nodes[cn & NEARNODE_INDEX];
-                C_web_node *best = rail_tracks[t]->nodes[0];
-                float best_len = (rn->pos - best->GetPos()).Magnitude2();
-                for (uint n = 0; n < rail_tracks[t]->nodes.size(); n++)
                 {
-                    C_web_node *cur = rail_tracks[t]->nodes[n];
-                    float len = (rn->pos - cur->GetPos()).Magnitude2();
-                    if (best_len > len)
+                    C_web_node *best = rail_tracks[i]->nodes[0];
+                    float best_len = (rn->pos - best->GetPos()).Magnitude2();
+                    for (uint n = 0; n < rail_tracks[i]->nodes.size(); n++)
                     {
-                        best_len = len;
-                        best = cur;
+                        C_web_node *cur = rail_tracks[i]->nodes[n];
+                        const S_vector delta = rn->pos - cur->GetPos();
+                        float len = delta.z * delta.z;
+                        len += delta.y * delta.y;
+                        len += delta.x * delta.x;
+                        if (best_len > len)
+                        {
+                            best_len = len;
+                            best = cur;
+                        }
                     }
-                }
-                float angle = (crossing->pos - rn->pos).AngleTo(best->GetPos() - GetPrevTrackNode(best)->GetPos());
-                if (best_len < 6.0f && angle > -.5f && angle < .5f)
-                {
-                    best->flags |= WEBF_SEMAPHORE;
-                    S_rail_semaphore *sema = new S_rail_semaphore(crossing, best);
-                    C_railway::semaphores.push_back(sema);
+                    const S_vector track_dir = best->GetPos() - GetPrevTrackNode(best)->GetPos();
+                    const S_vector approach = crossing->pos - rn->pos;
+                    float angle = approach.AngleTo(track_dir);
+                    if (best_len < 6.0f && angle > -.5f && angle < .5f)
+                    {
+                        best->flags |= WEBF_SEMAPHORE;
+                        S_rail_semaphore *sema = new S_rail_semaphore(crossing, best);
+                        C_railway::semaphores.push_back(sema);
+                    }
                 }
             }
         }
@@ -260,9 +277,10 @@ void C_rail_generator::GameInit()
         if (gen->GetType() != ACTOR_TRAFFIC_GENERATOR)
             continue;
         gen->no_range = true;
-        for (uint p = 0; p < max_person_count; p++)
+        for (m = 0; m < max_person_count; m++)
         {
-            const char *model_name = gen->models[rnd(gen->num_models)];
+            int model_index = rnd(gen->num_models);
+            const char *model_name = gen->models[model_index];
             I3D_model *mdl = act_mission->FrmActBuff_GetModel(model_name);
             if (!mdl)
             {
@@ -270,7 +288,7 @@ void C_rail_generator::GameInit()
                 if (model_cache.Open(mdl, model_name, 0, NULL, NULL, NULL) != I3D_OK)
                 {
                     mdl->Release();
-                    mdl = NULL;
+                    continue;
                 }
             }
             if (!mdl)
@@ -283,9 +301,9 @@ void C_rail_generator::GameInit()
                 if (strlen(prop) > 3)
                 {
                     strupr(prop);
-                    // The letters are the police's and the mafioso's kinds (TRAFFIC_KIND_*, which the pedestrians read
-                    // at [2]); this tests a seventh letter (the pedestrians' properties have six)
-                    if (prop[6] == 'B' || prop[6] == 'D' || prop[6] == 'E')
+                    // As in C_railway, the third letter excludes the police and the mafioso. The argument to
+                    // strupr is still on the stack at the load from [esp+0xbe] at 0x5976e4.
+                    if (prop[2] == 'B' || prop[2] == 'D' || prop[2] == 'E')
                     {
                         mdl->Release();
                         continue;
@@ -537,7 +555,7 @@ C_railway *C_rail_generator::GetFreeTram()
 // $E62
 
 // SYNTHETIC: GAME 0x5983b0
-// $E73
+// $E74
 
 // SYNTHETIC: GAME 0x5983d0
-// $E72
+// $E73

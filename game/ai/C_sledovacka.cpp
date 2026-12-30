@@ -3,12 +3,11 @@
 // game's Init and Done call, HoniMiHoNekdoZKanclu, the AI's AddCarHunt, AddCarEscape and AddCarMoveTo, RemoveCar, the
 // path's RecompilePath and PreparePath, TickDriver and Tick, which the game's Tick calls, the status' functions,
 // VypicujMiToyotu, which C_game::InvalidateActor calls, DevaaateeeZasNeznaCas and the saved game's three. Open:
-// RecompilePath's frame (the original's ebp frame aligned to 8, whose trigger isn't known), SaveGameSave's and
-// SaveGameLoad's registers, AddCarEscape's (car and this swapped), and Tick: at 18 KB it is in VC6's large-function
-// regime, where more source means less inlining at the end. The original calls helpers out of line from the 0x800
-// branch's side search on (its first, an S_vector operator- at 0x4a76fc) that ours inlines; what it had more of before
-// that is most likely inline calls (accessors) rather than source. Its frame is 0x714, the original's 0x744.
+// RecompilePath's lane loop and register allocation, SaveGameSave's and
+// SaveGameLoad's registers, AddCarEscape's (car and this swapped), and the side searches' registers in Tick.
 
+#define GAME_S_VECTOR_NORMALIZE_STEPWISE
+#define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #include "ai/C_sledovacka.h"
 
 #include "actors/C_actor.h"
@@ -22,6 +21,7 @@
 #include "ui/g_indicators.h"
 #include "vehicles/C_car.h"
 #include "vehicles/C_trf_c.h"
+#include "vc6_inlining.h"
 
 // The moving objects the chases' lines ahead leave out (the name is ours)
 #define CHASE_COLL_FLAGS (DYNCOLLF_UPPER | DYNCOLLF_HUMAN | DYNCOLLF_BOTTLE | DYNCOLLF_PHTHING)
@@ -296,9 +296,8 @@ bool C_sledovacka::AddCarEscape(C_car *car, C_actor *target, const S_vector &pos
 
 // A car sent to pos, as PS2's: false for no car or a car already chased with. Backwards (the script's VZAD), it
 // drives straight there (SLEDF_MOVE_BACKWARDS: a path of two nodes, its place and pos); else along the roads
-// (SLEDF_MOVE_ROADS, with flags'
-// SLEDF_NATVRDO): the roads' nodes between the road nodes nearest to the car and to pos, the first and the last
-// dropped where the car or pos lies between them and the next, then the car's place before them and pos after.
+// (SLEDF_MOVE_ROADS with SLEDF_NATVRDO from flags). The nodes run between the ones nearest the car and pos, with the
+// first and last dropped if the car or pos lies between them and the next. The car's place and pos cap the path.
 // FUNCTION: GAME 0x4a1220
 bool C_sledovacka::AddCarMoveTo(C_car *car, const S_vector &pos, bool backwards, bool stop, uint flags)
 {
@@ -335,7 +334,7 @@ bool C_sledovacka::AddCarMoveTo(C_car *car, const S_vector &pos, bool backwards,
         node.speed = 2.5f;
         node.reach_radius = 2.0f;
         node.priority = true;
-        e.driver->GetPath().clear();
+        e.driver->path.clear();
         e.driver->path.push_back(node);
         node.pos[0] = pos;
         e.driver->path.push_back(node);
@@ -343,11 +342,13 @@ bool C_sledovacka::AddCarMoveTo(C_car *car, const S_vector &pos, bool backwards,
         e.driver->SetState(DRIVER_STATE_REVERSE_TO_NODE);
         return true;
     }
-    e.flags = SLEDF_MOVE_ROADS | (flags & SLEDF_NATVRDO);
+    // A separate mode lets VC6 share the setup for both inserts before the branch at 0x4a1366.
+    uint mode = SLEDF_MOVE_ROADS | (flags & SLEDF_NATVRDO);
+    e.flags = mode;
     elements.push_back(e);
-    e.driver->GetPath().clear();
+    e.driver->path.clear();
     if (!road_net)
-        road_net = act_mission->roads;
+        road_net = act_mission->GetRoads();
     ushort from = road_net->GetNearNode(car->GetPos()) | NEARNODE_FLAG;
     ushort to = road_net->GetNearNode(pos) | NEARNODE_FLAG;
     if (from != NEARNODE_NONE && to != NEARNODE_NONE)
@@ -446,6 +447,10 @@ bool C_sledovacka::AddCarMoveTo(C_car *car, const S_vector &pos, bool backwards,
     return true;
 }
 
+// The ret at 0x4a1c1e ends the 2,561-byte function. The next 15 bytes align RemoveCar.
+// GLOBAL: GAME 0x4a1c21
+// C_sledovacka_AddCarMoveTo_unknown_4a1c21
+
 // The car let go: what the chase changed back (its horn, its collisions on, the brakes unless its driver died, its
 // level where the tables change or in vole modes 3 and 4), then its element and its driver gone (PS2's the same)
 // FUNCTION: GAME 0x4a1c30
@@ -499,6 +504,7 @@ bool C_sledovacka::RecompilePath(int index)
 {
     std::vector<S_car_node> &path = elements[index].driver->GetPath();
     int i;
+    uint k, lane;
     for (i = 0; i < path.size(); i++)
     {
         if (path[i].road_node & NEARNODE_FLAG)
@@ -509,7 +515,11 @@ bool C_sledovacka::RecompilePath(int index)
             path[i].reach_radius = 2.5f;
         else
             path[i].reach_radius = 4.1f;
-        path[i].pos[0] = road_net->GetPos(path[i].road_node);
+        // At 0x4a1e70 the selected position is copied directly into the first lane.
+        S_car_node &node = path[i];
+        node.pos[0] = (node.road_node & NEARNODE_FLAG)
+            ? road_net->GetNodes()[node.road_node & NEARNODE_INDEX].pos
+            : road_net->GetCrossings()[node.road_node].pos;
         path[i].pos[1] = path[i].pos[0];
         path[i].pos[2] = path[i].pos[0];
         path[i].pos[3] = path[i].pos[0];
@@ -542,13 +552,12 @@ bool C_sledovacka::RecompilePath(int index)
                 path[i].fixed = true;
         }
         S_vector2 pts[2];
-        int k;
-        for (k = 0; k < 2; k++)
+        for (k = 0; (int)k < 2; k++)
         {
             S_vector p = road_net->GetPos(path[ends[k]].road_node);
             pts[k] = S_vector2(p.x, p.z);
         }
-        S_vector2 dir = pts[1] - pts[0];
+        const S_vector2 &dir = pts[1] - pts[0];
         S_vector2 n(dir.y, -dir.x);
         float len = n.Magnitude();
         if (len > MRG_ZERO)
@@ -561,17 +570,17 @@ bool C_sledovacka::RecompilePath(int index)
         float offset = 0.0f;
         int num = 0;
         int num2 = 0;
-        bool no_23 = true;
+        volatile bool no_23 = true;
         bool no_lanes = true;
-        for (k = 0; k < 4; k++)
+        for (lane = 0; (int)lane < 4; lane++)
         {
-            if (lanes->lane[k].type == LANE_TRAFFIC || lanes->lane[k].type == LANE_SIDE)
+            if (lanes->lane[lane].type == LANE_TRAFFIC || lanes->lane[lane].type == LANE_SIDE)
             {
                 no_23 = false;
                 no_lanes = false;
                 break;
             }
-            if (lanes->lane[k].type == LANE_INNER)
+            if (lanes->lane[lane].type == LANE_INNER)
                 no_lanes = false;
         }
         if (no_lanes)
@@ -584,21 +593,25 @@ bool C_sledovacka::RecompilePath(int index)
         }
         else
         {
-            for (k = 0; k < 4; k++)
+            for (lane = 0; (int)lane < 4; lane++)
             {
-                if (lanes->lane[k].type == LANE_TRAFFIC || lanes->lane[k].type == LANE_SIDE || no_23 && lanes->lane[k].type == LANE_INNER)
+                // VC6 saves the lane type at 0x4a21ba before testing the traffic flag.
+                const uchar &kind = (uchar)lanes->lane[lane].type;
+                volatile uchar saved_kind = kind;
+                if (kind == LANE_TRAFFIC || kind == LANE_SIDE || (no_23 && saved_kind == LANE_INNER))
                 {
-                    offset += lanes->lane[k].width * 0.5f;
+                    offset += lanes->lane[lane].width * 0.5f;
                     S_vector2 off = n * offset;
                     path[i].pos[num].x += off.x;
                     path[i].pos[num].z += off.y;
-                    path[i].lane[num++] = k;
-                    offset += lanes->lane[k].width * 0.5f;
-                    if (lanes->lane[k].type == LANE_TRAFFIC)
+                    // The lane number is read back from its own slot at 0x4a2208.
+                    path[i].lane[num++] = (const volatile uint &)lane;
+                    offset += lanes->lane[lane].width * 0.5f;
+                    if (lanes->lane[lane].type == LANE_TRAFFIC)
                         num2++;
                 }
                 else
-                    offset += lanes->lane[k].width;
+                    offset += lanes->lane[lane].width;
             }
         }
         path[i].cur_lane = 0;
@@ -607,45 +620,48 @@ bool C_sledovacka::RecompilePath(int index)
     }
     // A crossing: each lane's position where the line along the previous two nodes meets the line along the next two
     S_vector p;
-    S_vector2 a, b, c, d, r;
-    for (i = 2; i < path.size(); i++)
+    // As in the traffic cars, two pairs of points and directions share an array with the intersection.
     {
-        if (!path[i].fixed && i < path.size() - 2)
+        S_vector2 v[5];
+        for (i = 2; i < path.size(); i++)
         {
-            p = elements[index].driver->GetPath()[i - 1].pos[elements[index].driver->GetPath()[i - 1].cur_lane];
-            a = S_vector2(p.x, p.z);
-            p -= elements[index].driver->GetPath()[i - 2].pos[elements[index].driver->GetPath()[i - 2].cur_lane];
-            b = S_vector2(p.x, p.z);
-            for (int k = 0; k < elements[index].driver->GetPath()[i + 1].num_lanes; k++)
+            if (!path[i].fixed && i < path.size() - 2)
             {
-                p = elements[index].driver->GetPath()[i + 1].pos[k];
-                c = S_vector2(p.x, p.z);
-                p = path[i + 1].pos[k] - path[i + 2].pos[k];
-                d = S_vector2(p.x, p.z);
-                float angle = (float)fabs(AngleTo2(d, b));
-                if (angle < 2.65f && angle > 0.35f)
+                p = elements[index].driver->GetPath()[i - 1].pos[elements[index].driver->GetPath()[i - 1].cur_lane];
+                v[0] = S_vector2(p.x, p.z);
+                p -= elements[index].driver->GetPath()[i - 2].pos[elements[index].driver->GetPath()[i - 2].cur_lane];
+                v[1] = S_vector2(p.x, p.z);
+                for (k = 0; (int)k < elements[index].driver->GetPath()[i + 1].num_lanes; k++)
                 {
-                    r.Intersection(a, b, c, d);
-                    // A sharp turn: nearer to the lanes' nodes
-                    if (angle < 1.35f)
+                    p = elements[index].driver->GetPath()[i + 1].pos[k];
+                    v[2] = S_vector2(p.x, p.z);
+                    p = path[i + 1].pos[k] - path[i + 2].pos[k];
+                    v[3] = S_vector2(p.x, p.z);
+                    float angle = (float)fabs(AngleTo2(v[3], v[1]));
+                    if (angle < 2.65f && angle > 0.35f)
                     {
-                        d = c - r;
-                        d *= 0.55f;
-                        b = a - r;
-                        b *= 0.1f;
-                        r += b;
-                        r += d;
+                        v[4].Intersection(v[0], v[1], v[2], v[3]);
+                        // A sharp turn: nearer to the lanes' nodes
+                        if (angle < 1.35f)
+                        {
+                            v[3] = v[2] - v[4];
+                            v[3] *= 0.55f;
+                            v[1] = v[0] - v[4];
+                            v[1] *= 0.1f;
+                            v[4] += v[1];
+                            v[4] += v[3];
+                        }
+                        p.x = v[4].x;
+                        p.z = v[4].y;
+                        p.y = path[i].pos[k].y;
+                        path[i].pos[k] = p;
                     }
-                    p.x = r.x;
-                    p.z = r.y;
-                    p.y = path[i].pos[k].y;
-                    path[i].pos[k] = p;
                 }
+                path[i].fixed = true;
             }
-            path[i].fixed = true;
         }
     }
-    // The semaphores: the node before a crossing that has one waits at its phase
+    // The semaphores: the node before v[0] crossing that has one waits at its phase
     for (i = path.size(); i--;)
     {
         if (!(path[i].road_node & NEARNODE_FLAG) && i > 0 && road_net->GetCrossings()[path[i].road_node].semaphore)
@@ -673,7 +689,7 @@ bool C_sledovacka::RecompilePath(int index)
     // Each lane's distance from the previous node's position on it
     for (i = 0; i < path.size() - 1; i++)
     {
-        for (int k = path[i + 1].num_lanes; k--;)
+        for (k = path[i + 1].num_lanes; k--;)
             path[i + 1].distance[k] = (path[i].pos[k] - path[i + 1].pos[k]).Magnitude();
     }
     return true;
@@ -942,6 +958,8 @@ void C_sledovacka::TickDriver(int index, uint time)
 // FUNCTION: GAME 0x4a3e70
 void C_sledovacka::Tick(uint time)
 {
+    // The first side search at 0x4a76fc calls the vector subtraction out of line.
+    VC6_INLINE_BUDGET(53, elements.size());
     if (time > 83)
         time = 83;
     int i;
@@ -967,7 +985,7 @@ void C_sledovacka::Tick(uint time)
         bool near_target = false;
         if (e.flags & SLEDF_ROADS)
         {
-            if (e.driver->next_node >= e.driver->GetPath().size() - 1 || !e.driver->GetPath().size())
+            if (e.driver->next_node >= e.driver->path.size() - 1 || !e.driver->path.size())
             {
                 ushort from = road_net->GetNearNode(e.car->GetPos()) | NEARNODE_FLAG;
                 ushort to;
@@ -979,39 +997,43 @@ void C_sledovacka::Tick(uint time)
                 {
                     std::vector<ushort> path;
                     road_net->FindPath(from, to, path);
-                    e.driver->GetPath().clear();
+                    e.driver->path.clear();
                     for (uint j = 0; j < path.size(); j++)
                     {
                         S_car_node node;
                         memset(&node, 0, sizeof(node));
+                        std::vector<S_car_node> *nodes = &e.driver->path;
                         node.road_node = path[j];
-                        e.driver->GetPath().push_back(node);
+                        std::vector<S_car_node>::iterator pos = nodes->end();
+#pragma inline_depth(0)
+                        nodes->insert(pos, node);
+#pragma inline_depth()
                     }
                     if (PreparePath(i))
                     {
                         if (!RecompilePath(i))
                         {
-                            e.driver->GetPath().clear();
+                            e.driver->path.clear();
                             e.driver->next_node = 0;
                         }
                     }
                     else
                     {
-                        e.driver->GetPath().clear();
+                        e.driver->path.clear();
                         e.driver->next_node = 0;
                     }
-                    for (int k = e.driver->GetPath().size(); k--;)
-                        e.driver->GetPath()[k].speed = 1000.0f;
+                    for (int k = e.driver->path.size(); k--;)
+                        e.driver->path[k].speed = 1000.0f;
                     S_car_node node;
                     memset(&node, 0, sizeof(node));
-                    node.pos[0] = e.car->GetVehiclePos();
+                    node.pos[0] = e.car->world_pos;
                     node.cur_lane = 0;
                     node.num_lanes = 1;
                     node.num_type2 = 1;
                     node.speed = 1000.0f;
                     node.reach_radius = 1.5f;
                     node.priority = true;
-                    e.driver->GetPath().insert(e.driver->GetPath().begin(), node);
+                    e.driver->path.insert(e.driver->path.begin(), node);
                     if (!e.chased)
                     {
                         node.cur_lane = 0;
@@ -1144,7 +1166,10 @@ void C_sledovacka::Tick(uint time)
             {
                 if (e.car->GetWheel(n)->flags & WHEELF_DROPPED_OUT)
                 {
-                    e.status = near_target ? STATUS_DONE : STATUS_FAILED;
+                    if (near_target)
+                        e.status = STATUS_DONE;
+                    else
+                        e.status = STATUS_FAILED;
                     break;
                 }
             }
@@ -1186,7 +1211,7 @@ void C_sledovacka::Tick(uint time)
                     if (e.chased->GetType() == ACTOR_CAR)
                         dist = (node.pos[0] - ((C_car *)e.chased)->world_pos).Magnitude();
                     else
-                        dist = (node.pos[0] - e.chased->GetWorldPos()).Magnitude();
+                        dist = (node.pos[0] - e.chased->GetWorldPos()).MagnitudeXYZ();
                     if (dist > max_dist)
                     {
                         if (e.chased->GetType() == ACTOR_CAR)
@@ -1219,9 +1244,10 @@ void C_sledovacka::Tick(uint time)
                         if (e.chased->GetType() == ACTOR_CAR)
                             dir = ((C_car *)e.chased)->world_pos - e.car->world_pos;
                         else
-                            dir = (e.chased->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f)) - e.car->GetVehiclePos();
-                        if (dir.Magnitude() < 100.0f &&
-                            !gifCollision.TestLineHStatic(e.car->GetVehiclePos(), dir, NULL, NULL, 0))
+                            dir = (e.chased->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f)) - e.car->world_pos;
+                        // At 0x4a4fd0 the distance test adds X and Y before Z.
+                        if (dir.MagnitudeXYZ() < 100.0f &&
+                            !gifCollision.TestLineHStatic(e.car->world_pos, dir, NULL, NULL, 0))
                         {
                             e.timer = 0;
                             e.limit2 = 100000.0f;
@@ -1264,7 +1290,7 @@ void C_sledovacka::Tick(uint time)
                 else
                     dist = 8.0f;
                 dist *= dist;
-                if ((node.pos[0] - e.car->GetVehiclePos()).Magnitude2() < dist)
+                if ((node.pos[0] - e.car->world_pos).Magnitude2() < dist)
                 {
                     e.timer = 0;
                     e.timer2 = 0;
@@ -1278,7 +1304,7 @@ void C_sledovacka::Tick(uint time)
             // Further than 100 m away the car is invisible, without its dynamic collisions
             if (e.chased)
             {
-                if (!e.car->GetRendered() && (e.chased->GetWorldPos() - e.car->GetVehiclePos()).Magnitude2() > 10000.0f)
+                if (!e.car->GetRendered() && (e.chased->GetWorldPos() - e.car->world_pos).Magnitude2() > 10000.0f)
                 {
                     e.car->invisible = true;
                     e.car->SetDynamicCollsOff(true);
@@ -1291,7 +1317,7 @@ void C_sledovacka::Tick(uint time)
             }
             else
             {
-                if (!e.car->GetRendered() && (e.target_pos - e.car->GetVehiclePos()).Magnitude2() > 10000.0f)
+                if (!e.car->GetRendered() && (e.target_pos - e.car->world_pos).Magnitude2() > 10000.0f)
                 {
                     e.car->invisible = true;
                     e.car->SetDynamicCollsOff(true);
@@ -1315,7 +1341,7 @@ void C_sledovacka::Tick(uint time)
             e.car->SetShowEnergy(show);
             if (e.chased)
             {
-                if ((e.chased->GetWorldPos() - e.car->GetVehiclePos()).Magnitude2() < 2500.0f)
+                if ((e.chased->GetWorldPos() - e.car->world_pos).Magnitude2() < 2500.0f)
                     near_target = true;
             }
             else
@@ -1364,7 +1390,7 @@ void C_sledovacka::Tick(uint time)
                 node.speed = 1000.0f;
                 node.reach_radius = 2.0f;
                 node.priority = true;
-                e.driver->GetPath().clear();
+                e.driver->path.clear();
                 e.driver->path.push_back(node);
                 float max_dist;
                 if (e.chased && e.chased->GetType() == ACTOR_CAR && e.car->GetSpeed() > 8.0f)
@@ -1423,14 +1449,14 @@ void C_sledovacka::Tick(uint time)
                     e.car->collision_actor = NULL;
                     if (stopped == e.chased && dist_sq < 64.0f)
                     {
-                        e.car->SetCollisionActor(e.chased);
+                        e.car->collision_actor = e.chased;
                         e.car->SetBrake(1.0f);
                         e.flags &= ~SLEDF_ROBERTEK_ONCE;
                     }
                     if (e.flags & SLEDF_ROBERTEK)
                     {
-                        bool found1 = false;
                         bool found2 = false;
+                        bool found1 = false;
                         bool found3 = false;
                         for (int j = elements.size(); j--;)
                         {
@@ -1529,7 +1555,7 @@ void C_sledovacka::Tick(uint time)
                                 {
                                     e.driver->path[1].pos[0] = node.pos[0];
                                     e.driver->path[1].distance[0] =
-                                        (node.pos[0] - e.driver->path[0].pos[0]).Magnitude();
+                                        (node.pos[0] - e.driver->path[0].pos[0]).MagnitudeXYZ();
                                     if (e.flags & SLEDF_BOKOVKA)
                                     {
                                         if ((((C_car *)e.chased)->GetAIPos(true) - e.car->GetAIPos(true))
@@ -1657,7 +1683,7 @@ void C_sledovacka::Tick(uint time)
                                 e.driver->ignored_target = e.target;
                                 e.driver->ignored_chased = e.chased;
                                 e.driver->chased = NULL;
-                                S_vector dir = ((C_car *)e.chased)->GetVelocityRef();
+                                S_vector dir = ((C_car *)e.chased)->velocity;
                                 dir.Normalize();
                                 dir *= e.car->GetVehicleSize(false).z + 5.0f;
                                 node.pos[0] = dir + ((C_car *)e.chased)->GetAIPos(true);
@@ -1666,7 +1692,7 @@ void C_sledovacka::Tick(uint time)
                                     (node.pos[0] - e.driver->path[0].pos[0]).Magnitude();
                                 e.driver->Tick(time);
                                 if ((e.car->GetPos() - ((C_car *)e.chased)->GetAIPos(true))
-                                    .AngleTo(((C_car *)e.chased)->GetVelocityRef()) < 0.25f)
+                                    .AngleTo(((C_car *)e.chased)->velocity) < 0.25f)
                                     e.car->SetBrake(1.0f);
                                 if ((e.chased->GetPos() - e.car->GetAIPos(false)).Dot(e.car->GetVelocityRef())
                                     > 0.0f)
@@ -1682,8 +1708,8 @@ void C_sledovacka::Tick(uint time)
                                 if (!(e.flags & SLEDF_LEFT_SIDE))
                                     p1 = p2;
                                 p1 *= e.chased->GetFrame()->GetMatrix();
-                                S_vector dir = ((C_car *)e.chased)->GetVelocityRef();
-                                dir.Normalize();
+                                S_vector dir = ((C_car *)e.chased)->velocity;
+                                dir.NormalizeStepwise();
                                 dir *= e.car->GetVehicleSize(false).z;
                                 node.pos[0] = p1 + dir;
                                 dir = node.pos[0] - e.car->GetAIPos(true);
@@ -1694,10 +1720,10 @@ void C_sledovacka::Tick(uint time)
                                     e.driver->path[1].distance[0] =
                                         (node.pos[0] - e.driver->path[0].pos[0]).Magnitude();
                                     if ((((C_car *)e.chased)->GetAIPos(true) - e.car->GetAIPos(false))
-                                        .Dot(((C_car *)e.chased)->GetVelocityRef()) < 0.0f)
+                                        .Dot(((C_car *)e.chased)->velocity) < 0.0f)
                                     {
                                         e.flags &= ~SLEDF_TO_SIDE;
-                                        if (((C_car *)e.chased)->GetVelocityRef().AngleTo(e.car->velocity) < 0.5f)
+                                        if (((C_car *)e.chased)->velocity.AngleTo(e.car->velocity) < 0.5f)
                                             e.flags |= SLEDF_IN_FRONT;
                                     }
                                     e.driver->Tick(time);
@@ -1711,7 +1737,7 @@ void C_sledovacka::Tick(uint time)
                             else
                             {
                                 // The chases' side search without the other cars (PS2 runs the driver after it)
-                                if (((C_car *)e.chased)->GetVelocityRef().AngleTo(e.car->velocity) < 0.5f &&
+                                if (((C_car *)e.chased)->velocity.AngleTo(e.car->velocity) < 0.5f &&
                                     (e.chased->GetPos() - e.car->GetPos()).Dot(e.car->velocity) > 0.0f)
                                 {
                                     S_vector p1, p2, p3, p4;
@@ -1719,7 +1745,8 @@ void C_sledovacka::Tick(uint time)
                                         p1, p2, p3, p4);
                                     S_vector dir = e.car->GetModelRight() * -5.0f;
                                     S_vector from = e.car->world_pos;
-                                    S_vector hit = from + dir;
+                                    S_vector hit;
+                                    hit = from + dir;
                                     gifCollision.TestLineH(from, dir, &hit, NULL, CHASE_COLL_FLAGS, 0);
                                     if ((from - hit).Magnitude2() > 16.0f)
                                     {
@@ -1924,7 +1951,7 @@ void C_sledovacka::Tick(uint time)
                 {
                     C_traffic_car::S_ELEMENT *&te = elems[k];
                     S_vector dir = te->car->GetPos() - e.car->GetPos();
-                    float f = e.car->GetSpeed() / 28.0f;
+                    float f = e.car->GetSpeed() * (1.0f / 28.0f);
                     if (f > 1.0f)
                         f = 1.0f;
                     f *= 2500.0f;
@@ -2135,8 +2162,7 @@ int C_sledovacka::SaveGameGetSize()
 
 // The records first, then the nodes of the first num elements' paths (from the last of those), which are the saved
 // cars' only where none was left out
-// Open: the registers (the original keeps this in ebp and the record's pointer 8 bytes in, and tests the actors with
-// cmp byte ptr where ours loads the byte). The elements are indexed at each use: through a reference it is worse.
+// Take the record base from *buf after advancing past the header, as at 0x4a8a6e.
 // FUNCTION: GAME 0x4a8a50
 bool C_sledovacka::SaveGameSave(void **buf)
 {
@@ -2144,7 +2170,8 @@ bool C_sledovacka::SaveGameSave(void **buf)
     S_sledovacka_savegame_head *head = (S_sledovacka_savegame_head *)*buf;
     head->version = SLEDOVACKA_SAVEGAME_VERSION;
     *buf = (uchar *)*buf + sizeof(S_sledovacka_savegame_head);
-    S_sledovacka_savegame *rec = (S_sledovacka_savegame *)*buf;
+    uchar *const &p = (uchar *)*buf;
+    S_sledovacka_savegame *rec = (S_sledovacka_savegame *)p;
     int i;
     for (i = elements.size(); i--;)
     {
@@ -2174,8 +2201,10 @@ bool C_sledovacka::SaveGameSave(void **buf)
         rec->timer = elements[i].timer;
         rec->timer2 = elements[i].timer2;
         rec->driver_prev_pos = elements[i].driver->GetPrevPos();
-        memcpy(rec->driver_lights_flash, &elements[i].driver->GetLightsFlash(), sizeof(rec->driver_lights_flash));
-        memcpy(rec->driver_horn_flash, &elements[i].driver->GetHornFlash(), sizeof(rec->driver_horn_flash));
+        S_DRIVER_FLASH_LIGHTS &lights = elements[i].driver->GetLightsFlash();
+        memcpy(rec->driver_lights_flash, &lights, sizeof(rec->driver_lights_flash));
+        S_DRIVER_FLASH_HORN &horn = elements[i].driver->GetHornFlash();
+        memcpy(rec->driver_horn_flash, &horn, sizeof(rec->driver_horn_flash));
         rec->next_node = elements[i].driver->GetNextNode();
         rec->driver_prev_node = elements[i].driver->GetPrevNode();
         rec->driver_speed_limit = elements[i].driver->GetSpeedLimit();
@@ -2245,16 +2274,23 @@ bool C_sledovacka::SaveGameLoad(void **buf)
     for (i = elements.size(); i--;)
         RemoveCar(elements[i].car);
     ushort *nodes = new ushort[head->num];
-    S_sledovacka_savegame *rec = (S_sledovacka_savegame *)*buf;
+    // The record base is the byte pointer *buf advanced through, so the compiler keeps that pointer
+    // across the allocation instead of reloading *buf (the original's store at 0x4a9043).
+    uchar *record = (uchar *)*buf;
+    S_sledovacka_savegame *rec = (S_sledovacka_savegame *)record;
     for (i = 0; i < head->num; i++, rec++)
     {
         S_ELEMENT e;
+        // The original loads rec->car into edx before the inlined memset and act_mission into ecx
+        // after it (0x4a9053/0x4a9063); reading the GUID into a local ahead of the memset keeps
+        // that order.
+        int guid_car = rec->car;
         memset(&e, 0, sizeof(e));
-        e.car = (C_car *)act_mission->GetGame()->GetActorFromGUID(rec->car);
+        e.car = (C_car *)act_mission->game->GetActorFromGUID(guid_car);
         if (rec->car)
-            e.chased = act_mission->GetGame()->GetActorFromGUID(rec->chased);
+            e.chased = act_mission->game->GetActorFromGUID(rec->chased);
         if (rec->target)
-            e.target = act_mission->GetGame()->GetActorFromGUID(rec->target);
+            e.target = act_mission->game->GetActorFromGUID(rec->target);
         e.flags = rec->flags;
         e.status = rec->status;
         e.vole_mode = rec->vole_mode;
@@ -2278,10 +2314,18 @@ bool C_sledovacka::SaveGameLoad(void **buf)
         e.driver->GetEndDir().x = rec->driver_end_dir.x;
         e.driver->GetEndDir().y = rec->driver_end_dir.y;
         e.driver->SetState(rec->driver_state);
+        // The original loads [act_mission] before the record's GUID at this site and the three below
+        // (0x4a9225/0x4a922b); binding the game first keeps that order.
         if (e.driver->GetBlockingCar())
-            e.driver->SetBlockingCar((C_car *)act_mission->GetGame()->GetActorFromGUID(rec->driver_blocking_car));
+        {
+            C_game *g = act_mission->game;
+            e.driver->SetBlockingCar((C_car *)g->GetActorFromGUID(rec->driver_blocking_car));
+        }
         if (e.driver->GetLaneBlocker())
-            e.driver->SetLaneBlocker(act_mission->GetGame()->GetActorFromGUID(rec->driver_lane_blocker));
+        {
+            C_game *g = act_mission->game;
+            e.driver->SetLaneBlocker(g->GetActorFromGUID(rec->driver_lane_blocker));
+        }
         e.driver->SetToleranceNode(rec->driver_tolerance_node);
         e.driver->SetCarAxis(rec->driver_car_axis);
         e.driver->SetTrafficOrders(rec->driver_traffic_orders);
@@ -2289,9 +2333,15 @@ bool C_sledovacka::SaveGameLoad(void **buf)
         e.driver->steer = rec->driver_steer;
         e.driver->end_speed = rec->driver_end_speed;
         if (e.driver->GetIgnoredTarget())
-            e.driver->SetIgnoredTarget(act_mission->GetGame()->GetActorFromGUID(rec->driver_ignored_target));
+        {
+            C_game *g = act_mission->game;
+            e.driver->SetIgnoredTarget(g->GetActorFromGUID(rec->driver_ignored_target));
+        }
         if (e.driver->GetIgnoredChased())
-            e.driver->SetIgnoredChased(act_mission->GetGame()->GetActorFromGUID(rec->driver_ignored_chased));
+        {
+            C_game *g = act_mission->game;
+            e.driver->SetIgnoredChased(g->GetActorFromGUID(rec->driver_ignored_chased));
+        }
         e.driver->SetMode(rec->driver_mode);
         nodes[i] = rec->num_nodes;
         e.limit = rec->limit;
@@ -2303,8 +2353,8 @@ bool C_sledovacka::SaveGameLoad(void **buf)
     *buf = (uchar *)*buf + head->num * sizeof(S_sledovacka_savegame);
     for (i = head->num; i--;)
     {
-        elements[i].driver->GetPath().resize(nodes[i]);
-        memcpy(elements[i].driver->GetPath().begin(), *buf, nodes[i] * sizeof(S_car_node));
+        elements[i].driver->path.resize(nodes[i]);
+        memcpy(elements[i].driver->path.begin(), *buf, nodes[i] * sizeof(S_car_node));
         *buf = (uchar *)*buf + nodes[i] * sizeof(S_car_node);
     }
     if (!road_net)
@@ -2313,24 +2363,24 @@ bool C_sledovacka::SaveGameLoad(void **buf)
     {
         if (elements[i].flags & (SLEDF_STRAIGHT | SLEDF_BESIDE | SLEDF_MOVE_BACKWARDS))
             continue;
-        if (elements[i].driver->GetPath().size() < 2)
+        if (elements[i].driver->path.size() < 2)
             continue;
-        ushort prev = elements[i].driver->GetPath()[1].road_node;
-        ushort n = elements[i].driver->GetPath()[0].road_node;
+        ushort prev = elements[i].driver->path[1].road_node;
+        ushort n = elements[i].driver->path[0].road_node;
         while (n & NEARNODE_FLAG)
         {
             ushort next;
-            if (road_net->GetNodes()[n & NEARNODE_INDEX].conns[0] == prev)
-                next = road_net->GetNodes()[n & NEARNODE_INDEX].conns[1];
+            if (road_net->nodes[n & NEARNODE_INDEX].conns[0] == prev)
+                next = road_net->nodes[n & NEARNODE_INDEX].conns[1];
             else
-                next = road_net->GetNodes()[n & NEARNODE_INDEX].conns[0];
+                next = road_net->nodes[n & NEARNODE_INDEX].conns[0];
             prev = n;
             n = next;
         }
         int k;
         for (k = 0; k < 4; k++)
         {
-            if (road_net->GetCrossings()[n].conns[k] == prev)
+            if (road_net->crossings[n].conns[k] == prev)
                 break;
         }
         if (k == 4)
@@ -2373,10 +2423,10 @@ bool C_sledovacka::SaveGameLoad(void **buf)
 // $E56
 
 // SYNTHETIC: GAME 0x4aa280
-// $E56
+// $E58
 
 // SYNTHETIC: GAME 0x0041bb50
 // $E55
 
 // SYNTHETIC: GAME 0x4aa2a0
-// $E55
+// $E57

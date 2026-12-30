@@ -5,14 +5,13 @@
 // lightness and the lights, the talks, the scratches on the cars, the dead humans, the hydrants, the cars' sounds, the
 // item blur and the inter-city boxes, in the original's order; PS2's names but where said.
 // Open: the consoles' globals (0x647a74, 0x647ab0) are here for now; the templates after the file's last function
-// (0x5bbbf0-0x5bcbc0) aren't annotated yet. Init's inline budget and frame (the original's 0xc8, ours 0xe8) differ:
-// the original calls its early erases and the push_back of I3D_frame pointers (0x546ef0) out of line. cbLight,
-// cbPauseSounds and TickCarSoundManager each lack one pending inline call after their push_back. Tick: registers, the
-// inline budget (TickEffects' size() and the second clear()'s std::copy are out of line in the original), the speed's
-// squares (the original sums x, z, y, a nested Square() most likely) and the city music's name (read through a pointer
-// advanced by 11). TickShoot: registers, its sorted frame and the x87 loads of two Normalize copies and the hole's
+// (0x5bbbf0-0x5bcbc0) aren't annotated yet. cbLight, cbPauseSounds and TickCarSoundManager each lack one
+// pending inline call after their push_back. Tick still differs in its register use, stack layout and scheduling.
+// TickShoot: registers, its sorted frame and the x87 loads of two Normalize copies and the hole's
 // position.
 
+#define GAME_HOLE_MODELS
+#define GAME_S_VECTOR_NORMALIZE_STEPWISE
 #include "mission/game.h"
 #include "mission/Mission.h"
 #include "mission/C_recorder.h"
@@ -62,6 +61,7 @@
 #include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
 #include "ISound/ISound.h"
+#include "vc6_inlining.h"
 
 // The sound table's sound of a shot whizzing past the camera, which delayed_sounds play (the name is a guess)
 #define SOUND_SHOT_WHIZZ 0xbf
@@ -95,13 +95,14 @@ static const S_semaphore_lights semaphore_lights[10] = {
 
 // The holes' models, whose dUra_fiRe Init copies (PC only, the name is ours)
 // GLOBAL: GAME 0x636ff0
-const char *hole_model_names[3] = {
+const char *hole_model_names[4] = {
     // STRING: GAME 0x63715c
     "hole1.i3d",
     // STRING: GAME 0x637150
     "hole2.i3d",
     // STRING: GAME 0x637144
     "hole3.i3d",
+    NULL, // Init compares against this address (0x636ffc). The zero word may also be padding.
 };
 
 // The file's static helpers, defined after Init (where VC6 puts a static function it doesn't inline: after its first
@@ -137,9 +138,8 @@ inline void C_game::TickShadows(uint time)
     human_shadows_next = !humans;
     if (!list->size())
         return;
-    float ahead = 3.0f; // a local: in the product Tick's inlined copy matches less
-    I3D_frame *cam = act_mission->GetScene()->current_camera;
-    S_vector pos = cam->GetWorldPos() + cam->GetWorldDir() * ahead;
+    I3D_frame *cam = act_mission->GetScene()->GetActiveCamera();
+    S_vector pos = cam->GetWorldPos() + cam->GetWorldDir() * 3.0f;
     int i;
     for (i = list->size(); i--;)
     {
@@ -182,7 +182,7 @@ inline void C_game::SetActiveTrafficP(uint time)
 {
     if (!traffic_timer.Tick(time))
         return;
-    I3D_frame *cam = act_mission->scene->current_camera;
+    I3D_frame *cam = act_mission->GetScene()->GetActiveCamera();
     S_vector pos = cam->GetWorldPos();
     float best = 1e30f;
     bool in_range = false;
@@ -224,20 +224,26 @@ inline void C_game::PreloadAnims()
     timeGetTime(); // the original calls it, the result unused
     for (int i = 0; _anim_info_[i].id != 0xffff; i++)
     {
-        const char *name;
-        if (strchr(_anim_info_[i].name, '?'))
+        const char *found = strchr(_anim_info_[i].name, '?');
+        if (found)
         {
+            // Keep both loads inside the lifetime of the copied name.
             char buf[128];
-            strcpy(buf, _anim_info_[i].name);
+            const char *src = _anim_info_[i].name;
+            char *dst = buf;
+            char c;
+            do
+            {
+                c = *dst++ = *src++;
+            } while (c);
             char *side = strchr(buf, '?');
             *side = 'L';
             S_hlp::PreloadAnim(buf);
             *side = 'R';
-            name = buf;
+            S_hlp::PreloadAnim(buf);
         }
         else
-            name = _anim_info_[i].name;
-        S_hlp::PreloadAnim(name);
+            S_hlp::PreloadAnim(_anim_info_[i].name);
     }
     if (!C_animations_machine_de_luxe::base_track)
         C_animations_machine_de_luxe::base_track = C_animations_machine_de_luxe::tracks.size();
@@ -282,7 +288,15 @@ bool C_game::Init()
     stacks_clear = true;
     death_fade_time = 7000;
     actor_lightness = false;
-    carried_actors.clear();
+    // VC6 calls the range erase overload here (0x5a098c) and at 0x5a0c2c.
+    {
+        std::vector<C_actor *> &entries = carried_actors;
+        C_actor **last = entries.end();
+        C_actor **first = entries.begin();
+#pragma inline_depth(0)
+        entries.erase(first, last);
+#pragma inline_depth()
+    }
     AIManager.GetPolice().ZacatekSmeny();
     AIManager.GetGroups().Init();
     AIManager.GetFollow().Init();
@@ -326,7 +340,13 @@ bool C_game::Init()
     anim_preload = true;
     film_music_streams.clear();
     npc_kill_events.clear();
-    C_actor::posscoll_frame.clear();
+    {
+        C_actor::S_posscoll_frame *last = C_actor::posscoll_frame.end();
+        C_actor::S_posscoll_frame *first = C_actor::posscoll_frame.begin();
+#pragma inline_depth(0)
+        C_actor::posscoll_frame.erase(first, last);
+#pragma inline_depth()
+    }
     shvestky.GameInit();
     C_traffic_generator::EnableTaxiDriver(false);
     C_traffic_generator::PlayerInTaxi(NULL);
@@ -351,6 +371,9 @@ bool C_game::Init()
         C_human::InitFFEffects();
     if (ff_manager.IsCarEffects())
         C_car::InitFFEffects();
+    // Keep driver_men's copy out of line while inlining the shadow list's first size check.
+    VC6_LIMIT_INLINING(1);
+    VC6_INLINE_BUDGET(3, diff_frames.size());
     diff_frames.clear();
     diff_actors.clear();
     clear_diff_data = false;
@@ -516,21 +539,22 @@ bool C_game::Init()
     std::vector<C_actor *> &actors = act_mission->GetActors();
     player = NULL;
     int i;
-    for (i = actors.size(); i--;)
+    for (int player_index = actors.size(); player_index--;)
     {
-        if (actors[i]->GetType() == ACTOR_PLAYER && !(actors[i]->GetActFlags() & ACTF_CUTSCENE))
+        if (actors[player_index]->GetType() == ACTOR_PLAYER && !(actors[player_index]->GetActFlags() & ACTF_CUTSCENE))
         {
-            player = (C_human *)actors[i];
+            player = (C_human *)actors[player_index];
             break;
         }
     }
-    for (i = actors.size(); i--;)
+    for (int radar_index = actors.size(); radar_index--;)
     {
-        if (actors[i]->GetType() == ACTOR_CAR)
-            mafiaIndicators.RadarAddCar((C_car *)actors[i], (uint)-1);
+        if (actors[radar_index]->GetType() == ACTOR_CAR)
+            mafiaIndicators.RadarAddCar((C_car *)actors[radar_index], (uint)-1);
     }
     I3D_camera *cam = act_mission->GetScene()->GetActiveCamera();
-    player_pos = S_vector(0.0f, 0.0f, 0.0f);
+    const S_vector zero(0.0f, 0.0f, 0.0f);
+    player_pos = zero;
     if (player)
     {
         I3D_frame *frm = player->GetFrame();
@@ -544,7 +568,8 @@ bool C_game::Init()
     if (player && cam)
     {
         I3D_frame *frm = player->GetFrame();
-        S_vector pos = frm->GetPos();
+        S_vector pos;
+        pos = frm->GetPos();
         S_vector dir = frm->GetDir();
         cam->SetDir(dir, 0.0f);
         cam->SetPos(pos - dir * 2.0f + S_vector(0.0f, 2.0f, 0.0f));
@@ -565,7 +590,7 @@ bool C_game::Init()
     float step = 0.0f;
     if (actors.size())
         step = .6f / actors.size();
-    int every = actors.size() > 20 ? actors.size() / 20 : actors.size();
+    const int &every = actors.size() > 20 ? actors.size() / 20 : actors.size();
     int count = 0;
     if (intern_load)
     {
@@ -586,8 +611,15 @@ bool C_game::Init()
             _show_progress_(i * step + .1f);
         }
     }
-    active_actors.clear();
-    inactive_actors.clear();
+    // The full ranges leave the same inlining budget for the three model loads below.
+    {
+        std::vector<C_actor *> &entries = active_actors;
+        entries.erase(entries.begin(), entries.end());
+    }
+    {
+        std::vector<C_actor *> &entries = inactive_actors;
+        entries.erase(entries.begin(), entries.end());
+    }
     dead_humans.clear();
     for (i = actors.size(); i--;)
         active_actors.push_back(actors[i]);
@@ -596,7 +628,10 @@ bool C_game::Init()
     InterCity_GameInit();
     traffic_timer.Reset(6000);
     SetActiveTrafficP(traffic_timer.period + 1);
-    fires.clear();
+    {
+        std::vector<C_fire *> &entries = fires;
+        entries.erase(entries.begin(), entries.end());
+    }
     camera.Reset();
     camera.SetCamera(act_mission->GetScene()->GetActiveCamera());
     camera.SetPlayer(player);
@@ -608,7 +643,10 @@ bool C_game::Init()
     debris.Init(10.0f);
     game_failed = false;
     compass.Activate(NULL);
-    removed_actors.clear();
+    {
+        std::vector<C_actor *> &entries = removed_actors;
+        entries.erase(entries.begin(), entries.end());
+    }
     semaphore_phase_x = 0;
     semaphore_phase_z = 5;
     LoadSemaphores();
@@ -729,16 +767,18 @@ bool C_game::Init()
         // The smoke trails
         num_smoke_trails = 0;
         memset(smoke_trails, 0, sizeof(smoke_trails));
+        // The smoke and shotgun loads share a local. The cartridge load has its own.
+        I3D_model *fx_model;
         if (anim_preload)
         {
-            I3D_model *mod = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-            if (mod)
+            fx_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+            if (fx_model)
             {
                 // STRING: GAME 0x6371dc
-                if (model_cache.Open(mod, "2stone.i3d", 0, NULL, NULL, NULL) == I3D_OK && mod->NumChildren() &&
-                    mod->GetChild(0)->GetType() == FRAME_VISUAL)
+                if (model_cache.Open(fx_model, "2stone.i3d", 0, NULL, NULL, NULL) == I3D_OK && fx_model->NumChildren() &&
+                    fx_model->GetChild(0)->GetType() == FRAME_VISUAL)
                 {
-                    I3D_frame *vis = mod->GetChild(0);
+                    I3D_frame *vis = fx_model->GetChild(0);
                     if (vis)
                     {
                         for (i = 0; i < MAX_SMOKE_TRAILS; i++)
@@ -759,7 +799,7 @@ bool C_game::Init()
                         }
                     }
                 }
-                mod->Release();
+                fx_model->Release();
             }
         }
         _show_progress_(.8f);
@@ -782,17 +822,18 @@ bool C_game::Init()
                         for (i = 0; i < MAX_CARTRIDGES; i++)
                         {
                             I3D_frame *obj = driver->CreateVisual(I3D_VISUAL_OBJECT);
-                            if (!obj)
-                                continue;
-                            obj->Duplicate(line);
-                            C_cartridge *c = new C_cartridge;
-                            if (c->Init(obj))
+                            if (obj)
                             {
-                                c->GameInit();
-                                cartridges[i] = c;
+                                obj->Duplicate(line);
+                                C_cartridge *c = new C_cartridge;
+                                if (c->Init(obj))
+                                {
+                                    c->GameInit();
+                                    cartridges[i] = c;
+                                }
+                                else
+                                    c->Release();
                             }
-                            else
-                                c->Release();
                         }
                     }
                 }
@@ -803,44 +844,45 @@ bool C_game::Init()
         memset(shotgun_shells, 0, sizeof(shotgun_shells));
         if (anim_preload)
         {
-            I3D_model *mod = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
-            if (mod)
+            fx_model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
+            if (fx_model)
             {
                 // STRING: GAME 0x6371b4
-                if (model_cache.Open(mod, "2nabojniceb.i3d", 0, NULL, NULL, NULL) == I3D_OK)
+                if (model_cache.Open(fx_model, "2nabojniceb.i3d", 0, NULL, NULL, NULL) == I3D_OK)
                 {
-                    I3D_frame *line = mod->FindChildFrame("Line01", ENUMF_ALL);
+                    I3D_frame *line = fx_model->FindChildFrame("Line01", ENUMF_ALL);
                     if (line)
                     {
                         for (i = 0; i < MAX_SHOTGUN_SHELLS; i++)
                         {
                             I3D_frame *obj = driver->CreateVisual(I3D_VISUAL_OBJECT);
-                            if (!obj)
-                                continue;
-                            obj->Duplicate(line);
-                            C_cartridge *c = new C_cartridge;
-                            if (c->Init(obj))
+                            if (obj)
                             {
-                                c->GameInit();
-                                shotgun_shells[i] = c;
+                                obj->Duplicate(line);
+                                C_cartridge *c = new C_cartridge;
+                                if (c->Init(obj))
+                                {
+                                    c->GameInit();
+                                    shotgun_shells[i] = c;
+                                }
+                                else
+                                    c->Release();
                             }
-                            else
-                                c->Release();
                         }
                     }
                 }
-                mod->Release();
+                fx_model->Release();
             }
         }
         _show_progress_(.83f);
 
         // The holes: a dUra_fiRe of each model, and the copies that are shown
         hole_models.clear();
-        for (i = 0; i < 3; i++)
+        for (i = 0; i < (int)(sizeof(hole_model_names) / sizeof(*hole_model_names)) - 1; i++)
         {
             I3D_model *mod = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
             const char *n = hole_model_names[i];
-            if (model_cache.Open(mod, n, 0, NULL, NULL, NULL) == I3D_OK)
+            if (model_cache.OpenHole(mod, n, 0, NULL, NULL, NULL) == I3D_OK)
             {
                 // STRING: GAME 0x6371a8
                 I3D_frame *rect = mod->FindChildFrame("Rectangle01", ENUMF_ALL);
@@ -853,7 +895,9 @@ bool C_game::Init()
                         // STRING: GAME 0x63719c
                         obj->SetName("dUra_fiRe");
                         obj->LinkTo(NULL, 0);
+#pragma inline_depth(0)
                         hole_models.push_back(obj);
+#pragma inline_depth()
                     }
                 }
             }
@@ -861,13 +905,13 @@ bool C_game::Init()
         }
         num_holes = 0;
         memset(holes, 0, sizeof(holes));
-        for (i = 0; i < MAX_HOLES; i++)
+        for (uint hole_index = 0; hole_index < MAX_HOLES; hole_index++)
         {
-            holes[i] = driver->CreateVisual(I3D_VISUAL_OBJECT);
-            if (holes[i])
+            holes[hole_index] = driver->CreateVisual(I3D_VISUAL_OBJECT);
+            if (holes[hole_index])
             {
-                holes[i]->SetName("dUra_fiRe");
-                holes[i]->LinkTo(NULL, 0);
+                holes[hole_index]->SetName("dUra_fiRe");
+                holes[hole_index]->LinkTo(NULL, 0);
             }
         }
         _show_progress_(.86f);
@@ -904,7 +948,8 @@ bool C_game::Init()
             }
         }
 
-        // The sheet and the money
+        // The remaining calls, starting with the sheet and the money, are out of line in Init.
+#pragma inline_depth(0)
         unknown_365c = NULL;
         sheet = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
         if (sheet)
@@ -1027,7 +1072,13 @@ bool C_game::Init()
             frm->SetOn(false);
     }
     return true;
+#pragma inline_depth()
 }
+// Init's body ends at its `ret` 0x5a395b; the row's window ran on through the aligner's four `nop`s at
+// 0x5a395c-0x5a395f before _show_progress_ at 0x5a3960. The marker bounds the row at the body's end
+// (donor cycle-778 carried boundary; no code change).
+// GLOBAL: GAME 0x5a395c
+// C_game_unknown_5a395c
 
 // Moves the mission's loading screen to that fraction (PS2 name): mafiaLoadSave's, which C_mission::Open created
 // FUNCTION: GAME 0x5a3960
@@ -1439,6 +1490,11 @@ restart:
     initialized = false;
     return true;
 }
+// Done's body ends at its `ret` 0x5a4d15; the row's window ran on through the aligner's nops and the next body's
+// folded epilogue at 0x5a4d16 before DoneIntern at 0x5a4d20. The marker bounds the row at the body's end
+// (donor cycle-791 measured boundary; no code change).
+// GLOBAL: GAME 0x5a4d16
+// game_unknown_5a4d16
 
 // PS2 name: what the mission's end releases of Init's, after Done; once per Init
 // Open: the original calls the first clear's std::copy out of line too, which takes some 4 more inline calls still to
@@ -1599,7 +1655,8 @@ inline void C_game::TickEffects(uint time)
         return;
     for (uint i = 0; i < sound_play.size();)
     {
-        if (sound_play[i].sound->IsPlaying(false))
+        const bool &playing = sound_play[i].sound->IsPlaying(false);
+        if (playing)
         {
             if (!sound_play[i].sound->GetLoop())
             {
@@ -1718,115 +1775,110 @@ inline void C_game::TickHydrant(uint time)
                 hydrants[i].frame->Release();
             }
         }
-        else if ((hydrants[i].pos - pos).Magnitude2() > 150.0f * 150.0f)
-        {
-            if (hydrants[i].frame)
-            {
-                hydrants[i].frame->SetOn(false);
-                hydrants[i].frame->Release();
-            }
-            act_mission->GetEffects()->DestroyParticle(hydrants[i].particle);
-        }
         else
         {
-            g_collision_header *c = (g_collision_header *)gifCollision.TestLineV(hydrants[i].pos,
-                S_vector(0.0f, 1.0f, 0.0f), NULL, NULL, DYNCOLLF_UPPER, COLF_ALL);
-            if (c && c->owner && c->owner->GetType() != ACTOR_CAR)
-                c = NULL;
-            if (c)
+            S_vector dir = hydrants[i].pos - pos;
+            if (dir.Magnitude2() > 150.0f * 150.0f)
             {
-                if (!hydrants[i].blocked)
+                if (hydrants[i].frame)
                 {
-                    hydrants[i].blocked = true;
-                    act_mission->GetEffects()->PauseParticle(hydrants[i].particle, false);
+                    hydrants[i].frame->SetOn(false);
+                    hydrants[i].frame->Release();
                 }
+                act_mission->GetEffects()->DestroyParticle(hydrants[i].particle);
             }
-            else if (hydrants[i].blocked)
+            else
             {
-                hydrants[i].blocked = false;
-                act_mission->GetEffects()->PauseParticle(hydrants[i].particle, true);
+                g_collision_header *c = (g_collision_header *)gifCollision.TestLineV(hydrants[i].pos,
+                    S_vector(0.0f, 1.0f, 0.0f), NULL, NULL, DYNCOLLF_UPPER, COLF_ALL);
+                if (c && c->owner && c->owner->GetType() != ACTOR_CAR)
+                    c = NULL;
+                if (c)
+                {
+                    if (!hydrants[i].blocked)
+                    {
+                        hydrants[i].blocked = true;
+                        act_mission->GetEffects()->PauseParticle(hydrants[i].particle, false);
+                    }
+                }
+                else if (hydrants[i].blocked)
+                {
+                    hydrants[i].blocked = false;
+                    act_mission->GetEffects()->PauseParticle(hydrants[i].particle, true);
+                }
+                i++;
+                continue;
             }
-            i++;
-            continue;
         }
         hydrants[i] = hydrants.back();
         hydrants.pop_back();
     }
 }
 
-// The city's music (PS2 name): every ten seconds, once no other video is playing, the music of the city_music_ area
-// the camera is in, its name's two letters after the prefix, faded in over the one before
-inline void C_game::TickCityMusic(uint time)
+// Tick checks the city's music every ten seconds. Once no other video is playing, fade in the music of the city_music_ area
+// containing the camera. The two letters after that prefix identify the track (TickCityMusic is the PS2 name).
+inline void C_game::TickCityMusic()
 {
-    if (city_music_time < 0)
+    int i;
+    for (i = i_shows.size(); i--;)
     {
-        city_music_time = 10000;
-        if (!city_music_areas.size())
-            return;
-        int i;
-        for (i = i_shows.size(); i--;)
+        if (i_shows[i].id != city_music && i_shows[i].id != city_music_old && i_shows[i].show)
         {
-            if (i_shows[i].id != city_music && i_shows[i].id != city_music_old && i_shows[i].show)
-            {
-                // The original calls it twice, the first result unused
-                i_shows[i].show->GetEvent();
-                if (!i_shows[i].show->GetEvent())
-                    return;
-            }
-        }
-        I3D_frame *cam = act_mission->GetScene()->GetActiveCamera();
-        if (!cam)
-            return;
-        S_vector pos = cam->GetWorldPos();
-        for (i = city_music_areas.size(); i--;)
-        {
-            if (((I3D_area *)city_music_areas[i])->CheckPoint(pos))
-            {
-                I3D_frame *area = city_music_areas[i];
-                if (!area || area == city_music_area)
-                    return;
-                city_music_area = area;
-                // The two letters after city_music_
-                const char *name = area->GetName() + 11;
-                char music[3];
-                music[0] = name[0];
-                music[1] = name[1];
-                music[2] = 0;
-                char file[128];
-                // STRING: GAME 0x637748
-                sprintf(file, "sounds\\music\\city_music_%s.ogg", music);
-                for (int j = i_shows.size(); j--;)
-                {
-                    if (i_shows[j].id == city_music)
-                    {
-                        if (i_shows[j].name && !strcmp(file, i_shows[j].name))
-                            return;
-                        break;
-                    }
-                }
-                if (city_music_old > -1)
-                    DestroyIShow(city_music_old);
-                city_music_old = city_music;
-                if (GetIShow(city_music_old))
-                {
-                    IShowLoop(city_music_old, false);
-                    IShowFade(city_music_old, .5f, 0.0f, 5000);
-                }
-                city_music = CreateIShow(ISHOWF_CITY_MUSIC);
-                OpenIShow(file, city_music);
-                IShow *show = GetIShow(city_music);
-                if (show)
-                {
-                    show->Play();
-                    IShowLoop(city_music, true);
-                    IShowFade(city_music, 0.0f, .5f, 5000);
-                }
+            // The original calls it twice, the first result unused
+            i_shows[i].show->GetEvent();
+            if (!i_shows[i].show->GetEvent())
                 return;
-            }
         }
     }
-    else
-        city_music_time -= time;
+    I3D_frame *cam = act_mission->GetScene()->GetActiveCamera();
+    if (!cam)
+        return;
+    S_vector pos = cam->GetWorldPos();
+    for (i = city_music_areas.size(); i--;)
+    {
+        if (((I3D_area *)city_music_areas[i])->CheckPoint(pos))
+        {
+            I3D_frame *area = city_music_areas[i];
+            if (!area || area == city_music_area)
+                return;
+            city_music_area = area;
+            // The two letters after city_music_
+            const char *name = area->GetName() + 11;
+            char music[4];
+            memcpy(music, name, 2);
+            music[2] = 0;
+            char file[128];
+            // STRING: GAME 0x637748
+            sprintf(file, "sounds\\music\\city_music_%s.ogg", music);
+            for (int j = i_shows.size(); j--;)
+            {
+                if (i_shows[j].id == city_music)
+                {
+                    if (i_shows[j].name && !strcmp(file, i_shows[j].name))
+                        return;
+                    break;
+                }
+            }
+            if (city_music_old > -1)
+                DestroyIShow(city_music_old);
+            city_music_old = city_music;
+            if (GetIShow(city_music_old))
+            {
+                IShowLoop(city_music_old, false);
+                IShowFade(city_music_old, .5f, 0.0f, 5000);
+            }
+            city_music = CreateIShow(ISHOWF_CITY_MUSIC);
+            OpenIShow(file, city_music);
+            IShow *show = GetIShow(city_music);
+            if (show)
+            {
+                show->Play();
+                IShowLoop(city_music, true);
+                IShowFade(city_music, 0.0f, .5f, 5000);
+            }
+            return;
+        }
+    }
 }
 
 // The drivers' steering wheels (PS2 name), with the game effects on: each animation's time by its car's steering
@@ -1836,9 +1888,12 @@ inline void C_game::TickDriverMan()
         return;
     for (int i = driver_men.size(); i--;)
     {
-        driver_men[i].model->SetAnimTime(driver_men[i].anim,
-            (int)((driver_men[i].car->GetSteer() / driver_men[i].car->GetSteerMax() + 1.0f) * .5f *
-            (driver_men[i].formula ? wheel_anim_time_formula : wheel_anim_time)));
+        float phase = (driver_men[i].car->GetSteer() / driver_men[i].car->GetSteerMax() + 1.0f) * .5f;
+        if (driver_men[i].formula)
+            phase *= wheel_anim_time_formula;
+        else
+            phase *= wheel_anim_time;
+        driver_men[i].model->SetAnimTime(driver_men[i].anim, (int)phase);
         driver_men[i].model->Tick(0);
     }
 }
@@ -1904,7 +1959,8 @@ void C_game::Tick(uint time)
     // The mission failed, or the player dead: once the screen has faded out, the failure's menu
     if (!CRacing)
     {
-        if (game_failed && mafiaIndicators.FadeInOutGetState())
+        const bool &show_failure = game_failed && mafiaIndicators.FadeInOutGetState();
+        if (show_failure)
         {
             if (mafiaIndicators.FadeInOutIsDark())
             {
@@ -2036,7 +2092,8 @@ void C_game::Tick(uint time)
 
     // The camera, turned to the four sides in the first frames (the scene's textures loaded), then the rotation a
     // script set
-    camera.SetTilt(player ? player->GetTilt() - ((C_player *)player)->GetRecoil() * .1f : .5f);
+    const float tilt = player ? player->tilt - ((C_player *)player)->GetRecoil() * .1f : 0.5;
+    camera.SetTilt(tilt);
     camera.Tick(time);
     if (init_frames < 7)
     {
@@ -2137,8 +2194,9 @@ void C_game::Tick(uint time)
             IShow *show = GetIShow(i_show_fades[m].id);
             if (show)
             {
-                float to = i_show_fades[m].to;
-                if (to < .005f && to < i_show_fades[m].from)
+                const S_i_show_fade &fade = i_show_fades[m];
+                const float &to = static_cast<float>(fade.to);
+                if (to < .005f && to < fade.from)
                 {
                     show->Stop();
                     if (i_show_fades[m].id == city_music_old)
@@ -2150,7 +2208,7 @@ void C_game::Tick(uint time)
                 else
                 {
                     IShowStoreVolume(i_show_fades[m].id, to);
-                    show->SetVolume(mafiaLoadSave.GetSettings().music_volume * to);
+                    show->SetVolume(mafiaLoadSave.settings.music_volume * to);
                 }
             }
             i_show_fades[m] = i_show_fades.back();
@@ -2161,8 +2219,9 @@ void C_game::Tick(uint time)
             IShow *show = GetIShow(i_show_fades[m].id);
             if (show)
             {
-                float vol = (float)i_show_fades[m].time / (float)i_show_fades[m].length *
-                    (i_show_fades[m].to - i_show_fades[m].from) + i_show_fades[m].from;
+                const S_i_show_fade &fade = i_show_fades[m];
+                float vol = (float)fade.time / (float)fade.length *
+                    (fade.to - fade.from) + fade.from;
                 show->SetVolume(mafiaLoadSave.settings.music_volume * vol);
                 IShowStoreVolume(i_show_fades[m].id, vol);
             }
@@ -2197,7 +2256,16 @@ void C_game::Tick(uint time)
     }
 
     if (!city_music_paused)
-        TickCityMusic(time);
+    {
+        if (city_music_time < 0)
+        {
+            city_music_time = 10000;
+            if (city_music_areas.size())
+                TickCityMusic();
+        }
+        else
+            city_music_time -= time;
+    }
 
     // The fires, each deleted once it has burnt out
     for (uint f = 0; f < fires.size();)
@@ -2231,7 +2299,8 @@ void C_game::Tick(uint time)
             S_track_projector &h = track_projectors[p];
             if (h.in_collision && h.growing)
             {
-                S_vector scale = h.frame->GetScale();
+                S_vector scale;
+                scale = h.frame->GetScale();
                 bool grown = false;
                 scale.x /= h.scale;
                 scale.y /= h.scale;
@@ -2285,6 +2354,11 @@ void C_game::Tick(uint time)
     gifCollision.DynOptimizeTick();
     console_1.Tick(time);
 }
+// Tick's body ends at its `ret 4` 0x5a6d40; the row's window ran on into the switch's jump table before the next
+// annotated body (DoubleKiss at 0x5a6d60). The marker bounds the row at the donor's measured code end
+// (donor cycle-791 measured boundary; no code change).
+// GLOBAL: GAME 0x5a6d53
+// game_unknown_5a6d53
 
 // The guns on the player's car (PS2 name; nothing of the PC's sets GAMEF_DOUBLEKISS or creates kiss_frame, so it
 // returns at once): kiss_frame, linked to the car, is turned to its target every 20 ms, the nearest enemy
@@ -2883,9 +2957,11 @@ void C_game::TickShoot(uint time)
         {
             len2 = shoots[i].dir.Magnitude2();
             S_vector dir = shoots[i].dir;
-            dir.Normalize();
+            // The flight direction sums X and Y before Z at 0x5a8f54.
+            dir.NormalizeStepwise();
             float step = time * .3;
-            new_pos = shoots[i].curr_pos + dir * step;
+            dir *= step;
+            new_pos = shoots[i].curr_pos + dir;
             old_pos = shoots[i].curr_pos;
             delta = new_pos - old_pos;
             shoots[i].curr_pos = new_pos;
@@ -2911,7 +2987,13 @@ void C_game::TickShoot(uint time)
             gifCollision.DynSetNextCollOwnerMult(&colls[0], colls.size(), NULL);
         tDynamicCollObject *hit = gifCollision.TestLineHDynamic(old_pos, delta, &hit_pos, &hit_normal, DYNCOLLF_LOWER);
         gifCollision.DynSetNextCollOwner(NULL, NULL);
-        S_vector diff = new_pos - shoots[i].pos;
+        S_vector diff;
+        const S_vector &origin = shoots[i].pos;
+        const float x = new_pos.x - origin.x;
+        const float y = new_pos.y - origin.y;
+        diff.x = x;
+        diff.y = y;
+        diff.z = new_pos.z - origin.z;
         bool end = diff.Magnitude2() + 1.0f > len2;
         if (!hit && !end)
         {
@@ -3054,8 +3136,15 @@ void C_game::TickShoot(uint time)
                             holes[num_holes]->Duplicate(hole_models[model]);
                             S_vector d = delta;
                             d.Normalize();
-                            S_vector pos = old_pos + d * col.dist;
-                            pos += col.normal * .02f;
+                            // Keep the impact point separate from the offset along the surface normal.
+                            const float shot_x = d.x * col.dist;
+                            const float shot_y = d.y * col.dist;
+                            const float shot_z = d.z * col.dist;
+                            S_vector impact = old_pos + S_vector(shot_x, shot_y, shot_z);
+                            const float normal_y = col.normal.y;
+                            const float normal_z = col.normal.z;
+                            S_vector pos;
+                            pos = impact + S_vector(col.normal.x * .02f, normal_y * .02f, normal_z * .02f);
                             holes[num_holes]->LinkTo(act_mission->GetScene()->GetPrimarySector(), 0);
                             holes[num_holes]->SetPos(pos);
                             holes[num_holes]->SetDir(col.normal, 0.0f);
@@ -3444,17 +3533,19 @@ void C_game::NewCartidge(I3D_frame *&frm, S_vector &dir, bool shell, bool drop)
     }
 }
 
+// Separating frame creation keeps the cache size call out of line in NewGrenade.
+static inline bool CreateGrenadeModel(I3D_frame *&frm)
+{
+    frm = driver->CreateFrame(FRAME_MODEL);
+    return frm != NULL;
+}
+
 // A grenade of the type thrown from pos (PS2 name; the parameters' names are ours): the model frm, or else the type's
 // own, loaded through the model cache (NULL for another type); put at pos, upright and unscaled, into its sector, and a
 // new C_grenade of it taken into the game's ticks. Thrown, it flies along dir, and its type sets it to go off: the
 // grenade 5 s after the throw and the cheat Magnum's shot at its first hit, exploding, the incendiary 5 s after the
 // throw and the Molotov cocktail at its first hit, setting a fire. The grenade, NULL if it fails. It reaches the game
 // through act_mission, as the actors do. The ifs nest to one return: the failed Init's grenade is NULL there.
-// Open: the original's budget at the cache's Open is 39 to 85 units below ours (20 to 42 units less own size, or an
-// inline call charged before it): it calls Open's first items.size() and the name's conversion out of line. A probe
-// charged there gives its code. Not setters for the fuse, the impact and the explosion, which PS2 would inline too:
-// one for the explosion's three members is 42 or more, charged twice, and the Molotov cocktail's SetFire then goes
-// out of line with the incendiary's.
 // FUNCTION: GAME 0x5ac580
 C_grenade *C_game::NewGrenade(int type, S_vector &pos, S_vector &dir, bool thrown, I3D_frame *frm)
 {
@@ -3480,8 +3571,7 @@ C_grenade *C_game::NewGrenade(int type, S_vector &pos, S_vector &dir, bool throw
         default:
             return NULL;
         }
-        frm = driver->CreateFrame(FRAME_MODEL);
-        if (!frm)
+        if (!CreateGrenadeModel(frm))
             return NULL;
         if (model_cache.Open((I3D_model *)frm, name, 0, NULL, NULL, NULL) != I3D_OK)
         {
@@ -3508,8 +3598,7 @@ C_grenade *C_game::NewGrenade(int type, S_vector &pos, S_vector &dir, bool throw
                 switch (type)
                 {
                 case NEWGRENADE_GRENADE:
-                    grenade->timer = true;
-                    grenade->fuse_time = 5000;
+                    grenade->SetFuse(5000);
                     grenade->explode = true;
                     grenade->explosion_radius = 15.0f;
                     grenade->explosion_power = 400.0f;
@@ -3521,8 +3610,7 @@ C_grenade *C_game::NewGrenade(int type, S_vector &pos, S_vector &dir, bool throw
                     grenade->explosion_power = 400.0f;
                     break;
                 case NEWGRENADE_INCENDIARY:
-                    grenade->timer = true;
-                    grenade->fuse_time = 5000;
+                    grenade->SetFuse(5000);
                     grenade->SetFire(true, 5000, 2.5f, 50.0f);
                     break;
                 case NEWGRENADE_MOLOTOV:
@@ -3801,27 +3889,31 @@ bool C_game::DelFrameForShadow(I3D_frame *frm, E_shadow_type type)
 // FUNCTION: GAME 0x5ad900
 I3DENUMRET __stdcall C_game::S_hlp::cbFindSemaphores(I3D_frame *frm, uint user)
 {
-    if (frm->GetType() != FRAME_MODEL)
-        return I3DENUMRET_OK;
-    const char *name = ((I3D_model *)frm)->GetFileName();
-    const char *file = strrchr(name, '\\');
-    file = file ? file + 1 : name;
-    // STRING: GAME 0x637798
-    if (_stricmp(file, "semafor.i3d"))
-        return I3DENUMRET_OK;
-    S_semaphore s;
-    // STRING: GAME 0x637794
-    s.red = frm->FindChildFrame("RED", ENUMF_ALL);
-    // STRING: GAME 0x63778c
-    s.orange = frm->FindChildFrame("ORANGE", ENUMF_ALL);
-    // STRING: GAME 0x637784
-    s.green = frm->FindChildFrame("GREEN", ENUMF_ALL);
-    S_vector dir = frm->GetWorldDir();
-    if (fabs(dir.x) > fabs(dir.z))
-        s.phase = &act_mission->GetGame()->semaphore_phase_x;
-    else
-        s.phase = &act_mission->GetGame()->semaphore_phase_z;
-    ((std::vector<S_semaphore> *)user)->push_back(s);
+    if (frm->GetType() == FRAME_MODEL)
+    {
+        const char *name = ((I3D_model *)frm)->GetFileName();
+        const char *file = strrchr(name, '\\');
+        file = file ? file + 1 : name;
+        // STRING: GAME 0x637798
+        if (_stricmp(file, "semafor.i3d"))
+            return I3DENUMRET_OK;
+        S_semaphore s;
+        // STRING: GAME 0x637794
+        s.red = frm->FindChildFrame("RED", ENUMF_ALL);
+        // STRING: GAME 0x63778c
+        s.orange = frm->FindChildFrame("ORANGE", ENUMF_ALL);
+        // STRING: GAME 0x637784
+        s.green = frm->FindChildFrame("GREEN", ENUMF_ALL);
+        S_vector world = frm->GetWorldDir();
+        float horizontal = fabs(world.x);
+        S_vector dir = world;
+        // Keep X in the x87 stack while VC6 reloads Z from the local direction copy.
+        if (fabs((const volatile float &)dir.z) < horizontal)
+            s.phase = &act_mission->GetGame()->semaphore_phase_x;
+        else
+            s.phase = &act_mission->GetGame()->semaphore_phase_z;
+        ((std::vector<S_semaphore> *)user)->push_back(s);
+    }
     return I3DENUMRET_OK;
 }
 
@@ -3883,7 +3975,11 @@ I3DENUMRET __stdcall C_game::S_hlp::cbCityMusic(I3D_frame *frm, uint user)
         const char *name = frm->GetName();
         // STRING: GAME 0x6377a4
         if (strlen(name) > 12 && !_strnicmp(name, "city_music_", 11))
-            ((std::vector<I3D_frame *> *)user)->push_back(frm);
+        {
+            // The original takes the named copy of the parameter after the name test (store at 0x5adf82).
+            I3D_frame *frame = frm;
+            ((std::vector<I3D_frame *> *)user)->push_back(frame);
+        }
     }
     return I3DENUMRET_OK;
 }
@@ -3982,9 +4078,8 @@ static C_actor **NewFrameActor(I3D_frame *frm);
 // becomes an entity that reads a human's data. The frame's types come in the order model, sound, light (the original
 // inlines the model's and the sound's cache Open and calls the light's Reads out of line), and the scale's vector, the
 // name's length and the light's type and count are one variable each, as the original's frame has them.
-// Open: the original has about seven more pending inline calls after the sound's type (they give its out-of-line
-// size() in the frame's fifth Read, its inlined Read of the sound's type and its out-of-line ~C_chunk at the end); and
-// it puts the created frame's block after the model Open's first loop, where ours follows the found frame's
+// Open: in the model and sound filename reads VC6 keeps len in EBX and the chunk stack's end in ESI.
+// The original uses ESI for len and EBX for the end (0x5aec04 and 0x5aef36).
 // FUNCTION: GAME 0x5ae480
 void C_game::LoadDiffData(const char *name)
 {
@@ -4018,20 +4113,29 @@ void C_game::LoadDiffData(const char *name)
                 ck.Read(&vec, sizeof(vec));
                 ck.Read(&rot, sizeof(rot));
                 ck.Read(&len, sizeof(len));
+                // VC6 inlines both reads here and calls size() at 0x5ae887 and 0x5ae8e6.
+                VC6_INLINE_BUDGET(2, ck.IsOpen());
                 ck.Read(buf, len);
                 buf[len] = 0;
                 bool created = true;
                 frm = act_mission->GetScene()->FindFrame(buf, ENUMF_ALL);
-                if (frm)
+                // A frame without an actor can be reused. Leaving the check here keeps CreateFrame
+                // after the model lookup in VC6 (0x5aed04) and the duplicate exit at 0x5af7ec.
+                do
                 {
-                    C_actor **p = GetFrameActor(frm);
-                    if (p && *p)
+                    if (frm)
+                    {
+                        C_actor **p = GetFrameActor(frm);
+                        if (!p || !*p)
+                        {
+                            created = false;
+                            break;
+                        }
                         frm = NULL;
+                    }
                     else
-                        created = false;
-                }
-                else
-                    frm = driver->CreateFrame((I3D_FRAME_TYPE)frame_type);
+                        frm = driver->CreateFrame((I3D_FRAME_TYPE)frame_type);
+                } while (false);
                 if (!frm)
                     goto fail;
                 frm->SetPos(pos);
@@ -4055,10 +4159,10 @@ void C_game::LoadDiffData(const char *name)
                     break;
                 case FRAME_SOUND:
                 {
-                    I3D_sound *snd = (I3D_sound *)frm;
                     ck.Read(&len, sizeof(len));
                     ck.Read(buf, len);
                     buf[len] = 0;
+                    I3D_sound *snd = (I3D_sound *)frm;
                     sound_cache.Open(snd, buf, 0, NULL, NULL, NULL);
                     int stype;
                     ck.Read(&stype, sizeof(stype));
@@ -4184,19 +4288,20 @@ void C_game::LoadDiffData(const char *name)
                             active_actors.push_back(act);
                             act_mission->AddActor(act, true);
                             diff_actors.push_back(act);
-                            act->not_saved = true;
+                            act->SetNotSaved(true);
                         }
                     }
                 }
             }
-            else if (type == CT_DIFF_PROGRAMS)
+            if (type == CT_DIFF_PROGRAMS)
             {
                 while (ck.Size())
                 {
                     C_program *prog = new C_program;
                     prog->LoadSourceCode(&ck);
                     prog->Init();
-                    diff_programs.push_back(prog);
+                    std::vector<C_program *> &programs = diff_programs;
+                    programs.insert(programs.end(), prog);
                 }
             }
             ck.Descend();
@@ -4382,36 +4487,37 @@ void C_game::InvalidateActor(C_actor *act, bool keep_regs)
     if (!act)
         return;
     int i;
-    for (i = C_actor::global_actors.size(); i--;)
+    const std::vector<C_actor *> &actors = C_actor::global_actors;
+    for (i = actors.size(); i--;)
     {
-        switch (C_actor::global_actors[i]->GetType())
+        switch (actors[i]->GetType())
         {
         case ACTOR_DETECTOR:
             if (!keep_regs)
-                ((C_detector *)C_actor::global_actors[i])->InvalidateActorReg(act);
+                ((C_detector *)actors[i])->InvalidateActorReg(act);
             break;
         case ACTOR_ENTITY:
             if (!keep_regs)
-                ((C_entity *)C_actor::global_actors[i])->InvalidateActorReg(act);
-            ((C_entity *)C_actor::global_actors[i])->InvalidateActor(act);
-            ((C_entity *)C_actor::global_actors[i])->SetMoveColl(NULL);
-            if (((C_entity *)C_actor::global_actors[i])->GetKiller() == act)
-                ((C_entity *)C_actor::global_actors[i])->SetKiller(NULL);
+                ((C_entity *)actors[i])->InvalidateActorReg(act);
+            ((C_entity *)actors[i])->InvalidateActor(act);
+            ((C_entity *)actors[i])->SetMoveColl(NULL);
+            if (((C_entity *)actors[i])->GetKiller() == act)
+                ((C_entity *)actors[i])->SetKiller(NULL);
             // and as a player's
         case ACTOR_PLAYER:
-            if (((C_human *)C_actor::global_actors[i])->GetKiller() == act)
-                ((C_human *)C_actor::global_actors[i])->SetKiller(NULL);
-            if (((C_human *)C_actor::global_actors[i])->GetCar() == act)
-                ((C_human *)C_actor::global_actors[i])->SetCar(NULL);
-            if (((C_human *)C_actor::global_actors[i])->GetUsingCar() == act)
-                ((C_human *)C_actor::global_actors[i])->SetUsingCar(NULL);
+            if (((C_human *)actors[i])->GetKiller() == act)
+                ((C_human *)actors[i])->SetKiller(NULL);
+            if (((C_human *)actors[i])->GetCar() == act)
+                ((C_human *)actors[i])->SetCar(NULL);
+            if (((C_human *)actors[i])->GetUsingCar() == act)
+                ((C_human *)actors[i])->SetUsingCar(NULL);
             break;
         case ACTOR_DROP_OUT:
         case ACTOR_BOX_NEW:
         case ACTOR_CRASH_OBJ:
         case ACTOR_PUBLIC_PHYSICS:
         case ACTOR_DROP_IN_WEAPON:
-            ((C_PhThing *)C_actor::global_actors[i])->InvalidateActor(act);
+            ((C_PhThing *)actors[i])->InvalidateActor(act);
             break;
         }
     }
@@ -5031,6 +5137,7 @@ void C_game::CharacterStackPop(C_human *human)
 // FUNCTION: GAME 0x5b2a00
 void C_game::BoxPlacementAdd(I3D_frame *frm, int id)
 {
+    VC6_LIMIT_INLINING(2);
     for (int i = boxes.size(); i--; )
         if (boxes[i]->frame == frm)
         {
@@ -5066,7 +5173,8 @@ void C_game::BoxPlacementAdd(I3D_frame *frm, int id)
     I3D_bvolume vol = frm->GetHRBoundVolume();
     box->coll.bbox = vol.bbox;
     S_vector scale = frm->GetWorldScale();
-    ((I3D_bsphere &)box->coll.bsphere).radius = Max(scale.x, Max(scale.y, scale.z)) * vol.bsphere.radius;
+    float largest = Max(scale.x, Max(scale.y, scale.z));
+    ((I3D_bsphere &)box->coll.bsphere).radius = largest * vol.bsphere.radius;
     ((I3D_bsphere &)box->coll.bsphere).pos = vol.bsphere.pos * frm->GetMatrix();
     box->coll.flags = DYNCOLLF_BOX;
     box->coll.matrix = (S_matrix *)&frm->GetMatrix();
@@ -5100,6 +5208,11 @@ void C_game::BoxPlacementDel(I3D_frame *frm)
             return;
         }
 }
+// BoxPlacementAdd's body ends at its `ret 8` 0x5b2ed4; the row's window ran on through the aligner's nine `nop`s at
+// 0x5b2ed7-0x5b2edf before the next annotated body at 0x5b2ee0. The marker bounds the row at the body's end
+// (donor cycle-791 measured boundary; no code change).
+// GLOBAL: GAME 0x5b2ed7
+// game_unknown_5b2ed7
 
 // Which boxes the player can pick up (PS2 name; FUCKINGBOX_RECOMPILE's): those with an id, which can be taken, and
 // that no other box lies on (one 0.2 to 1 m higher, less than about 0.63 m away horizontally) get their "Pick up
@@ -5156,9 +5269,9 @@ void C_game::BoxPlacementDestAdd(I3D_frame *frm, int id)
 }
 
 // The player takes the box (on) or puts it down (PS2 name): "Drop box" at the last destination of the box's id while
-// he carries it, where the box was saved (BoxPlacement_SaveInfo), and the box's id returned; -1 and no "Drop box" when
-// he puts it down or the box has no destination. The destinations are compared with a copy of the box's id
-// (FindBoxDest's parameter): VC6 doesn't share it with the id returned, which stays in memory.
+// he carries it, where the box was saved (BoxPlacement_SaveInfo), and the box's id returned. Return -1 without
+// a "Drop box" action when he puts it down or the box has no destination. Both searches use the same counter.
+// VC6 reloads the id for the second search at 0x5b34be and keeps the return value on the stack.
 // FUNCTION: GAME 0x5b33f0
 int C_game::BoxPlacementDestSetOU(bool on, I3D_frame *frm)
 {
@@ -5168,8 +5281,8 @@ int C_game::BoxPlacementDestSetOU(bool on, I3D_frame *frm)
         return id;
     if (!on)
         return id;
-    int index = -1;
-    for (int i = boxes.size(); i--; )
+    int i, index = -1;
+    for (i = boxes.size(); i--; )
         if (boxes[i]->frame == frm)
         {
             id = boxes[i]->id;
@@ -5178,14 +5291,16 @@ int C_game::BoxPlacementDestSetOU(bool on, I3D_frame *frm)
         }
     if (index < 0)
         return -1;
-    int j = FindBoxDest(boxes[index]->id);
-    if (j < 0)
+    for (i = box_dests.size(); i--; )
+        if (boxes[index]->id == box_dests[i]->id)
+            break;
+    if (i < 0)
         return -1;
-    dest_object.pos = box_dests[j]->frame->GetWorldPos();
+    dest_object.pos = box_dests[i]->frame->GetWorldPos();
     dest_object.radius_sq = 1.0f;
     dest_object.matrix = NULL;
     dest_object.flags = 0;
-    dest_object.frame = box_dests[j]->frame;
+    dest_object.frame = box_dests[i]->frame;
     dest_object.actor = NULL;
     dest_object.item.id = GAMEITEM_SPECIAL_ACTION;
     dest_object.item.ammo_loaded = USING_ACTION_DROP_BOX;
@@ -5367,9 +5482,12 @@ I3D_frame *C_game::BoxPlacementGetEnemyDest(C_human *human, int id)
         S_vector pos = boxes[i]->frame->GetWorldPos();
         float h = 10.0f - pos.y;
         S_vector d = pos - human->GetFrame()->GetWorldPos();
-        float dist = d.Magnitude2();
+        float x2 = d.x * d.x;
+        float z2 = d.z * d.z;
+        float y2 = d.y * d.y;
+        float dist = z2 + y2 + x2;
         dist += h * h;
-        dist += d.Magnitude2();
+        dist += z2 + y2 + x2;
         if (dist < best)
         {
             best = dist;
@@ -6280,6 +6398,8 @@ void C_game::LoadTelephones()
     {
         for (int j = base_cache.GetBlocks()[i].models.size(); j--;)
         {
+            // The phone box test reloads the model list at 0x5b6f93.
+            const std::vector<S_cache_model_inbb> &models = base_cache.GetBlocks()[i].models;
             if (base_cache.GetBlocks()[i].models[j].model == alarm)
             {
                 S_Telephone t;
@@ -6288,7 +6408,7 @@ void C_game::LoadTelephones()
                 t.phone_box = false;
                 telephones.push_back(t);
             }
-            else if (base_cache.GetBlocks()[i].models[j].model == box)
+            else if (models[j].model == box)
             {
                 S_Telephone t;
                 t.frame = NULL;
@@ -6445,35 +6565,35 @@ void C_game::CreateSignalMarkIDX()
 // FUNCTION: GAME 0x5b7be0
 void C_game::DestroyControlSignal(uint *coll, S_vector &pos, S_vector &from, S_vector &dir, C_human *human)
 {
-    if (!coll || !(((g_collision_header *)coll)->flags & COLLHF_CONTROL_SIGNAL) ||
-        ((g_collision_header *)coll)->flags & COLLHF_DISABLED)
+    g_collision_header *collision = (g_collision_header *)coll;
+    if (!collision || !(collision->flags & COLLHF_CONTROL_SIGNAL) || (collision->flags & COLLHF_DISABLED))
         return;
     float best = FLT_MAX;
     S_cache_model_inbb *found = NULL;
     if (!base_cache.IsOpen())
         return;
-    for (int i = base_cache.GetBlocks().size(); i--;)
+    std::vector<S_cache_base_block> &blocks = base_cache.GetBlocks();
+    for (int i = blocks.size(); i--;)
     {
-        if (!base_cache.GetBlocks()[i].active)
+        if (!blocks[i].active)
             continue;
-        for (int j = base_cache.GetBlocks()[i].models.size(); j--;)
+        for (int j = blocks[i].models.size(); j--;)
         {
-            if (!base_cache.GetBlocks()[i].models[j].visible)
+            if (!blocks[i].models[j].visible)
                 continue;
             for (int k = signal_mark_idx.size(); k--;)
             {
-                if (base_cache.GetBlocks()[i].models[j].model == signal_mark_idx[k] &&
-                    base_cache.GetBlocks()[i].models[j].visible)
+                if (blocks[i].models[j].model == signal_mark_idx[k] && blocks[i].models[j].visible)
                 {
-                    S_vector d = base_cache.GetBlocks()[i].models[j].pos;
+                    S_vector d = blocks[i].models[j].pos;
                     d -= pos;
-                    if (d.y * d.y < 5.0f * 5.0f)
+                    if (d.y * d.y < 25.0f)
                     {
                         d.y = 0.0f;
                         float dist = d.Magnitude2();
                         if (dist < best)
                         {
-                            found = &base_cache.GetBlocks()[i].models[j];
+                            found = &blocks[i].models[j];
                             best = dist;
                         }
                     }
@@ -6482,7 +6602,7 @@ void C_game::DestroyControlSignal(uint *coll, S_vector &pos, S_vector &from, S_v
             }
         }
     }
-    if (found && best < 10.0f * 10.0f)
+    if (found && best < 100.0f)
     {
         I3D_frame *frm = base_cache.FindModel(found->model, found->instance);
         if (frm)
@@ -6493,7 +6613,7 @@ void C_game::DestroyControlSignal(uint *coll, S_vector &pos, S_vector &from, S_v
                 name = file + 1;
             CreateCrashActors(frm, pos, dir, dir.Magnitude(), name, false, 0, 0, true, true);
         }
-        ((g_collision_header *)coll)->flags |= COLLHF_DISABLED;
+        collision->flags |= COLLHF_DISABLED;
         base_cache.DestroyFrame(found);
         if (act_mission->GetGame()->shvestky.GetActive())
             act_mission->GetGame()->shvestky.DestroySignalMark(human);
@@ -7169,13 +7289,13 @@ void C_game::TickCarSoundManager()
         return;
     std::vector<S_car_snd> cars;
     S_vector pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
-    for (int i = C_actor::global_actors.size(); i--;)
+    const std::vector<C_actor *> &actors = C_actor::GetGlobalActors();
+    for (int i = actors.size(); i--;)
     {
-        C_actor *act = C_actor::global_actors[i];
-        if (act->GetType() == ACTOR_CAR && act->GetActState() != ACTSTATE_NONE)
+        if (actors[i]->GetType() == ACTOR_CAR && actors[i]->GetActState() != ACTSTATE_NONE)
         {
             S_car_snd s;
-            s.car = (C_car *)act;
+            s.car = (C_car *)actors[i];
             s.dist = (s.car->GetFrame()->GetWorldPos() - pos).Magnitude2();
             cars.push_back(s);
         }
@@ -7194,14 +7314,19 @@ void C_game::TickCarSoundManager()
     }
     else
     {
+        int j = car_sounds;
         int n = cars.size();
-        for (int j = car_sounds; j < n; j++)
+        for (; j < n; j++)
         {
             if (cars[j].car->SoundsEnabled())
                 cars[j].car->SoundsChange(0);
         }
     }
 }
+
+// A single alignment byte follows the return at 0x5ba30e, before ItemBlurDone at 0x5ba310.
+// GLOBAL: GAME 0x5ba30f
+// C_game_unknown_5ba30f
 
 // The items' blurs ended (PS2 name): each one's copies released, the list emptied
 // FUNCTION: GAME 0x5ba310
@@ -7477,7 +7602,7 @@ void C_game::InterCity_GameDoneInGameDone()
 // $E109
 
 // SYNTHETIC: GAME 0x5bcbe0
-// $E122
+// $E125
 
 // SYNTHETIC: GAME 0x5bcc00
-// $E121
+// $E124

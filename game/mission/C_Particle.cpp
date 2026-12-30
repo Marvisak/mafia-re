@@ -238,7 +238,10 @@ void C_Particle::Tick(int time)
     pos += move;
     visual->SetPos(pos);
     visual->Update();
+    // The donor's TU-local window keeps the two operators out of line at this site, as the original's calls are.
+#pragma inline_depth(0)
     velocity += velocity * speed_change * (float)time * .001f;
+#pragma inline_depth()
     if (sp->flags & SUBPARTF_GRAVITY)
         velocity.y -= time * sp->gravity * .001f;
 }

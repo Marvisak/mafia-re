@@ -6,6 +6,11 @@
 // Init and Done run, CreateSParticle, which LoadStaticParticles runs, CreateParticle, which the scripts call,
 // DestroyParticle, and ClientTick, IsParticleAlive and PauseParticle, which C_game::Tick calls.
 
+#if defined(_MSC_VER) && _MSC_VER == 1200
+#define GAME_S_VECTOR_CTOR_OUTOFLINE
+#endif
+#define GAME_EFFECTS_MODEL_NAME
+#define GAME_CHUNK_RASCEND_INSERT
 #include "mission/C_effects.h"
 #include "mission/C_Particle.h"
 #include "mission/C_ParticleEmitter.h"
@@ -16,6 +21,7 @@
 
 #include "I3D/I3D.h"
 #include "I3D_cache.h"
+#include "vc6_inlining.h"
 
 // The effects.bin chunks (the names are ours): the file's, whose other type the messages call another version, and an
 // effect's at a frame
@@ -124,15 +130,14 @@ int C_effects::CreateParticle(int effect, const S_vector &pos, const S_vector &d
 
 // CreateSParticle's at a position and a direction: the emitter goes among those in use, under the next number. A part
 // whose variant is above 0 is left out where the argument is above 0 and differs (the names are guesses). The early
-// failures share one return (an || in the original). Open: as CreateSParticle's (below), the S_vector copy, the inlined
-// Open and the registers.
+// failures share one return. SetFlags and SetBlend keep the original register order after Init.
 // FUNCTION: GAME 0x4496e0
 int C_effects::CreateParticle(C_effect *e, const S_vector &pos, const S_vector &dir, int variant, I3D_frame *frm)
 {
     if (!e || !e->GetParts().size() || !e->GetModel().Size())
         return -1;
     I3D_model *mod = (I3D_model *)I3DGetDriver()->CreateFrame(FRAME_MODEL);
-    if (model_cache.Open(mod, &e->model[0], 0, NULL, NULL, NULL) < I3D_OK)
+    if (model_cache.Open(mod, e->model.MutableData(), 0, NULL, NULL, NULL) < I3D_OK)
     {
         mod->Release();
         return -1;
@@ -167,11 +172,11 @@ int C_effects::CreateParticle(C_effect *e, const S_vector &pos, const S_vector &
                     type = new C_ParticleType;
                 type->Init(frm, f, part->offset, part->offset_spread, part->burst, part->rate,
                     part->rate_fall, (int)part->fall_delay, (int)part->repeats, (int)part->restart_delay);
-                type->flags = part->flags;
+                type->SetFlags(part->flags);
                 type->scale = part->scale;
                 type->scale_spread = part->scale_spread;
                 type->SetTransparency(part->transparency, part->transparency_spread);
-                type->blend = part->blend;
+                type->SetBlend(part->blend);
                 type->SetSpeed(part->speed, part->speed_spread);
                 type->dir = part->dir;
                 type->dir_spread = part->dir_spread;
@@ -192,9 +197,9 @@ int C_effects::CreateParticle(C_effect *e, const S_vector &pos, const S_vector &
                     subpart->scale_range = sub->scale_range;
                     subpart->SetTransparency(sub->transparency, sub->transparency_range);
                     subpart->SetMotion(sub->speed_change, sub->speed_change_range, sub->gravity);
-                    type->subparts.push_back(subpart);
+                    type->AddSubpart(subpart);
                 }
-                emitter->types.push_back(type);
+                emitter->AddType(type);
             }
         }
     }
@@ -212,6 +217,13 @@ int C_effects::CreateParticle(C_effect *e, const S_vector &pos, const S_vector &
     mod->Release();
     return p.guid;
 }
+
+// CreateParticle's last body instruction is the `jmp` at 0x44a0c8, ending at 0x44a0cd; 0x44a0cd-0x44a0cf are
+// three linker nops before ClientTick at 0x44a0d0, and the original symbol's extent includes them. Our recomp is
+// longer than the 2541-byte body, so bounding the original row here keeps the three non-body bytes out of the
+// comparison (donor de7efb78 C_effects.cpp, cycle 1059; body otherwise identical).
+// GLOBAL: GAME 0x44a0cd
+// C_effects_CreateParticle_unknown_44a0cd
 
 // The static emitters, then, once a mission has started, those in use: one whose Tick ends is reset and goes back to
 // the free ones (PS2's particle manager's the same, with one counter). The counter's decrement in the erase's argument
@@ -326,16 +338,16 @@ void C_effects::Clear()
     effects.clear();
 }
 
+#if defined(_MSC_VER) && _MSC_VER == 1200
+// VC6 sees the three-float constructor's body between the two particle factories.
+// Only CreateSParticle can omit the cleanup states for calls to this nonthrowing constructor.
+inline S_vector::S_vector(float x, float y, float z) : x(x), y(y), z(z) {}
+#endif
+
 // An emitter of the effect at a frame: the effect's model loaded through the cache (Open inlined, I3D_cache.h), and a
 // part of the emitter for each of the effect's parts that has subparts and a frame in the model, which goes into the
 // scene. The emitter, its parts and their subparts are the free ones where there are any; an emitter without parts goes
 // back to them. The model is released either way: the cache keeps its own copy.
-// Open: the original compiled S_vector(float, float, float)'s copy before this function, after CreateParticle's copy
-// (0x4496e0), which calls it out of line as this one does. Ours compiles it after both, so VC6 doesn't know that the
-// part's constructor's calls of it can't throw: ours sets an EH state after the part's second vector, and its stores
-// and the registers around them differ (CreateParticle's the same). The inlined Open differs as its other copies do
-// (I3D_cache.h): its match loop's body comes after the folders' loop, and the folder's name is converted inline, which
-// the original calls. The registers differ throughout.
 // FUNCTION: GAME 0x44a3a0
 void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
 {
@@ -344,12 +356,12 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
     C_effect *e = effects[effect];
     if (!e)
         return;
-    if (!e->GetParts().size())
+    if (!e->parts.size())
         return;
-    if (!e->GetModel().Size())
+    if (!e->model.Size())
         return;
     I3D_model *mod = (I3D_model *)I3DGetDriver()->CreateFrame(FRAME_MODEL);
-    if (model_cache.Open(mod, &e->model[0], 0, NULL, NULL, NULL) < I3D_OK)
+    if (model_cache.Open(mod, e->model.MutableData(), 0, NULL, NULL, NULL) < I3D_OK)
     {
         mod->Release();
         return;
@@ -362,14 +374,15 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
     }
     else
         emitter = new C_ParticleEmitter;
-    emitter->Init(frm, m(3), m(1), e->local_pos, e->local_dir, e->GetOffset(), e->GetOffsetSpread());
-    for (uint i = 0; i < e->GetParts().size(); i++)
+    emitter->Init(frm, m(3), m(1), e->local_pos, e->local_dir, e->offset, e->offset_spread);
+    for (uint i = 0; i < e->parts.size(); i++)
     {
-        C_effect_part *part = e->GetParts()[i];
-        if (part->GetFrame().Size() > 0)
+        C_effect_part *part = e->parts[i];
+        if (part->frame.Size() > 0)
         {
             I3D_frame *f = mod->FindChildFrame(&part->frame[0], ENUMF_VISUAL);
-            if (part->GetSubparts().size() && f)
+            const int &has_subparts = part->subparts.size() && f;
+            if (has_subparts)
             {
                 act_mission->GetScene()->AddFrame(f);
                 C_ParticleType *type;
@@ -380,7 +393,7 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
                 }
                 else
                     type = new C_ParticleType;
-                type->Init(frm, f, part->GetOffset(), part->GetOffsetSpread(), part->burst, part->rate,
+                type->Init(frm, f, part->offset, part->offset_spread, part->burst, part->rate,
                     part->rate_fall, (int)part->fall_delay, (int)part->repeats, (int)part->restart_delay);
                 type->flags = part->flags;
                 type->scale = part->scale;
@@ -406,10 +419,10 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
                     subpart->scale = sub->scale;
                     subpart->scale_range = sub->scale_range;
                     subpart->SetTransparency(sub->transparency, sub->transparency_range);
-                    subpart->SetMotion(sub->speed_change, sub->GetSpeedChangeRange(), sub->gravity);
-                    type->subparts.push_back(subpart);
+                    subpart->SetMotion(sub->speed_change, sub->speed_change_range, sub->gravity);
+                    type->AddSubpart(subpart);
                 }
-                emitter->types.push_back(type);
+                emitter->AddType(type);
             }
         }
     }
@@ -425,12 +438,16 @@ void C_effects::CreateSParticle(int effect, const S_matrix &m, I3D_frame *frm)
         mod->Release();
     }
 }
+// CreateSParticle's body ends at its `ret 0xc` 0x44ad26; the row's window ran on through the aligner's seven
+// `nop`s at 0x44ad29-0x44ad2f before the next body at 0x44ad30. The marker bounds the row at the body's end
+// (donor cycle-568 verified boundary; no code change).
+// GLOBAL: GAME 0x44ad29
+// C_effects_unknown_44ad29
 
 // The mission's effects.bin: the effects started at frames of the scene, each with its matrix (PS2's reads two
 // versions of its own file). An effect's frame name is read with one Descend more than its chunks need. The counter is
-// read as in Mission_Start, in a block of its own: its slots go to later locals. The error in the effects' chunks skips
-// the end's Descend and Close, and shares the end's destructors, the chunk's out of line.
-// Open: the inner Size() is inlined, which the original calls.
+// read as in Mission_Start, in a block of its own: its slots go to later locals. The early errors inline the chunk
+// destructor. The last two exits destroy the frame name first and call the chunk destructor out of line.
 // FUNCTION: GAME 0x44ad30
 void C_effects::LoadStaticParticles()
 {
@@ -451,7 +468,7 @@ void C_effects::LoadStaticParticles()
         return;
     }
     ushort type = 0;
-    chunk.RAscend(type);
+    chunk.RAscendInline(type);
     if (type != CT_EFFECTS_BIN)
     {
         // STRING: GAME 0x6325cc
@@ -459,18 +476,19 @@ void C_effects::LoadStaticParticles()
         chunk.Close();
         return;
     }
+    VC6_LIMIT_INLINING(1);
     C_str frame_name;
     S_matrix m;
     int effect;
     while (chunk.Size())
     {
-        chunk.RAscend(type);
+        chunk.RAscendInline(type);
         if (type != CT_EFFECTS_BIN_EFFECT)
         {
             // STRING: GAME 0x6325a4
             dbgPrintf("Effects.bin - Error: error in chunks..");
             chunk.Close();
-            goto end;
+            return;
         }
         chunk.Read(&m, sizeof(m));
         chunk.Read(&effect, sizeof(effect));
@@ -489,8 +507,6 @@ void C_effects::LoadStaticParticles()
     }
     chunk.Descend();
     chunk.Close();
-end:
-    ;
 }
 
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's
@@ -520,7 +536,7 @@ end:
 // $E30
 
 // SYNTHETIC: GAME 0x44b4a0
-// $E40
+// $E41
 
 // SYNTHETIC: GAME 0x44b4c0
-// $E39
+// $E40

@@ -8,6 +8,8 @@
 // the original's files don't have (docs/game-files.md). The .bss names: PS2's isound, driver and the caches' don't give
 // the original's order (driver, isound, igraph, setting), so at least those had other names on the PC.
 
+#define GAME_CACHE_DERIVED_DTORS
+#define GAME_ANIMATION_CACHE_EXTERN_COPY
 #include "Main.h"
 #include "mission/Mission.h"
 #include "mission/game.h"

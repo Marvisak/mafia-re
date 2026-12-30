@@ -719,9 +719,10 @@ public:
     // Inline in the original too, as PS2's C_mission::UnInit shows (it has it inlined): the copy C_mission::UnInit calls
     // is in Mission.cpp's range. The stacks emptied, then the members destroyed: the vectors from 0x3688 to 0x2d68 with
     // their ~vector inlined and _Destroy called (an empty ret 8), those from 0x2adc down with ~vector called, as the
-    // original. Open: the original also inlines _Destroy (nothing left of it) in 0x2ee4's, 0x2afc's and 0x2aec's,
-    // and stores no EH state before the out-of-line ~vector calls; the members' types and Mission.cpp's other
-    // functions move both.
+    // original. Mission.cpp enables recursive inlining for the engine headers to match 0x2ee4's cleanup.
+    // Mission.cpp includes I3D_cache.h before this header so VC6 inlines
+    // cleanup at 0x2afc and 0x2aec. The explicit C_using_object destructor
+    // and its action list keep the unwind state store at 0x547eb0 (state 0x1f).
     // FUNCTION: GAME 0x547a60
     ~C_game()
     {
@@ -808,7 +809,7 @@ public:
     void ShootLightTick(uint time);
     void LightCacheTick(uint time);
     void TickHydrant(uint time);
-    void TickCityMusic(uint time);
+    void TickCityMusic();
     void TickDriverMan();
     // PS2 names, of what Tick calls
     void FindActorsVect();
@@ -1321,14 +1322,15 @@ public:
 // std::vector<C_game::S_sound_play,std::allocator<C_game::S_sound_play> >::erase
 
 // TEMPLATE: GAME 0x5bc900
-// ?copy@std@@YIPAUS_GameItem@@PAU2@00@Z
+// ?copy@std@@YIPAUS_i_show_fade@C_game@@PAU23@00@Z
 
 // The templates and compiler-generated functions after the file's last function, in the original's order (folded
 // groups: the names are those of the copies our linker keeps). The original's 0x5bcbc0 is S_RoadBlock's scalar
 // deleting destructor, which Done calls with 0 to destroy the road blocks, where ours destroys them inline (Done's
 // inline budget)
+// AddFramePlacement calls this copy at 0x5b04d7. CbEnumDeform inlines the size of its own vector.
 // TEMPLATE: GAME 0x5bbbf0
-// ?size@?$vector@US_DEFORM_ZONE@@V?$allocator@US_DEFORM_ZONE@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_frame_placement@C_game@@V?$allocator@US_frame_placement@C_game@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x5bbc20
 // ?clear@?$vector@US_item_blur@C_game@@V?$allocator@US_item_blur@C_game@@@std@@@std@@QAEXXZ
@@ -1340,7 +1342,7 @@ public:
 // ?push_back@?$vector@US_itm@?$C_I3D_cache@VI3D_model@@@@V?$allocator@US_itm@?$C_I3D_cache@VI3D_model@@@@@std@@@std@@QAEXABUS_itm@?$C_I3D_cache@VI3D_model@@@@@Z
 
 // TEMPLATE: GAME 0x5bbde0
-// ?erase@?$vector@US_garage_item@@V?$allocator@US_garage_item@@@std@@@std@@QAEPAUS_garage_item@@PAU3@0@Z
+// ?erase@?$vector@US_Telephone@C_game@@V?$allocator@US_Telephone@C_game@@@std@@@std@@QAEPAUS_Telephone@C_game@@PAU34@0@Z
 
 // TEMPLATE: GAME 0x5bbe30
 // ?insert@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@QAEPAUS_shoot@@PAU3@ABU3@@Z
@@ -1391,3 +1393,9 @@ public:
 
 // SYNTHETIC: GAME 0x5bcbc0
 // ??_GS_RoadBlock@C_game@@QAEPAXI@Z
+
+// C_game::~C_game's last byte: its final ret is at 0x54803e followed by one aligner 0x90 at 0x54803f, before the
+// next annotated entity (0x548040, Mission.h's vector<S_cache_model_one>::insert). The aligner is annotated as its
+// own entity so the destructor's comparison window ends at 0x54803f, as in the donor's cycle-778 boundary marker.
+// GLOBAL: GAME 0x54803f
+// C_game_unknown_54803f

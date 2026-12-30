@@ -1052,8 +1052,12 @@ I3D_frame *I3D_scene::TestColHierarchy(const S_vector &from, const S_vector &dir
     return lpNearestObj;
 }
 
-// Entries of this file's initializers in the CRT's table, by name: reccmp pairs the n-th annotation of a name with our
-// n-th symbol of that name by address, and these come before the driver's and the scene's guards of the same names
+// The guard of TestColHierarchy's static retNormal, just after breakTests
+// GLOBAL: LS3DF 0x100af829
+// GLOBAL: LS3DF11 0x100ac949
+// S22
+
+// The entries in the CRT's table keep the dollar sign in their names. The local guards in .bss do not.
 // GLOBAL: LS3DF 0x100a6034
 // GLOBAL: LS3DF11 0x100a3034
 // $S26

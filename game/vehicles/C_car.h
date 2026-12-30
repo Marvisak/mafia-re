@@ -472,6 +472,8 @@ struct S_car_savegame
 // VTABLE: GAME 0x6236b0 C_Vehicle
 class C_car : public C_actor, public C_Vehicle
 {
+    void SetEngineSoundPriority(uint priority);
+
 public:
     // A seat (PS2 C_car::S_INPOINT), 0xa0 bytes (PS2's 0xd0)
     struct S_INPOINT
@@ -1020,7 +1022,7 @@ public:
 // ?_Ufill@?$vector@US_CARINIT_CAR@@V?$allocator@US_CARINIT_CAR@@@std@@@std@@IAEXPAUS_CARINIT_CAR@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42e1f0
-// ?_Construct@std@@YIXPAUS_sound_play@C_game@@ABU23@@Z
+// ?_Construct@std@@YIXPAUai_path_specnode@@ABU2@@Z
 
 // Set while the scripts' RECLOADFULL plays a cutscene's record; the cars read it (the names are ours)
 extern bool record_playing;

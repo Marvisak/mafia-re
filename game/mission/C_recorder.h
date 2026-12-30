@@ -831,7 +831,7 @@ private:
 // $S24
 
 // GLOBAL: GAME 0x647a48
-// $S24
+// S24
 
 // SYNTHETIC: GAME 0x59e830
 // C_seagull::`scalar deleting destructor'
