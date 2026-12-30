@@ -1438,8 +1438,8 @@ static inline float PossibleCollSphere(float add, S_vector center, const S_vecto
 // active their road blocks that are up (a sphere of radius + 40 around each one's node) and the frames of
 // posscoll_frame (a sphere of radius + the frame's), each list from the last one. out is the nearest such place, coll
 // the actor there (the don's tail for the road blocks and the frames, as PS2's). The vectors by value, PS2's by
-// reference. Binding the roads pointer by reference keeps the road block in ecx through the active check. The
-// lookup still reads the mission's roads before the node index, where the original reads the index first.
+// reference. Copy the road block center before the sphere test so VC6 reads the node index before the roads
+// pointer, as in CreateRoadBlock.
 // FUNCTION: GAME 0x406df0
 bool C_actor::IsPossibleCollAll(S_vector pos, S_vector dir, float radius, S_vector &out, C_actor **coll)
 {
@@ -1505,11 +1505,10 @@ bool C_actor::IsPossibleCollAll(S_vector pos, S_vector dir, float radius, S_vect
     {
         for (i = game->road_blocks.size(); i--;)
         {
-            C_game::S_RoadBlock &rb = game->road_blocks[i];
-            if (!rb.active)
+            if (!game->road_blocks[i].active)
                 continue;
-            const C_roads *const &roads = act_mission->GetRoads();
-            float t = PossibleCollSphere(40.0f, roads->nodes[rb.node].pos, pos, dir, radius);
+            const S_vector center = act_mission->GetRoads()->nodes[game->road_blocks[i].node].pos;
+            float t = PossibleCollSphere(40.0f, center, pos, dir, radius);
             if (t < best && t >= 0.0f)
             {
                 best = t;
@@ -1951,10 +1950,10 @@ S_quat C_actor::GetRecordRot(int time)
 // $E50
 
 // SYNTHETIC: GAME 0x409360
-// $E51
+// $E50
 
 // SYNTHETIC: GAME 0x00596420
 // $E49
 
 // SYNTHETIC: GAME 0x409380
-// $E50
+// $E49
