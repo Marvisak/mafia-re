@@ -410,7 +410,7 @@ void C_traffic_car::DeactivateElem(int index, bool game_done)
 // This helper starts with the entire path. RecompilePath skips the nodes before the first crossing after a cut.
 inline void C_traffic_car::SetupLanes(std::vector<S_car_node> *path, C_roads *rn, int slot, int lane_choice)
 {
-    uint i;
+    int i;
     int k;
     for (i = 0; i < path->size(); i++)
     {
@@ -433,22 +433,23 @@ inline void C_traffic_car::SetupLanes(std::vector<S_car_node> *path, C_roads *rn
         (*path)[i].pos[3] = (*path)[i].pos[0];
     }
 
-    uchar prev54 = (*path)[0].priority;
+    bool lane_priority = (*path)[0].priority;
     S_vector2 end_dir;
     for (i = 0; i < path->size(); i++)
     {
         if (i > 0 && !((*path)[i - 1].road_node & NEARNODE_FLAG))
         {
             ushort want = (*path)[i].road_node;
+            S_road_crossing &cross = rn->crossings[(*path)[i - 1].road_node];
             for (k = 0; k < 4; k++)
             {
-                if (rn->crossings[(*path)[i - 1].road_node].conns[k] == want)
+                if (cross.conns[k] == want)
                     break;
             }
             if (k < 4)
-                prev54 = rn->crossings[(*path)[i - 1].road_node].lanes[k].priority;
+                lane_priority = cross.lanes[k].priority;
         }
-        (*path)[i].priority = prev54;
+        (*path)[i].priority = lane_priority;
         S_vector2 pts[2];
         int ends[2];
         if (i == 0)
@@ -570,8 +571,11 @@ inline void C_traffic_car::SetupLanes(std::vector<S_car_node> *path, C_roads *rn
             }
             if (j < 0)
             {
+                // At 0x4ace1c Z is stored as a float while X stays on the FPU.
+                float dx = (*path)[n].pos[0].x - (*path)[n + 1].pos[0].x;
                 float dz = (*path)[n].pos[0].z - (*path)[n + 1].pos[0].z;
-                if ((float)fabs((*path)[n].pos[0].x - (*path)[n + 1].pos[0].x) > (float)fabs(dz))
+                float abs_dx = (float)fabs(dx);
+                if (abs_dx > (float)fabs(dz))
                     (*path)[n].semaphore_phase = &act_mission->GetGame()->semaphore_phase_x;
                 else
                     (*path)[n].semaphore_phase = &act_mission->GetGame()->semaphore_phase_z;
@@ -713,15 +717,14 @@ bool C_traffic_car::ActivateElems(bool update, int index)
                 swapped = true;
             }
         }
-        S_vector pa, pb, d, dir;
+        S_vector pa, pb, pos, dir;
         pa = roads->GetNodes()[node & NEARNODE_INDEX].pos;
         pb = roads->GetNodes()[crossing & NEARNODE_INDEX].pos;
-        d = pa - pb;
-        dir = d;
+        dir = pa - pb;
         if (index >= 0)
         {
             S_vector cd = elems[slot]->car->GetDir();
-            if (d.z * cd.z + d.y * cd.y + cd.x * d.x < 0.0f)
+            if (dir.z * cd.z + dir.y * cd.y + cd.x * dir.x < 0.0f)
             {
                 ushort t = node;
                 node = crossing;
@@ -804,9 +807,9 @@ bool C_traffic_car::ActivateElems(bool update, int index)
                 elems[slot]->driver->path[k - 1].cur_lane = lane0;
             S_vector p0 = elems[slot]->driver->path[0].pos[lane0];
             S_vector p1 = elems[slot]->driver->path[1].pos[lane0];
-            S_vector dir = p1;
-            dir -= p0;
-            S_vector pos;
+            // Keep the segment separate so VC6 uses the unrounded reciprocal for X (0x4adf99).
+            S_vector diff = p1 - p0;
+            S_vector dir(diff.x, diff.y, diff.z);
             if (index < 0)
             {
                 // A new car: a place along the first stretch of the path in sight of the camera, and not in anything
@@ -835,20 +838,22 @@ bool C_traffic_car::ActivateElems(bool update, int index)
                         if (IsInReach(pos, reach))
                             break;
                     }
-                    bool blocked = t > len;
-                    if (!blocked)
+                    // A negative index means every car in the list was checked without an obstruction.
+                    int k;
+                    if (t > len)
+                        k = 0;
+                    else
                     {
                         float rest_len = (pos - p1).Magnitude();
-                        if (pa.z + 3.0f > total + rest_len)
-                            blocked = true;
+                        if (total + rest_len < pa.z + 3.0f)
+                            k = 0;
                         else
                         {
                             // Another car of the traffic near the place
                             float clear = pa.z > -pb.z ? pa.z : -pb.z;
                             clear += 5.0f;
                             float clear_2 = clear * clear;
-                            int k;
-                            for (k = v_elems.size() - 1; k >= 0; k--)
+                            for (k = v_elems.size(); k-- != 0;)
                             {
                                 if (v_elems[k]->active && v_elems[k]->frame)
                                 {
@@ -865,10 +870,9 @@ bool C_traffic_car::ActivateElems(bool update, int index)
                                     }
                                 }
                             }
-                            blocked = k >= 0;
                         }
                     }
-                    if (blocked)
+                    if (k >= 0)
                     {
                         if (elems[slot]->external)
                             DeactivateElem(slot, false);
@@ -879,7 +883,7 @@ bool C_traffic_car::ActivateElems(bool update, int index)
                         // The railway's vehicles, the chases' cars and the bridges
                         std::vector<C_railway *> rails = C_railway::rlws;
                         int k;
-                        for (k = rails.size() - 1; k >= 0; k--)
+                        for (k = rails.size(); k-- != 0;)
                         {
                             S_vector off = pos - rails[k]->GetPos();
                             if (off.Magnitude2ZYX() < 49.0f)
@@ -893,7 +897,7 @@ bool C_traffic_car::ActivateElems(bool update, int index)
                             return false;
                         }
                         C_game *game = act_mission->GetGame();
-                        for (k = game->sledovacka.elements.size() - 1; k >= 0; k--)
+                        for (k = game->sledovacka.elements.size(); k-- != 0;)
                         {
                             S_vector chase = game->sledovacka.elements[k].car->GetPos();
                             S_vector off;
@@ -910,7 +914,7 @@ bool C_traffic_car::ActivateElems(bool update, int index)
                             elems[slot] = NULL;
                             return false;
                         }
-                        for (k = v_bridges.size() - 1; k >= 0; k--)
+                        for (k = v_bridges.size(); k-- != 0;)
                         {
                             if (((C_bridge *)v_bridges[k].bridge)->GetState())
                             {
@@ -944,7 +948,7 @@ bool C_traffic_car::ActivateElems(bool update, int index)
             }
             // The car comes alive
             elems[slot]->active = true;
-            const uint &driver_flags = elems[slot]->driver->state & (DRIVER_STATE_TURN_LEFT | DRIVER_STATE_TURN_RIGHT);
+            uint driver_flags = elems[slot]->driver->state & (DRIVER_STATE_TURN_LEFT | DRIVER_STATE_TURN_RIGHT);
             elems[slot]->picked = 1;
             elems[slot]->frame->SetOn(true);
             if (index < 0)
@@ -967,7 +971,16 @@ bool C_traffic_car::ActivateElems(bool update, int index)
             }
             else
             {
-                v_elems.push_back(elems[slot]);
+                // The external car uses the single-element overload (0x4aec9c).
+                std::vector<S_ELEMENT *>::iterator tail = v_elems.end();
+                S_ELEMENT *&selected = elems[slot];
+#if defined(_MSC_VER) && _MSC_VER == 1200
+#pragma inline_depth(0)
+#endif
+                v_elems.insert(tail, selected);
+#if defined(_MSC_VER) && _MSC_VER == 1200
+#pragma inline_depth()
+#endif
                 num_active++;
             }
             elems[slot]->car->SetDriver(true);
@@ -996,7 +1009,15 @@ bool C_traffic_car::ActivateElems(bool update, int index)
             if (index < 0)
             {
                 // The second insertion uses the three-argument overload at 0x4aee84.
-                v_elems.insert(v_elems.end(), 1, elems[slot]);
+                std::vector<S_ELEMENT *>::iterator tail = v_elems.end();
+                S_ELEMENT *&selected = elems[slot];
+#if defined(_MSC_VER) && _MSC_VER == 1200
+#pragma inline_depth(0)
+#endif
+                v_elems.insert(tail, 1, selected);
+#if defined(_MSC_VER) && _MSC_VER == 1200
+#pragma inline_depth()
+#endif
                 C_game *game = act_mission->GetGame();
                 C_car *car = elems[slot]->car;
                 game->AddFrameForShadow(elems[slot]->frame, (E_shadow_type)1, (E_shadow_type)4, car->shadow_frame,
@@ -2439,7 +2460,7 @@ static inline void ReserveSecondLane(S_road_crossing *crossing, S_LOCKCROSS &loc
 // FUNCTION: GAME 0x4b3ea0
 void C_traffic_car::LockCrossing(int index, int i)
 {
-    C_driver *const &driver = elems[index]->driver;
+    C_driver *driver = elems[index]->driver;
     int num_lanes = 0;
     S_car_node *const &node = &driver->GetPath()[i];
     const ushort &cross = node->road_node;
@@ -2773,7 +2794,11 @@ void C_traffic_car::LockCrossing(int index, int i)
             n = 0;
             AppendRoadLanes(roads, crossing, lock, to, lanes, n);
             if (n != 0)
-                ReserveSecondLane(crossing, lock, to, lanes[0]);
+            {
+                int lane = lanes[0];
+                crossing->lanes[to].lane[lane].count[0]++;
+                lock.second[to][lane] = true;
+            }
         }
     }
     elems[index]->driver->GetLockCrosses().push_back(lock);
@@ -4393,7 +4418,7 @@ bool C_traffic_car::SaveGameLoad(void **buf)
 // $E97
 
 // SYNTHETIC: GAME 0x4bc330
-// $E118
+// $E117
 
 // SYNTHETIC: GAME 0x4bc350
-// $E117
+// $E116

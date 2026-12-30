@@ -2148,7 +2148,7 @@ public:
 // the parts of it the inlined copies call. The size, copy, fill and construct helpers have a copy for each element
 // size, so the linker folded them with other vectors' of that size; the original kept other files' copies of most.
 // TEMPLATE: GAME 0x42d1f0
-// ?insert@?$vector@US_shadow_item@C_game@@V?$allocator@US_shadow_item@C_game@@@std@@@std@@QAEXPAUS_shadow_item@C_game@@IABU34@@Z
+// ?insert@?$vector@US_VEH_PARTICLE@@V?$allocator@US_VEH_PARTICLE@@@std@@@std@@QAEXPAUS_VEH_PARTICLE@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42d510
 // ?insert@?$vector@US_VEH_MATERIAL@@V?$allocator@US_VEH_MATERIAL@@@std@@@std@@QAEXPAUS_VEH_MATERIAL@@IABU3@@Z
@@ -2160,7 +2160,7 @@ public:
 // ?insert@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QAEXPAUS_SRFC@@IABU3@@Z
 
 // TEMPLATE: GAME 0x42e140
-// ?size@?$vector@UG_MIIntroSubtitles@@V?$allocator@UG_MIIntroSubtitles@@@std@@@std@@QBEIXZ
+// ?size@?$vector@US_DEBRIS@@V?$allocator@US_DEBRIS@@@std@@@std@@QBEIXZ
 
 // TEMPLATE: GAME 0x4d2010
 // ?size@?$vector@US_SRFC@@V?$allocator@US_SRFC@@@std@@@std@@QBEIXZ
@@ -2220,7 +2220,7 @@ public:
 // ?copy@std@@YIPAUS_COLBODY_EMITOR@@PBU2@0PAU2@@Z
 
 // TEMPLATE: GAME 0x4bc2c0
-// ?erase@?$vector@US_posscoll_frame@C_actor@@V?$allocator@US_posscoll_frame@C_actor@@@std@@@std@@QAEPAUS_posscoll_frame@C_actor@@PAU34@0@Z
+// ?erase@?$vector@US_BRIDGE@C_traffic_car@@V?$allocator@US_BRIDGE@C_traffic_car@@@std@@@std@@QAEPAUS_BRIDGE@C_traffic_car@@PAU34@0@Z
 
 // DoLights' out-of-line element accesses: it is so large that VC6 inlines nothing
 // TEMPLATE: GAME 0x4df940
@@ -2230,16 +2230,16 @@ public:
 // ??A?$vector@US_LPROJECTOR@@V?$allocator@US_LPROJECTOR@@@std@@@std@@QAEAAUS_LPROJECTOR@@I@Z
 
 // TEMPLATE: GAME 0x5490d0
-// ?_Construct@std@@YIXPAUG_MIIntroSubtitles@@ABU2@@Z
+// ?_Construct@std@@YIXPAUai_ghost_actor@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5bc780
-// ?_Ucopy@?$vector@US_shoot@@V?$allocator@US_shoot@@@std@@@std@@IAEPAUS_shoot@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_seagull@@V?$allocator@US_seagull@@@std@@@std@@IAEPAUS_seagull@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x5bc7c0
-// ?_Ucopy@?$vector@Uai_ghost_actor@@V?$allocator@Uai_ghost_actor@@@std@@@std@@IAEPAUai_ghost_actor@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@UG_MIIntroSubtitles@@V?$allocator@UG_MIIntroSubtitles@@@std@@@std@@IAEPAUG_MIIntroSubtitles@@PBU3@0PAU3@@Z
 
 // TEMPLATE: GAME 0x604da0
-// ?_Ufill@?$vector@UG_MIIntroSubtitles@@V?$allocator@UG_MIIntroSubtitles@@@std@@@std@@IAEXPAUG_MIIntroSubtitles@@IABU3@@Z
+// ?_Ufill@?$vector@US_tshift_elem@@V?$allocator@US_tshift_elem@@@std@@@std@@IAEXPAUS_tshift_elem@@IABU3@@Z
 
 // The guard the destructors of C_Vehicle.cpp's static vectors test and set (0x63d9c0), a bit each, as our PDB names it.
 // Four .CRT$XCU entries have the name too, C_effects.cpp's (0x62e08c), C_cutscene_records.cpp's (0x62e288),

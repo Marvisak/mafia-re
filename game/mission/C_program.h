@@ -869,7 +869,7 @@ void UnloadPatchFiles();
 // ?pop_back@?$vector@GV?$allocator@G@std@@@std@@QAEXXZ
 
 // TEMPLATE: GAME 0x47be10
-// ??A?$vector@Uai_group_member@@V?$allocator@Uai_group_member@@@std@@@std@@QAEAAUai_group_member@@I@Z
+// ??A?$vector@US_sound_light_sector@@V?$allocator@US_sound_light_sector@@@std@@@std@@QAEAAUS_sound_light_sector@@I@Z
 
 // TEMPLATE: GAME 0x47c230
 // ?_Ucopy@?$vector@GV?$allocator@G@std@@@std@@IAEPAGPBG0PAG@Z
@@ -895,13 +895,13 @@ void UnloadPatchFiles();
 // std::vector<C_program::S_prog_change,std::allocator<C_program::S_prog_change> >::insert
 
 // TEMPLATE: GAME 0x498f60
-// ?_Ucopy@?$vector@Ublocked_con@@V?$allocator@Ublocked_con@@@std@@@std@@IAEPAUblocked_con@@PBU3@0PAU3@@Z
+// ?_Ucopy@?$vector@US_prog_change@C_program@@V?$allocator@US_prog_change@C_program@@@std@@@std@@IAEPAUS_prog_change@C_program@@PBU34@0PAU34@@Z
 
 // TEMPLATE: GAME 0x5bca00
-// ?_Construct@std@@YIXPAUraildummy@@ABU2@@Z
+// ?_Construct@std@@YIXPAUai_seg_stat@@ABU2@@Z
 
 // TEMPLATE: GAME 0x5f4af0
-// ?_Ufill@?$vector@US_GameItem@@V?$allocator@US_GameItem@@@std@@@std@@IAEXPAUS_GameItem@@IABU3@@Z
+// ?_Ufill@?$vector@US_prog_change@C_program@@V?$allocator@US_prog_change@C_program@@@std@@@std@@IAEXPAUS_prog_change@C_program@@IABU34@@Z
 
 // The guard change_progs' destructor tests and sets (0x63d774), as our PDB names it. A .CRT$XCU entry has the name too,
 // Main.cpp's (0x62e260), and reccmp pairs globals of one name in address order, so both are annotated: the names hold

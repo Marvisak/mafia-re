@@ -787,7 +787,7 @@ struct S_garage_item
 // ?_Ufill@?$vector@US_EXHAUST@@V?$allocator@US_EXHAUST@@@std@@@std@@IAEXPAUS_EXHAUST@@IABU3@@Z
 
 // TEMPLATE: GAME 0x430470
-// ?insert@?$vector@US_exh_top@@V?$allocator@US_exh_top@@@std@@@std@@QAEXPAUS_exh_top@@IABU3@@Z
+// ?insert@?$vector@UG_SaveGame_FileHead@@V?$allocator@UG_SaveGame_FileHead@@@std@@@std@@QAEXPAUG_SaveGame_FileHead@@IABU3@@Z
 
 // The garage items' insert(P, x), which CarManager's push_backs call (their insert(P, n, x) is the folded copy at
 // 0x60f1f0, named after the controls')
