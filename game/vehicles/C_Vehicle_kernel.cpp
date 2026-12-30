@@ -1771,12 +1771,11 @@ static inline bool RayPlane(const S_vector &from, const S_vector &dir, const S_p
     return true;
 }
 
-// The wheels on the ground: the vehicle's two rays (from its front and back points, down along gravity) find the
-// planes below it, then each wheel finds its contact with its own ray, or at rest with the plane it stood on. The
-// contact moves the wheel (its frame follows the suspension) and sets the spring's force; a wheel pressed to its
-// suspension's end (settle: Move's, not C_car::UpdateFromRecord's) bumps the vehicle's velocity and angular velocity
-// by dvel_sum and dang_sum, and the damage and the sound of a hard stop follow. Returns the sum of the touching
-// wheels' rolling directions
+// Two rays along gravity find the planes below the front and back axles. Each wheel tests its own ray
+// against the terrain or, at rest, its previous contact plane. Contact sets the wheel position and spring force.
+// Move sets settle so that a bottomed wheel adds to the linear and angular velocity changes in delta.
+// C_car::UpdateFromRecord leaves settle off. A hard stop can damage the vehicle and play a sound.
+// Returns the sum of the rolling directions of the wheels on the ground.
 // FUNCTION: GAME 0x4e6af0
 S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool settle)
 {
@@ -1785,12 +1784,16 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
     int back_hit = 0;
     S_vector result(0.0f, 0.0f, 0.0f);
     bool resting = false;
-    S_vector p, nrm, dvel_sum, dang_sum, r;
+    S_vector p, nrm, r;
     struct S_wheel_ray
     {
         S_vector dir, from;
     } ray;
     S_plane front, back;
+    struct S_wheel_change
+    {
+        S_vector angular, linear;
+    } delta;
     int i, count;
     if (num_wheels && !(vehicle_flags & VEHF_ON_BRIDGE))
     {
@@ -1974,11 +1977,12 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         w->rest_travel.Zero();
     }
 
-    // The axle and airborne projection both pass a separate copy to Cross (0x4e875f, 0x4e8847).
-    S_vector wheel_vector;
+    // The suspension rays are finished. Reuse their direction for the copies passed to Cross (0x4e875f, 0x4e8847).
+    S_vector &wheel_vector = ray.dir;
+    S_quat q;
     count = 0;
-    dvel_sum.Zero();
-    dang_sum.Zero();
+    delta.linear.Zero();
+    delta.angular.Zero();
     for (i = num_wheels; i--;)
     {
         S_wheel *w = wheels[i];
@@ -2024,13 +2028,13 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                     // At 0x4e80c2 the cross product uses a separate copy of the impulse passed to callback_WC.
                     const S_vector impulse_for_rotation = impulse;
                     const double scale = inv_mass;
-                    dvel_sum += impulse * scale;
+                    delta.linear += impulse * scale;
 
                     cr = arm.Cross(impulse_for_rotation);
                     cr *= inv_model_rot_matrix;
                     cr *= inv_inertia;
                     cr *= model_rot_matrix;
-                    dang_sum -= cr;
+                    delta.angular -= cr;
                     count++;
                     float force = impulse.MagnitudeXYZ();
                     if (detail_flags & VEHDETAIL_DEFORM)
@@ -2097,7 +2101,6 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         }
         if (w->bend_angle > 0.0f)
         {
-            S_quat q;
             q.Make(model_up, cosf(w->roll_angle) * w->bend_angle);
             w->roll_dir *= q.RotationMatrix();
         }
@@ -2114,8 +2117,8 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
     }
     if (count)
     {
-        velocity += dvel_sum;
-        angular_velocity += dang_sum;
+        velocity += delta.linear;
+        angular_velocity += delta.angular;
     }
 #pragma inline_depth()
     return result;
