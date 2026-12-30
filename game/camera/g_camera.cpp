@@ -379,6 +379,7 @@ void G_Camera::Tick(uint time)
     // The car and on-foot cases share two vectors. In dialogue mode dir holds the weighted target.
     S_vector dir;
     S_vector look;
+    float yawCos;
     // The camera entry's values, read from the start
     float *p = params;
     if (!camera)
@@ -429,29 +430,33 @@ void G_Camera::Tick(uint time)
     // The player's death: the camera stays where it was and turns to the killer's neck
     case CAMERA_DEATH:
         {
-            if (!camera)
+            if (!camera || !player)
+            {
                 return;
-            if (!player)
-                return;
-            interpInDeath += dt;
+            }
             C_actor *killer = player->GetKiller();
-            if (interpInDeath >= 0.0f && killer && killer->GetFrame())
+            interpInDeath += dt;
+            if (interpInDeath >= 0.0f && killer && killer->frame)
             {
                 S_vector target;
                 // STRING: GAME 0x632640
-                I3D_frame *frm = killer->GetFrame()->FindChildFrame("neck", ENUMF_ALL);
+                I3D_frame *frm = killer->frame->FindChildFrame("neck", ENUMF_ALL);
                 if (frm)
                     target = frm->GetWorldPos();
                 else
-                    target = killer->GetFrame()->GetWorldPos() + S_vector(0.0f, 1.5f, 0.0f);
+                    target = killer->frame->GetWorldPos() + S_vector(0.0f, 1.5f, 0.0f);
                 if (interpInDeath < 1.0f)
-                    target = destInDeath * (1.0f - interpInDeath) + target * interpInDeath;
+                {
+                    // The scaled target Z rounds to float at 0x5ed83d before the two terms are added.
+                    target *= interpInDeath;
+                    target += (1.0f - interpInDeath) * destInDeath;
+                }
                 camera->SetPos(cameraInDeath);
                 camera->SetDir(target - cameraInDeath, 0.0f);
                 camera->Update();
                 return;
             }
-            I3D_frame *frm = player->GetFrame()->FindChildFrame("neck", ENUMF_ALL);
+            I3D_frame *frm = player->frame->FindChildFrame("neck", ENUMF_ALL);
             if (!frm)
                 return;
             camera->SetPos(cameraInDeath);
@@ -537,6 +542,8 @@ void G_Camera::Tick(uint time)
         case CAMERA_C_BEHIND3:
             {
                 static float oldDirY;
+                // The contribution from oldPos passes through S_vector at 0x5ee25d.
+                VC6_LIMIT_INLINING(1);
                 float speed = car->GetSpeed() / 15.0f;
                 float k = dt * 40.0f;
                 // Two statements: VC6 multiplies a flat chain of the five factors by faktorStability first
@@ -610,10 +617,10 @@ void G_Camera::Tick(uint time)
                 oldDirY = dir.y;
                 dir.NormalizeSavedZXY();
                 float angle = look_around * PI;
-                float c = (float)cos(angle);
+                yawCos = (float)cos(angle);
                 float s = (float)sin(angle);
                 S_vector perp(dir.z, 0.0f, -dir.x);
-                dir *= c;
+                dir *= yawCos;
                 dir += perp * s;
                 dir *= p[CAMV_C_ALONG] * 20.0f;
                 dir -= S_vector(0.0f, p[CAMV_C_DOWN] * 10.0f, 0.0f);
@@ -665,7 +672,7 @@ void G_Camera::Tick(uint time)
                 dir += car->GetDir() * (car->GetSpeed() > 0.4f ? (car->GetVelocityAngle() < PI / 2 ? 1 : -1) : 0.0f) *
                     (1.0f - s);
                 dir.NormalizeZXY();
-                float c = (float)cos(look_around * PI);
+                yawCos = (float)cos(look_around * PI);
                 float sn = (float)sin(look_around * PI);
                 // PS2 computes it here and never reads it; VC6 drops it
                 S_vector right0(dir.z, 0.0f, -dir.x);
@@ -683,7 +690,7 @@ void G_Camera::Tick(uint time)
                 dir *= p[CAMV_C_DISTANCE] * 10.0f;
                 S_vector right(car->GetDir().z, 0.0f, -car->GetDir().x);
                 right.Normalize();
-                if (c >= 0.0f)
+                if (yawCos >= 0.0f)
                 {
                     look = dir * (1.0f - fabs(sn));
                     look += right * p[CAMV_C_SIDE] * 10.0f * sn;
@@ -811,7 +818,7 @@ void G_Camera::Tick(uint time)
                 if (!dialogLookTo)
                     break;
                 // Inline the weighted sums so the products round in the same order as at 0x5f05ac.
-                VC6_INLINE_BUDGET(9, GetMode());
+                VC6_INLINE_BUDGET(8, GetMode());
                 S_vector from = dialogLookFrom->GetPos() + S_vector(0.0f, 1.7f, 0.0f);
                 S_vector to = dialogLookTo->GetPos() + S_vector(0.0f, 1.7f, 0.0f);
                 S_vector axis;
@@ -820,8 +827,8 @@ void G_Camera::Tick(uint time)
                 S_vector side;
                 side = S_vector(axis.z, 0.0f, -axis.x);
                 side.Normalize();
-                dir = from * 0.7f + to * 0.3f;
-                dir = dir * 0.5f + 0.5f * (from + axis * 0.5f);
+                dir = 0.7f * from + 0.3f * to;
+                dir = 0.5f * dir + 0.5f * (from + axis * 0.5f);
                 S_vector pos = from - axis * 0.3f + dialogSide * (side * 0.5f) + S_vector(0.0f, 0.3f, 0.0f);
                 S_vector d;
                 d = pos - dir;
