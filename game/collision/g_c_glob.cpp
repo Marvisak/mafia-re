@@ -10,6 +10,7 @@
 // object, 97.08 -> 98.02 linked.
 #define GAME_S_VECTOR_NORMALIZE_YZX
 #include "collision/g_c_glob.h"
+#include "vc6_inlining.h"
 
 #include "mission/Mission.h"
 #include "rw_data.h"
@@ -804,8 +805,9 @@ bool g_collision::_TestDBox(const I3D_bbox &bbox, const S_matrix &m0, const S_ma
     int k;
     GetCorners(bbox, corners);
     corners[0] *= m0;
-    p.bbox.min = corners[0];
-    p.bbox.max = corners[0];
+    p.bbox.min.x = p.bbox.max.x = corners[0].x;
+    p.bbox.min.y = p.bbox.max.y = corners[0].y;
+    p.bbox.min.z = p.bbox.max.z = corners[0].z;
     for (k = 1; k < 8; k++)
     {
         corners[k] *= m0;
@@ -822,6 +824,8 @@ bool g_collision::_TestDBox(const I3D_bbox &bbox, const S_matrix &m0, const S_ma
         MinMax(corners[k].y, p.bbox.min.y, p.bbox.max.y);
     }
     p.center = (bbox.max + bbox.min) * 0.5f * m1;
+    // Keep the vector constructors in the two radius calculations out of line.
+    VC6_LIMIT_INLINING(1);
     p.radius = (p.center - corners[7]).Dot(p.center - corners[7]);
     p.center2 = p.center + v2 * 20.0f;
     p.radius2 = (p.center2 - corners[7]).Dot(p.center2 - corners[7]);
