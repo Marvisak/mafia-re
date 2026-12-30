@@ -9901,8 +9901,7 @@ void C_entity::Process(uint time)
                     int node = act_mission->GetWebPath()->FindNodeID(id);
                     if (node != -1)
                     {
-                        S_vector pos;
-                        pos = act_mission->GetWebPath()->nodes[node].GetPos();
+                        S_vector pos = act_mission->GetWebPath()->nodes[node].GetPos();
                         // unused (PS2 computes it too)
                         my_pos = GetFrame()->GetWorldPos();
                         uint run = p->run != 0; // the compare, not the bool, gives the original's code
@@ -10449,7 +10448,7 @@ void C_entity::Process(uint time)
     }
     case CMD_ENTITY_ENTER_DOOR:
     {
-        S_vector pos_a, pos_b, d, pos;
+        S_vector pos_a, pos_b, d;
         int *p = (int *)instructions[cur_command].params;
         if (script_flags & ESCRIPTF_ENTER_DOOR)
         {
@@ -10526,10 +10525,10 @@ void C_entity::Process(uint time)
                 {
                     break;
                 }
-                pos = actor_regs[p[0]]->GetFrame()->GetWorldPos();
+                pos_b = actor_regs[p[0]]->GetFrame()->GetWorldPos();
                 script_flags &= ~ESCRIPTF_STOPPED;
                 script_flags |= ESCRIPTF_JOB;
-                look_pos = pos;
+                look_pos = pos_b;
                 command_state = 3;
                 break;
             }
@@ -11468,8 +11467,6 @@ void C_entity::Process(uint time)
         // register; the PC multiplies by the distance where it is too far, the mask being 0)
         uint mask;
         float f;
-        // Left unset, as the original's: a moving collision of another type keeps the last test's result
-        I3D_frame *hit;
         S_vector eye, dir, center, to;
         if (p->watcher_reg < num_actor_regs && actor_regs[p->watcher_reg] && p->target_reg < num_actor_regs
             && actor_regs[p->target_reg] && p->result_reg < num_float_regs)
@@ -11485,8 +11482,9 @@ void C_entity::Process(uint time)
             }
             eye = watcher->GetFrame()->FindChildFrame("Neck", ENUMF_ALL)->GetWorldPos();
             dir = watcher->GetFrame()->FindChildFrame("Neck", ENUMF_ALL)->GetWorldDir();
-            // The centre is set only for an actor that isn't human, though a human's parts test the line to it too
-            // (PS2's the same)
+            // The human hierarchy test uses the initial neck direction as its endpoint, even after dir
+            // becomes the ray to a body part. The PC keeps that direction at esp+1c (0x522a55, 0x522eb3).
+            center = dir;
             I3D_COLLISION col;
             if (!target_human)
             {
@@ -11508,6 +11506,9 @@ void C_entity::Process(uint time)
                     }
                     else if (gifCollision.FindDynamicCollsInLine(eye, dir, colls, WATCH_COLL_FLAGS) > 0)
                     {
+                        // Other owner types keep the preceding hit. The PC seeds it at 0x522bf9 from
+                        // the slot that held the 0.5f scale for the centre, so the first one blocks.
+                        int object_hit = 1;
                         for (uint j = 0; j < colls.size(); j++)
                         {
                             C_actor *owner = colls[j]->owner;
@@ -11519,11 +11520,11 @@ void C_entity::Process(uint time)
                                 case ACTOR_RAILWAY:
                                 case ACTOR_CAR:
                                 {
-                                    hit = act_mission->GetScene()->TestColHierarchy(eye, center - eye,
-                                        owner->GetFrame(), col, COLF_COLORKEY, NULL, 0, NULL);
+                                    object_hit = act_mission->GetScene()->TestColHierarchy(eye, center - eye,
+                                        owner->GetFrame(), col, COLF_COLORKEY, NULL, 0, NULL) != NULL;
                                 }
                                 }
-                                if (hit)
+                                if (object_hit)
                                 {
                                     seen = 0.0f;
                                     break;
@@ -11536,6 +11537,8 @@ void C_entity::Process(uint time)
             else
             {
                 seen = 1.0f;
+                // For a human the same slot holds the zero mask (0x522d72). Keep the hit across parts.
+                int part_hit = 0;
                 mask = 0;
                 to = target->GetFrame()->GetWorldPos() - watcher->GetFrame()->GetWorldPos();
                 f = to.Magnitude();
@@ -11573,11 +11576,11 @@ void C_entity::Process(uint time)
                                     case ACTOR_RAILWAY:
                                     case ACTOR_CAR:
                                     {
-                                        hit = act_mission->GetScene()->TestColHierarchy(eye, center - eye,
-                                            owner->GetFrame(), col, COLF_COLORKEY, NULL, 0, NULL);
+                                        part_hit = act_mission->GetScene()->TestColHierarchy(eye, center - eye,
+                                            owner->GetFrame(), col, COLF_COLORKEY, NULL, 0, NULL) != NULL;
                                     }
                                     }
-                                    if (hit)
+                                    if (part_hit)
                                     {
                                         blocked = true;
                                         break;
