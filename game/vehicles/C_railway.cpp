@@ -895,7 +895,7 @@ void C_railway::trafficAI(uint time)
             // Name the temporary bound to step. An anonymous one moves VC6's numbered initializers.
             S_vector offset = d * 0.2f;
             const S_vector &step = offset;
-            np.AddPassengerOffset(step);
+            np.AddWithSavedZ(step);
             S_vector delta(0.0f, 0.0f, 0.0f);
             if (np.x > bound.bbox.max.x)
                 delta.x = bound.bbox.max.x - np.x;

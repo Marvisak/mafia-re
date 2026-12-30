@@ -9,7 +9,7 @@
 #define GAME_S_VECTOR_MAGNITUDE_STEPWISE
 #define GAME_S_VECTOR_NORMALIZE_TANGENT
 #define GAME_S_VECTOR_NORMALIZE_STEPWISE
-#define GAME_S_VECTOR_NORMALIZE_XY_FIRST
+#define GAME_S_VECTOR_NORMALIZE_WHEEL
 #define GAME_S_VECTOR_DOT_ODOMETER
 #include "vehicles/C_Vehicle.h"
 #include "vc6_inlining.h"
@@ -1839,7 +1839,8 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                     r += model_up * (w->radius_2 + w->bump.z);
                 else
                     r += model_up * (w->radius + w->bump.z);
-                r += ray.from;
+                // The resting-wheel update loads r.z before the ray origin at 0x4e6fc3.
+                r.AddWithSavedZ(ray.from);
                 w->roll_travel += r - w->world_pos;
                 w->rest_travel += r - w->world_pos;
                 w->world_pos = r;
@@ -1964,8 +1965,8 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
                 r = model_up * (w->radius + w->bump.z) + ray.dir;
             w->flags = flags & ~WHEELF_COLLISION;
         }
-        // At 0x4e7b73 Y stays on the x87 stack. Reload the stored X and Z.
-        r.x = (const volatile float &)r.x + ray.from.x;
+        // At 0x4e7b73 VC6 loads the ray origin before X and keeps Y on the x87 stack.
+        r.x = r.x + ray.from.x;
         r.y += ray.from.y;
         r.z = (const volatile float &)r.z + ray.from.z;
         w->roll_travel += r - w->world_pos;
@@ -1973,6 +1974,8 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         w->rest_travel.Zero();
     }
 
+    // The axle and airborne projection both pass a separate copy to Cross (0x4e875f, 0x4e8847).
+    S_vector wheel_vector;
     count = 0;
     dvel_sum.Zero();
     dang_sum.Zero();
@@ -2070,12 +2073,11 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
             if (w->flags & WHEELF_STEERED)
             {
                 S_vector axis = w->parent->GetMatrix()(2);
-                // At 0x4e8649 the sum of the X and Y squares is formed before adding Z.
-                axis.NormalizeXYFirst();
-                const S_vector axle = axis;
+                axis.NormalizeWheelAxis();
+                wheel_vector = axis;
                 // The steered wheel calls Cross twice at 0x4e8787 and 0x4e878e.
 #pragma inline_depth(0)
-                w->roll_dir = model_up.Cross(axle).Cross(w->ground_normal);
+                w->roll_dir = model_up.Cross(wheel_vector).Cross(w->ground_normal);
             }
             else
                 w->roll_dir = model_right.Cross(w->ground_normal);
@@ -2085,9 +2087,8 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         {
             S_vector air = w->world_pos - world_pos;
 #pragma inline_depth(0)
-            // At 0x4e883f the subtraction result is copied before projection.
-            air = velocity - angular_velocity.Cross(air);
-            w->ground_velocity = model_up.Cross(air.Cross(model_up));
+            wheel_vector = velocity - angular_velocity.Cross(air);
+            w->ground_velocity = model_up.Cross(wheel_vector.Cross(model_up));
             if (w->flags & WHEELF_STEERED)
                 w->roll_dir = w->parent->GetWorldDir();
             else

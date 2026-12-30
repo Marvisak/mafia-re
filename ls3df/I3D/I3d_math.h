@@ -183,9 +183,9 @@ struct S_vector {
         return *this;
     }
 
-#ifdef GAME_RAILWAY_PASSENGER
-    // Add the scaled Z to the neck position in the original order at 0x485ff9.
-    S_vector &AddPassengerOffset(const S_vector &v)
+#if defined(GAME_RAILWAY_PASSENGER) || defined(GAME_S_VECTOR_NORMALIZE_WHEEL)
+    // VC6 loads the old Z first at 0x485ff9 (passenger) and 0x4e6fc3 (resting wheel).
+    S_vector &AddWithSavedZ(const S_vector &v)
     {
         x += v.x;
         y += v.y;
@@ -359,8 +359,35 @@ struct S_vector {
         z *= sq;
     }
 
+#ifdef GAME_S_VECTOR_NORMALIZE_WHEEL
+    // At 0x4e8621 the steering axis is squared component by component in X, Y, Z order.
+    __forceinline void NormalizeWheelAxis()
+    {
+        float sq = x * x;
+        sq += y * y;
+        sq += z * z;
+        if (fabs(sq - 1.0f) < MRG_ZERO)
+            return;
+        if (sq < MRG_ZERO) {
+            if (x != 0.0f)
+                x = x < 0.0f ? -1.0f : 1.0f;
+            else if (z != 0.0f)
+                z = z < 0.0f ? -1.0f : 1.0f;
+            else
+                y = y < 0.0f ? -1.0f : 1.0f;
+            return;
+        }
+        sq = 1.0f / (float)sqrt(sq);
+        x *= sq;
+        y *= sq;
+        // VC6 shares this store with both signs of the small-Z case at 0x4e874f.
+        const float factor_z = sq;
+        z *= factor_z;
+    }
+#endif
+
 #ifdef GAME_S_VECTOR_NORMALIZE_XY_FIRST
-    // CollisionCount and DoWheelsCollision accumulate the squares of X and Y before Z.
+    // CollisionCount accumulates the squares of X and Y before Z.
     __forceinline void NormalizeXYFirst()
     {
         float xy = x * x + y * y;
