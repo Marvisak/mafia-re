@@ -884,7 +884,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
         return OPENBIN_NOFILE;
     t_frame_map frames;
     scene->EnumFrames(cbFrameMap, (uint)&frames, ENUMF_ALL | ENUMF_BACKDROP, NULL);
-    frames[scene->GetPrimarySector()->GetName()] = scene->GetPrimarySector();
+    frames[scene->primary_sector->GetName()] = scene->primary_sector;
     frames[scene->backdrop_sector->GetName()] = scene->backdrop_sector;
     frames[scene->omni_sector->GetName()] = scene->omni_sector;
     I3D_camera *cam = scene->GetActiveCamera();
@@ -1035,13 +1035,23 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                 scale = ReadVector3(chunk);
                                 obj_flags |= OBJF_SCALE;
                                 break;
-                            // The light leaves its sectors first: CT_LIGHT_SECTOR gives them
+                            // CT_LIGHT_SECTOR supplies the new list. DeleteLight unlinks both objects
+                            // and moves the last sector into the vacated slot.
                             case CT_LIGHT:
                                 if (frm && frm->GetType() == FRAME_LIGHT)
                                 {
                                     I3D_light *light = (I3D_light *)frm;
                                     while (light->sectors.size())
-                                        light->sectors.begin()[0]->DeleteLight(light);
+                                    {
+                                        I3D_sector *sector = light->sectors.begin()[0];
+                                        if (sector)
+                                            sector->DeleteLight(light);
+#if !defined(_MSC_VER) || _MSC_VER != 1200
+                                        // The original retries a null entry. Avoid spinning on a broken list.
+                                        else
+                                            break;
+#endif
+                                    }
                                     while (chunk.Size())
                                     {
                                         if (!chunk.RAscend(type))
@@ -1099,9 +1109,9 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                             else
                                             {
                                                 S_sound_light_sector s;
-                                                s.frm = light;
                                                 s.name = new char[strlen(name) + 1];
                                                 strcpy(s.name, name);
+                                                s.frm = light;
                                                 sectors.push_back(s);
                                             }
                                             break;
@@ -1270,7 +1280,8 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                             chunk.Read(&data, sizeof(data));
                                             ((I3D_sector *)frm)->SetSoundData((I3D_SECTOR_SOUND_DATA_INDEX)index, data);
                                         }
-                                        chunk.Descend();
+                                        if (!chunk.Descend())
+                                            break;
                                     }
                                     obj_flags |= OBJF_SECTOR;
                                 }
