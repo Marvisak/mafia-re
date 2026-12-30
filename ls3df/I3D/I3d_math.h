@@ -881,7 +881,13 @@ struct S_vector {
     // 97.27 -> 98.21 object and 97.08 -> 98.02 linked for this function.
     __forceinline void NormalizeStepwiseYZX()
     {
+#ifdef GAME_S_VECTOR_TRAFFIC_HEADING
+        // Traffic AI sums Y, Z, X for the squared lengths ending at 0x4afd05, 0x4b0045 and 0x4b0c60.
+        float sq = y * y;
+        sq += z * z;
+#else
         float sq = y * y + z * z;
+#endif
         sq += x * x;
         if (fabs(sq - 1.0f) < MRG_ZERO)
             return;
@@ -897,7 +903,14 @@ struct S_vector {
         float f = 1.0f / (float)sqrt(sq);
         x *= f;
         y *= f;
+#ifdef GAME_S_VECTOR_TRAFFIC_HEADING
+        // Keep the reciprocal on the x87 stack for the final camera-axis multiply (0x4afdfc).
+        const double scale = f;
+        const double &scale_z = scale;
+        z *= scale_z;
+#else
         z *= f;
+#endif
     }
 #endif
 
