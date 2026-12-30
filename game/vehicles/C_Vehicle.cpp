@@ -5217,8 +5217,6 @@ bool C_Vehicle::SaveVehicleState(void *buf)
 {
     S_VEHICLE_STATE *state = (S_VEHICLE_STATE *)buf;
     int i;
-    uint v;
-    uint *volatile code;
     I3D_mesh_level *a, *b;
     I3D_vertex *va, *vb;
     state->version = VEHICLE_STATE_VERSION;
@@ -5323,9 +5321,6 @@ bool C_Vehicle::SaveVehicleState(void *buf)
     S_VEHICLE_STATE_ZONE *zone = (S_VEHICLE_STATE_ZONE *)((uchar *)(state + 1) + lamps_size);
     for (int z = 0; z < (int)state->num_zones; z++)
     {
-        // Both LODs write the shifted index, then X, Y and Z to the same word. Keep each partial
-        // result across the float-to-int conversions at 0x4cf559 and 0x4cf790.
-        volatile uint packed;
         zone->code = CodeIndexDan(z);
         zone->flags = deform_zones[z].flags;
         zone->energy = deform_zones[z].energy;
@@ -5335,25 +5330,31 @@ bool C_Vehicle::SaveVehicleState(void *buf)
         b = deform_zones[z].mesh->GetLOD(0);
         va = a->LockVertices(0);
         vb = b->LockVertices(0);
-        for (v = b->num_vertices; v--;)
+        for (i = b->num_vertices; i--;)
         {
-            S_vector d = vb[v].pos - va[v].pos;
+            S_vector d = vb[i].pos - va[i].pos;
             if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
                 zone->num_lod0++;
         }
-        zones_size += zone->num_lod0 * 4;
-        code = (uint *)(zone + 1) + zone->num_lod0;
-        for (v = b->num_vertices; v--;)
+        // Each word holds a 14-bit vertex index followed by three 6-bit displacements.
+        // Both passes fill the output backwards. Narrow each scaled delta to a byte before masking.
+        const uint count0 = zone->num_lod0;
+        zones_size += count0 * sizeof(uint);
+        uint v = b->num_vertices;
+        if (v)
         {
-            S_vector d = vb[v].pos - va[v].pos;
-            if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
+            uint *code = (uint *)(zone + 1) + count0;
+            while (v--)
             {
-                uint *volatile word = code;
-                packed = *--word = (uint)v << 6;
-                packed = *word = (packed | ((int)((vb[v].pos.x - va[v].pos.x) * 50.0f) & 0x3f)) << 6;
-                packed = *word = (packed | ((int)((vb[v].pos.y - va[v].pos.y) * 50.0f) & 0x3f)) << 6;
-                packed = *word = packed | ((int)((vb[v].pos.z - va[v].pos.z) * 50.0f) & 0x3f);
-                code = word;
+                S_vector d = vb[v].pos - va[v].pos;
+                if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
+                {
+                    --code;
+                    *code = (uint)v << 6;
+                    *code = (*code | ((uchar)(int)((vb[v].pos.x - va[v].pos.x) * 50.0f) & 0x3f)) << 6;
+                    *code = (*code | ((uchar)(int)((vb[v].pos.y - va[v].pos.y) * 50.0f) & 0x3f)) << 6;
+                    *code |= ((uchar)(int)((vb[v].pos.z - va[v].pos.z) * 50.0f) & 0x3f);
+                }
             }
         }
         a->UnlockVertices();
@@ -5364,25 +5365,31 @@ bool C_Vehicle::SaveVehicleState(void *buf)
             b = deform_zones[z].mesh->GetLOD(1);
             va = a->LockVertices(0);
             vb = b->LockVertices(0);
-            for (v = b->num_vertices; v--;)
+            for (i = b->num_vertices; i--;)
             {
-                S_vector d = vb[v].pos - va[v].pos;
+                S_vector d = vb[i].pos - va[i].pos;
                 if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
                     zone->num_lod1++;
             }
-            zones_size += zone->num_lod1 * 4;
-            code = (uint *)(zone + 1) + zone->num_lod0 + zone->num_lod1;
-            for (v = b->num_vertices; v--;)
+            const uint count1 = zone->num_lod1;
+            zones_size += count1 * sizeof(uint);
+            // VC6 keeps the start of LOD 1 separate from its end cursor at 0x4cf6e3.
+            uint *const &lod1 = (uint *)(zone + 1) + zone->num_lod0;
+            i = b->num_vertices;
+            if (i)
             {
-                S_vector d = vb[v].pos - va[v].pos;
-                if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
+                uint *code = lod1 + count1;
+                while (i--)
                 {
-                    uint *volatile word = code;
-                    packed = *--word = (uint)v << 6;
-                    packed = *word = (packed | ((int)((vb[v].pos.x - va[v].pos.x) * 50.0f) & 0x3f)) << 6;
-                    packed = *word = (packed | ((int)((vb[v].pos.y - va[v].pos.y) * 50.0f) & 0x3f)) << 6;
-                    packed = *word = packed | ((int)((vb[v].pos.z - va[v].pos.z) * 50.0f) & 0x3f);
-                    code = word;
+                    S_vector d = vb[i].pos - va[i].pos;
+                    if (d.x * d.x + d.y * d.y + d.z * d.z > 0.0001f)
+                    {
+                        --code;
+                        *code = (uint)i << 6;
+                        *code = (*code | ((uchar)(int)((vb[i].pos.x - va[i].pos.x) * 50.0f) & 0x3f)) << 6;
+                        *code = (*code | ((uchar)(int)((vb[i].pos.y - va[i].pos.y) * 50.0f) & 0x3f)) << 6;
+                        *code |= ((uchar)(int)((vb[i].pos.z - va[i].pos.z) * 50.0f) & 0x3f);
+                    }
                 }
             }
             a->UnlockVertices();
@@ -5390,11 +5397,10 @@ bool C_Vehicle::SaveVehicleState(void *buf)
         }
         zone = (S_VEHICLE_STATE_ZONE *)((uint *)(zone + 1) + zone->num_lod1 + zone->num_lod0);
     }
-    int num_seats = seats.size();
+    state->num_seats = seats.size();
     S_VEHICLE_STATE_SEAT *seat_out = (S_VEHICLE_STATE_SEAT *)((uchar *)(state + 1) + lamps_size + zones_size);
-    uint seats_size = sizeof(S_VEHICLE_STATE_SEAT) * num_seats;
-    state->num_seats = num_seats;
-    for (i = num_seats; i--;)
+    const uint seats_size = sizeof(S_VEHICLE_STATE_SEAT) * state->num_seats;
+    for (i = state->num_seats; i--;)
     {
         seat_out[i].unknown_1c = seats[i].unknown_1c;
         seat_out[i].mass = seats[i].mass;
@@ -5406,8 +5412,8 @@ bool C_Vehicle::SaveVehicleState(void *buf)
         }
     }
     state->num_wheels = num_wheels;
-    S_VEHICLE_STATE_WHEEL *wheel_out = (S_VEHICLE_STATE_WHEEL *)((uchar *)(state + 1) + lamps_size + zones_size +
-                                                                 seats_size);
+    S_VEHICLE_STATE_WHEEL *wheel_out = (S_VEHICLE_STATE_WHEEL *)((uchar *)(state + 1) + seats_size + zones_size +
+                                                                 lamps_size);
     for (i = state->num_wheels; i--;)
     {
         wheel_out[i].support_force = wheels[i]->support_force;
@@ -6059,7 +6065,7 @@ void C_Vehicle::SetCallbackVR(VEH_CALLBACK_VR cb)
 // $E48
 
 // SYNTHETIC: GAME 0x4d3480
-// $E59
+// $E60
 
 // SYNTHETIC: GAME 0x4d34a0
-// $E58
+// $E59
