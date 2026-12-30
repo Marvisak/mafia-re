@@ -363,43 +363,51 @@ static __forceinline S_vector WheelArm(const S_vector &normal, float scale)
 void C_PhThing::MoveWheel(float time)
 {
     VC6_LIMIT_INLINING(1);
-    S_vector torque, force, side;
+
+    struct S_wheel_planes
+    {
+        S_plane wheel, ground;
+    };
+    struct S_contact_line
+    {
+        S_vector point, direction, rim;
+    };
+
+    S_vector torque, force, friction_force;
     torque.Zero();
     force.Zero();
     float speed = velocity.Magnitude();
     if (spring_force > 0.0f)
     {
         // The rolling friction, along the velocity's opposite
-        S_vector drag;
-        drag = -velocity;
-        drag.Normalize();
+        friction_force = -velocity;
+        friction_force.Normalize();
         if (speed < 1.0f)
-            drag *= speed;
-        drag *= rolling_friction / radius * (weight * gravity);
-        force += drag;
-        torque += drag.Cross((pos + WheelArm(contact_normal, -radius)) - pos);
+            friction_force *= speed;
+        friction_force *= rolling_friction / radius * (weight * gravity);
+        force += friction_force;
+        torque += friction_force.Cross((pos + WheelArm(contact_normal, -radius)) - pos);
         // The sliding friction of the tyre's contact point
         S_vector v = velocity - rot_velocity.Cross(WheelArm(contact_normal, -radius));
-        side = v;
-        side.Normalize();
-        side *= -friction * weight * gravity;
+        friction_force = v;
+        friction_force.Normalize();
+        friction_force *= -friction * weight * gravity;
         float s = (float)sin(v.AngleTo(S_vector(0.0f, 1.0f, 0.0f)));
         if (s < 1.0f)
-            side *= s;
+            friction_force *= s;
         if (v.Magnitude() < 1.0f)
-            side *= v.Magnitude();
-        force += side;
-        torque += side.Cross(WheelArm(contact_normal, -radius));
+            friction_force *= v.Magnitude();
+        force += friction_force;
+        torque += friction_force.Cross(WheelArm(contact_normal, -radius));
         // The spring
         S_vector spring = contact_normal * spring_force;
         force += spring;
         torque += spring.Cross(contact_pos - pos);
     }
-    S_vector total_force = force;
-    // The original stores the factor at 0x45b681 before all three products.
-    volatile float factor = time / weight;
-    total_force += gravity_force;
-    velocity += total_force * (float)factor;
+
+    // VC6 stores time / weight once at 0x45b681 before multiplying the three components.
+    force += gravity_force;
+    velocity += force * (time / weight);
     S_vector step = velocity * time;
     S_vector w;
     w = torque;
@@ -408,6 +416,7 @@ void C_PhThing::MoveWheel(float time)
     w *= rot_matrix;
     w *= time;
     rot_velocity += w;
+
     S_vector old_pos = pos;
     S_vector old_dir = dir;
     S_vector old_dir_y = dir_y;
@@ -416,6 +425,7 @@ void C_PhThing::MoveWheel(float time)
     S_matrix wm = frame->GetMatrix();
     S_matrix inv = wm;
     inv.Inverse(S_matrix(wm));
+
     spring_force = 0.0f;
     contact_dist = contact_reach;
     float len = step.Magnitude();
@@ -423,8 +433,6 @@ void C_PhThing::MoveWheel(float time)
     float reach = radius + radius + contact_reach + len;
     S_vector ray = S_vector(0.0f, -1.0f, 0.0f) * reach;
     S_vector hitpos;
-    S_vector xpt, xdir, rel, binormal, radial, rim;
-    S_plane wheel_plane, ground_plane;
     bool car;
     // The rays start at the pre-step position, including the one cast along the move.
     S_vector from = old_pos;
@@ -439,10 +447,13 @@ void C_PhThing::MoveWheel(float time)
             contact_materials[0] = col->material;
             if (contact_normal.AngleTo(S_vector(0.0f, 1.0f, 0.0f)) > 0.35f)
             {
-                S_vector back = -contact_normal;
+                S_vector back;
+                back = -contact_normal;
                 len = step.Magnitude();
                 len = (float)cos(step.AngleTo(back)) * len;
-                reach = contact_reach + radius + len;
+                // Round the projected length to float before adding it to the reach (0x45bb56).
+                const float &projected = len;
+                reach = radius + contact_reach + projected;
                 S_vector down2 = back * reach;
                 gifCollision.DynSetNextCollOwner(&coll, NULL);
                 hit = gifCollision.TestLineV(from, down2, &hitpos, &contact_normal, DYNCOLLF_UPPER, 0);
@@ -459,45 +470,52 @@ void C_PhThing::MoveWheel(float time)
             }
         }
     }
+
+    // Both casts keep the rim coordinates in floats. Once the radial direction is known, the
+    // intersection point becomes the edge of the tyre, then the point displaced by the spring.
+    // The signed half width also goes through a float before the three products at 0x45c1de.
     if (contact_dist < contact_reach)
     {
-        wheel_plane = S_plane(1.0f, 0.0f, 0.0f, 0.0f) * wm;
-        ground_plane = S_plane(contact_normal, -hitpos.Dot(contact_normal));
-        if (wheel_plane.IntersectionLine(ground_plane, xpt, xdir))
+        S_wheel_planes planes;
+        planes.wheel = S_plane(S_vector(1.0f, 0.0f, 0.0f), 0.0f);
+        planes.wheel = planes.wheel * wm;
+        planes.ground = S_plane(contact_normal, -hitpos.Dot(contact_normal));
+        S_contact_line line;
+        if (planes.wheel.IntersectionLine(planes.ground, line.point, line.direction))
         {
-            rel = pos - xpt;
-            binormal = xdir.Cross(rel);
-            radial = binormal.Cross(xdir);
-            rim = -radial;
-            rim.Normalize();
-            rim *= radius;
-            rim += pos;
-            S_vector axis = dir_x;
-            float half = width * 0.5f;
-            if (contact_normal.Dot(dir_x) > 0.0f)
-                half = -half;
-            axis *= half;
-            axis += rim;
-            contact_pos = axis;
+            S_vector rel = pos - line.point;
+            S_vector binormal = line.direction.Cross(rel);
+            S_vector radial = binormal.Cross(line.direction);
+            line.rim = -radial;
+            line.rim.Normalize();
+            line.rim *= radius;
+            line.rim += pos;
+            line.point = dir_x;
+            volatile float half_width = dir_x.Dot(contact_normal) > 0.0f ? -(width * 0.5f) : width * 0.5f;
+            line.point *= (float)half_width;
+            line.point += line.rim;
+            contact_pos = line.point;
+            S_vector off = contact_normal * -contact_reach;
+            line.point += off;
+            contact_dist = line.point.DistanceToPlane(planes.ground);
         }
         else
         {
-            S_vector axis = dir_x;
-            float half = width * 0.5f;
-            if (contact_normal.Dot(dir_x) > 0.0f)
-                half = -half;
-            axis *= half;
-            axis += pos;
-            contact_pos = axis;
+            line.point = dir_x;
+            volatile float half_width = dir_x.Dot(contact_normal) > 0.0f ? -(width * 0.5f) : width * 0.5f;
+            line.point *= (float)half_width;
+            line.point += pos;
+            contact_pos = line.point;
+            S_vector off = contact_normal * -contact_reach;
+            line.point += off;
+            contact_dist = line.point.DistanceToPlane(planes.ground);
         }
-        S_vector off = contact_normal * -contact_reach;
-        S_vector c2 = contact_pos + off;
-        contact_dist = c2.DistanceToPlane(ground_plane);
         if (contact_dist <= 0.0f)
             contact_dist = 0.0f;
         spring_force = (contact_reach - contact_dist) * stiffness;
     }
-    if (contact_dist < 0.0001f && contact_normal.Dot(velocity) < 0.0f)
+
+    if (contact_dist < 0.0001f && velocity.Dot(contact_normal) < 0.0f)
     {
         contact_pos *= inv;
         contact_pos *= matrix;
@@ -512,7 +530,7 @@ void C_PhThing::MoveWheel(float time)
     }
     else
     {
-        S_vector p3;
+        S_vector travel_contact;
         float l2 = step.Magnitude();
         ray = step;
         ray.Normalize();
@@ -527,58 +545,61 @@ void C_PhThing::MoveWheel(float time)
             if (col)
             {
                 contact_materials[0] = col->material;
-                wheel_plane = S_plane(1.0f, 0.0f, 0.0f, 0.0f) * wm;
-                ground_plane = S_plane(contact_normal, -hitpos.Dot(contact_normal));
-                if (wheel_plane.IntersectionLine(ground_plane, xpt, xdir))
+                S_wheel_planes planes;
+                planes.wheel = S_plane(S_vector(1.0f, 0.0f, 0.0f), 0.0f);
+                planes.wheel = planes.wheel * wm;
+                planes.ground = S_plane(contact_normal, -hitpos.Dot(contact_normal));
+                S_contact_line line;
+                if (planes.wheel.IntersectionLine(planes.ground, line.point, line.direction))
                 {
-                    rel = pos - xpt;
-                    binormal = xdir.Cross(rel);
-                    radial = binormal.Cross(xdir);
-                    rim = -radial;
-                    rim.NormalizeTangent();
-                    rim *= radius;
-                    rim += pos;
-                    S_vector axis = dir_x;
-                    float half = width * 0.5f;
-                    if (contact_normal.Dot(dir_x) > 0.0f)
-                        half = -half;
-                    axis *= half;
-                    axis += rim;
-                    p3 = axis;
+                    S_vector rel = pos - line.point;
+                    S_vector binormal = line.direction.Cross(rel);
+                    S_vector radial = binormal.Cross(line.direction);
+                    line.rim = -radial;
+                    line.rim.NormalizeTangent();
+                    line.rim *= radius;
+                    line.rim += pos;
+                    line.point = dir_x;
+                    volatile float half_width = contact_normal.Dot(dir_x) > 0.0f ? -(width * 0.5f) : width * 0.5f;
+                    line.point *= (float)half_width;
+                    line.point += line.rim;
+                    travel_contact = line.point;
+                    S_vector off = contact_normal * -contact_reach;
+                    line.point += off;
+                    contact_dist = line.point.DistanceToPlane(planes.ground);
                 }
                 else
                 {
-                    S_vector axis = dir_x;
-                    float half = width * 0.5f;
-                    if (contact_normal.Dot(dir_x) > 0.0f) {
-                        axis *= -half;
-                    } else {
-                        axis *= half;
-                    }
-                    axis += pos;
-                    p3 = axis;
+                    line.point = dir_x;
+                    volatile float half_width = dir_x.Dot(contact_normal) > 0.0f ? -(width * 0.5f) : width * 0.5f;
+                    line.point *= (float)half_width;
+                    line.point += pos;
+                    travel_contact = line.point;
+                    S_vector off = contact_normal * -contact_reach;
+                    line.point += off;
+                    contact_dist = line.point.DistanceToPlane(planes.ground);
                 }
-                S_vector off = contact_normal * -contact_reach;
-                S_vector c2 = p3 + off;
-                contact_dist = c2.DistanceToPlane(ground_plane);
             }
         }
-        if (contact_dist < 0.0001f && contact_normal.Dot(velocity) < 0.0f)
+        // The second frame update calls SetPos and SetDir1 out of line.
+        VC6_LIMIT_INLINING(1);
+        if (contact_dist < 0.0001f && velocity.Dot(contact_normal) < 0.0f)
         {
             contact_pos *= inv;
             contact_pos *= matrix;
-            p3 *= inv;
-            p3 *= matrix;
+            travel_contact *= inv;
+            travel_contact *= matrix;
             dir = old_dir;
             dir_y = old_dir_y;
             dir_x = old_dir_x;
             pos = old_pos;
             frame->SetPos(pos);
             frame->SetDir1(dir, dir_y);
-            CollisionCount(velocity, rot_velocity, contact_normal, p3, time, 0, NULL);
+            CollisionCount(velocity, rot_velocity, contact_normal, travel_contact, time, 0, NULL);
             MoveCount(time, velocity * time);
         }
     }
+
     matrix = frame->GetMatrix();
     inv_matrix = matrix;
     inv_matrix.Invert();
