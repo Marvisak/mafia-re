@@ -1885,6 +1885,11 @@ void I3D_lit_object::m_AddFGroups()
     }
 }
 
+// The guard of m_AddFGroups' static colors
+// GLOBAL: LS3DF 0x101b4314
+// GLOBAL: LS3DF11 0x101b1434
+// S13
+
 // The stage states m_RenderFGroup sets back after the draw (the names are guesses)
 #define RESET_TEXCOORDINDEX 0x1         // D3DTSS_TEXCOORDINDEX
 #define RESET_ADDRESSU 0x2              // D3DTSS_ADDRESSU, stage 1's for the lightmaps
@@ -2380,7 +2385,3 @@ bool litLod::postProcess(I3D_mesh_level *level, bool loaded)
     }
     return true;
 }
-
-// m_AddFGroups colors initialization guard; original accesses at 0x100285e9 and 0x100285fc.
-// GLOBAL: LS3DF 0x101b4314
-// S13
