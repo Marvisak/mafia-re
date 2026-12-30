@@ -806,20 +806,21 @@ bool C_traffic_car::ActivateElems(bool update, int index)
             unsigned char lane0 = elems[slot]->driver->path[elems[slot]->driver->path.size() - 2].cur_lane;
             for (uint k = elems[slot]->driver->path.size() - 2; k != 0; k--)
                 elems[slot]->driver->path[k - 1].cur_lane = lane0;
-            S_vector p0 = elems[slot]->driver->path[0].pos[lane0];
-            S_vector p1 = elems[slot]->driver->path[1].pos[lane0];
+            S_vector segment[2];
+            segment[0] = elems[slot]->driver->path[0].pos[lane0];
+            segment[1] = elems[slot]->driver->path[1].pos[lane0];
             // Keep the segment separate so VC6 uses the unrounded reciprocal for X (0x4adf99).
-            S_vector diff = p1 - p0;
-            S_vector dir(diff.x, diff.y, diff.z);
+            S_vector diff = segment[1] - segment[0];
+            dir = S_vector(diff.x, diff.y, diff.z);
             if (index < 0)
             {
                 // A new car: a place along the first stretch of the path in sight of the camera, and not in anything
                 // Both unit vectors sum the squared components in X, Y, Z order.
                 S_vector back = dir;
                 back.NormalizeStepwise();
-                S_vector pa = elems[slot]->car->ai_point_front;
-                S_vector pb = elems[slot]->car->ai_point_back;
-                back *= -pa.z;
+                S_vector front = elems[slot]->car->ai_point_front;
+                pb = elems[slot]->car->ai_point_back;
+                back *= -front.z;
                 float total = 0.0f;
                 for (uint k = 2; k < elems[slot]->driver->path.size() - 1; k++)
                     total += elems[slot]->driver->path[k].distance[lane0];
@@ -832,9 +833,9 @@ bool C_traffic_car::ActivateElems(bool update, int index)
                     for (t = 0.0f; t < len; t += step)
                     {
                         if (swapped)
-                            pos = p1 - dir * t + back;
+                            pos = segment[1] - dir * t + back;
                         else
-                            pos = p0 + dir * t + back;
+                            pos = segment[0] + dir * t + back;
                         // Round each step before checking visibility at the same precision as the original.
                         if (IsInReach(pos, reach))
                             break;
@@ -845,13 +846,13 @@ bool C_traffic_car::ActivateElems(bool update, int index)
                         k = 0;
                     else
                     {
-                        float rest_len = (pos - p1).Magnitude();
-                        if (total + rest_len < pa.z + 3.0f)
+                        float rest_len = (pos - segment[1]).Magnitude();
+                        if (total + rest_len < front.z + 3.0f)
                             k = 0;
                         else
                         {
                             // Another car of the traffic near the place
-                            float clear = pa.z > -pb.z ? pa.z : -pb.z;
+                            float clear = front.z > -pb.z ? front.z : -pb.z;
                             clear += 5.0f;
                             float clear_2 = clear * clear;
                             for (k = v_elems.size(); k-- != 0;)
@@ -862,8 +863,12 @@ bool C_traffic_car::ActivateElems(bool update, int index)
                                     if (off.Magnitude2ZYX() <= clear_2)
                                     {
                                         S_vector local;
+                                        // The update and cached paths each transform the point (0x4ae5da, 0x4ae613).
                                         if (update)
-                                            local = pos * v_elems[k]->car->GetInvModelMatrix(true);
+                                        {
+                                            S_vector point = pos * v_elems[k]->car->GetInvModelMatrix(true);
+                                            local = point;
+                                        }
                                         else
                                             local = pos * v_elems[k]->car->GetInvModelMatrix(false);
                                         if ((local.x < 3.0f && local.x > -2.0f) || (local.z < 7.0f && local.z > -7.0f))
@@ -919,14 +924,16 @@ bool C_traffic_car::ActivateElems(bool update, int index)
                         {
                             if (((C_bridge *)v_bridges[k].bridge)->GetState())
                             {
-                                S_road_node &nd = roads->nodes[elems[slot]->driver->path[0].road_node &
-                                    NEARNODE_INDEX];
-                                if (v_bridges[k].node == nd.cross0 || v_bridges[k].node == nd.cross1)
+                                if (v_bridges[k].node ==
+                                        roads->nodes[elems[slot]->driver->path[0].road_node & NEARNODE_INDEX].cross0 ||
+                                    v_bridges[k].node ==
+                                        roads->nodes[elems[slot]->driver->path[0].road_node & NEARNODE_INDEX].cross1)
                                 {
-                                    S_vector bridge_pos = v_bridges[k].bridge->GetWorldPos();
-                                    S_vector to_bridge = bridge_pos - elems[slot]->driver->path[0].pos[0];
-                                    S_vector along = elems[slot]->driver->path[1].pos[0] -
-                                        elems[slot]->driver->path.begin()[0].pos[0];
+                                    // VC6 takes the first point before GetWorldPos and reads the path again afterwards.
+                                    S_vector to_bridge =
+                                        v_bridges[k].bridge->GetWorldPos() - elems[slot]->driver->path[0].pos[0];
+                                    C_driver *driver = elems[slot]->driver;
+                                    S_vector along = driver->path[1].pos[0] - driver->path.begin()[0].pos[0];
                                     if (to_bridge.Dot(along) < 0.0f)
                                     {
                                         if (elems[slot]->external)
